@@ -1,22 +1,24 @@
-FROM python:3.12-slim
+# Multi-stage Dockerfile for NestJS Backend
+FROM node:20-alpine AS builder
 
 WORKDIR /app
+COPY package*.json ./
+RUN npm ci
 
-# Prevent python from writing pyc files to disk and buffering stdout/stderr
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV PYTHONUNBUFFERED 1
-
-# Install postgres dependency packages
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install python requirements
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy backend source
 COPY . .
+RUN npm run build
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+# Install Python3 in container for ultra-fast local sandbox execution (<50ms)
+RUN apk add --no-cache python3
+
+COPY package*.json ./
+RUN npm ci --only=production
+
+COPY --from=builder /app/dist ./dist
 
 EXPOSE 8000
+CMD ["node", "dist/main.js"]

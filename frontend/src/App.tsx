@@ -1,9 +1,12 @@
+'use client';
+
 import { BrowserRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { store } from './store';
 import AppRoutes from './routes/AppRoutes';
 import { Toaster } from 'react-hot-toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import React, { useEffect, useState } from 'react';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,7 +24,21 @@ const queryClient = new QueryClient({
   },
 });
 
-function App() {
+export default function App() {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#f8fbff]">
+        <div className="h-8 w-8 border-4 border-cyan-500/20 border-t-cyan-500 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <Provider store={store}>
       <QueryClientProvider client={queryClient}>
@@ -45,5 +62,3 @@ function App() {
     </Provider>
   );
 }
-
-export default App;

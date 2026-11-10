@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 interface User {
+  id?: number;
   name: any;
   email: string;
   role: 'SUPER_ADMIN' | 'STAFF' | 'STUDENT';
@@ -10,6 +11,7 @@ interface User {
   category_name?: string | null;
   phone?: string;
   profile_photo?: string;
+  student_type?: string | null;
 }
 
 interface AuthState {
@@ -20,23 +22,38 @@ interface AuthState {
   loginPath: string;
 }
 
-const rawStoredUser = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')!) : null;
+const rawStoredUser = typeof window !== 'undefined' && localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')!) : null;
 const formatUserName = (u: any) => {
   if (!u) return null;
-  if (u.first_name !== undefined || u.last_name !== undefined) {
-    u.name = `${u.first_name || ''} ${u.last_name || ''}`.trim();
+  let first = (u.first_name || '').trim();
+  let last = (u.last_name || '').trim();
+
+  // Strip email if present in names
+  if (last.includes('@')) {
+    last = '';
+    u.last_name = '';
   }
+  if (first.includes('@')) {
+    first = first.split('@')[0];
+    u.first_name = first;
+  }
+
+  let clean = `${first} ${last}`.trim();
+  clean = clean.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '').trim();
+
+  if (!clean) {
+    clean = u.role === 'SUPER_ADMIN' ? 'Admin' : u.role === 'STAFF' ? 'Mentor' : 'Student';
+  }
+  u.name = clean;
   return u;
 };
 const storedUser = formatUserName(rawStoredUser);
-const roleLoginPathMap: Record<string, string> = {
-  SUPER_ADMIN: '/admin/login',
-  STAFF: '/staff/login',
-  STUDENT: '/student/login',
-};
-const storedLoginPath = localStorage.getItem('loginPath')
-  || (storedUser?.role ? roleLoginPathMap[storedUser.role] : '/student/login')
-  || '/student/login';
+if (typeof window !== 'undefined' && storedUser) {
+  try {
+    localStorage.setItem('user', JSON.stringify(storedUser));
+  } catch {}
+}
+const storedLoginPath = typeof window !== 'undefined' ? (localStorage.getItem('loginPath') || '/login') : '/login';
 
 const initialState: AuthState = {
   user: storedUser,

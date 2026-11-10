@@ -35,7 +35,7 @@ const Leaderboard: React.FC = () => {
         <div>
           <h1 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2">
             <Trophy className="text-amber-400" size={18} />
-            <span>Apex Hall of Fame Leaderboard</span>
+            <span>Hadescore Hall of Fame Leaderboard</span>
           </h1>
           <p className="text-[11px] text-muted-foreground mt-0.5">
             Complete lesson modules, pass checkpoint quizzes, and submit deliverables to climb the rankings.
@@ -138,7 +138,21 @@ const Leaderboard: React.FC = () => {
                   return (
                     <tr key={student.email} className={`hover:bg-slate-50 transition-colors ${rank <= 3 ? 'font-bold bg-emerald-50/50' : ''}`}>
                       <td className="py-2 px-2.5 font-mono font-bold text-[11px] text-slate-800">
-                        {rank === 1 ? '🥇 1' : rank === 2 ? '🥈 2' : rank === 3 ? '🥉 3' : `#${rank}`}
+                        {rank === 1 ? (
+                          <span className="inline-flex items-center gap-1 text-amber-500 font-black">
+                            <Crown size={13} className="shrink-0 fill-amber-400 text-amber-500" /> 1
+                          </span>
+                        ) : rank === 2 ? (
+                          <span className="inline-flex items-center gap-1 text-slate-400 font-black">
+                            <Medal size={13} className="shrink-0 fill-slate-300 text-slate-400" /> 2
+                          </span>
+                        ) : rank === 3 ? (
+                          <span className="inline-flex items-center gap-1 text-amber-700 font-black">
+                            <Medal size={13} className="shrink-0 fill-amber-600/60 text-amber-700" /> 3
+                          </span>
+                        ) : (
+                          `#${rank}`
+                        )}
                       </td>
                       <td className="py-2 px-2.5">
                         <div>

@@ -5,16 +5,21 @@ import type { RootState } from '../store';
 
 // Layouts & Auth
 import DashboardLayout from '../layouts/DashboardLayout';
-import LoginPage from '../pages/auth/LoginPage';
+import LoginPage from '../views/auth/LoginPage';
+import MentorLoginPage from '../views/auth/MentorLoginPage';
+import NotFoundPage from '../views/auth/NotFoundPage';
 
 // Admin Pages
-import AdminDashboard from '../pages/admin/AdminDashboard';
+import AdminDashboard from '../views/admin/AdminDashboard';
 
 // Staff Pages
-import StaffDashboard from '../pages/staff/StaffDashboard';
+import StaffDashboard from '../views/staff/StaffDashboard';
 
 // Student Pages
-import StudentDashboard from '../pages/student/StudentDashboard';
+import StudentDashboard from '../views/student/StudentDashboard';
+
+// Hadescore Meet Video Conferencing Room
+const MeetRoom = React.lazy(() => import('../views/meet/MeetRoom'));
 
 interface GuardProps {
   children: React.ReactNode;
@@ -22,30 +27,10 @@ interface GuardProps {
 }
 
 const ProtectedRoute: React.FC<GuardProps> = ({ children, allowedRoles }) => {
-  const { isAuthenticated, user, loginPath } = useSelector((state: RootState) => state.auth);
-  const location = useLocation();
+  const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
   if (!isAuthenticated || !user) {
-    const savedLoginPath = loginPath || localStorage.getItem('loginPath');
-    const isLiveStudent = localStorage.getItem('studentLiveMode') === 'true' ||
-      Boolean(savedLoginPath?.includes('live')) ||
-      location.pathname.includes('live-student');
-
-    if (location.pathname.startsWith('/admin') || savedLoginPath === '/admin/login') {
-      return <Navigate to="/admin/login" replace />;
-    } else if (location.pathname.startsWith('/staff') || savedLoginPath === '/staff/login') {
-      return <Navigate to="/staff/login" replace />;
-    } else if (isLiveStudent || savedLoginPath === '/student/live-login') {
-      return <Navigate to="/student/live-login" replace />;
-    } else if (savedLoginPath) {
-      return <Navigate to={savedLoginPath} replace />;
-    } else if (allowedRoles.includes('SUPER_ADMIN') && !allowedRoles.includes('STAFF')) {
-      return <Navigate to="/admin/login" replace />;
-    } else if (allowedRoles.includes('STAFF')) {
-      return <Navigate to="/staff/login" replace />;
-    } else {
-      return <Navigate to="/student/login" replace />;
-    }
+    return <Navigate to="/login" replace />;
   }
 
   if (!allowedRoles.includes(user.role)) {
@@ -61,23 +46,38 @@ const ProtectedRoute: React.FC<GuardProps> = ({ children, allowedRoles }) => {
 const AppRoutes: React.FC = () => {
   return (
     <Routes>
-      {/* Authentication */}
-      <Route path="/" element={<Navigate to="/student/login" replace />} />
-      <Route path="/admin/login" element={<LoginPage role="SUPER_ADMIN" />} />
-      <Route path="/staff/login" element={<LoginPage role="STAFF" />} />
+      {/* Root Domain Landing & Single Unified Login Portal */}
+      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/login" element={<LoginPage />} />
 
-      {/* Course Student Dedicated Login Routes */}
-      <Route path="/student/login" element={<LoginPage role="STUDENT" mode="COURSE" />} />
-      <Route path="/course/login" element={<LoginPage role="STUDENT" mode="COURSE" />} />
-      <Route path="/course-login" element={<LoginPage role="STUDENT" mode="COURSE" />} />
+      {/* Legacy & dedicated login paths all smoothly redirect to the single /login */}
+      <Route path="/admin/login" element={<Navigate to="/login" replace />} />
+      <Route path="/staff/login" element={<MentorLoginPage />} />
+      <Route path="/student/login" element={<Navigate to="/login" replace />} />
+      <Route path="/student/live-login" element={<Navigate to="/login" replace />} />
+      <Route path="/live/login" element={<Navigate to="/login" replace />} />
+      <Route path="/live-login" element={<Navigate to="/login" replace />} />
+      <Route path="/live-student/login" element={<Navigate to="/login" replace />} />
+      <Route path="/course/login" element={<Navigate to="/login" replace />} />
+      <Route path="/course-login" element={<Navigate to="/login" replace />} />
 
-      {/* Live Student Dedicated Login Routes */}
-      <Route path="/student/live-login" element={<LoginPage role="STUDENT" mode="LIVE" />} />
-      <Route path="/live/login" element={<LoginPage role="STUDENT" mode="LIVE" />} />
-      <Route path="/live-login" element={<LoginPage role="STUDENT" mode="LIVE" />} />
-      <Route path="/live-student/login" element={<LoginPage role="STUDENT" mode="LIVE" />} />
+      {/* Hadescore Meet Video Conference Room (Direct knock access & Host gate) */}
+      <Route
+        path="/meet/room/:roomId"
+        element={
+          <React.Suspense
+            fallback={
+              <div className="h-screen w-screen bg-[#111318] flex items-center justify-center text-[#f5f6f8]">
+                <div className="w-8 h-8 border-2 border-[#8C6D52] border-t-transparent rounded-full animate-spin" />
+              </div>
+            }
+          >
+            <MeetRoom />
+          </React.Suspense>
+        }
+      />
 
-      {/* Authenticated Dashboard Core */}
+      {/* Authenticated Dashboard Core — Protected by DashboardLayout & ProtectedRoute */}
       <Route element={<DashboardLayout />}>
         {/* Super Admin Dashboard Routes */}
         <Route path="/admin/*" element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']}><AdminDashboard /></ProtectedRoute>} />
@@ -92,42 +92,69 @@ const AppRoutes: React.FC = () => {
           } 
         />
 
-        {/* Course Student Navigation Routes */}
-        <Route path="/student" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/student/courses" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/student/live" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/student/assignments" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/student/certificates" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/student/profile" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/student/achievements" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/student/leaderboard" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/student/forum" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
+        {/* Staff Course Mode Routes (Parallel to /staff/* which is live mode by default) */}
+        <Route 
+          path="/staff/course/*" 
+          element={
+            <ProtectedRoute allowedRoles={['STAFF', 'SUPER_ADMIN']}>
+              <StaffDashboard />
+            </ProtectedRoute>
+          } 
+        />
 
-        {/* Live Student Dedicated Navigation Routes */}
-        <Route path="/live-student" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live-student/dashboard" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live-student/videos" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live-student/sessions" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live-student/live" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live-student/assignments" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live-student/forum" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live-student/profile" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live-student/achievements" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live-student/leaderboard" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
+        {/* Interactive Multi-Language Code Sandbox & IDE */}
+        <Route path="/sandbox" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/sandbox" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/ide" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
 
-        {/* Short /live/* Aliases for Live Students */}
-        <Route path="/live" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live/dashboard" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live/videos" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live/sessions" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live/assignments" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live/forum" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live/profile" element={<ProtectedRoute allowedRoles={['STUDENT']}><StudentDashboard /></ProtectedRoute>} />
+        {/* Course Student Track Routes */}
+        <Route path="/student" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/courses" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/meetings" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/doubts" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/doubt-sessions" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/live" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/assignments" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/certificates" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/profile" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/achievements" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/leaderboard" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/forum" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/student/*" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+
+        {/* Dedicated Live Student Track Routes (Strictly Isolated URLs) */}
+        <Route path="/live-student" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/dashboard" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/videos" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/courses" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/sessions" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/meetings" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/live" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/assignments" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/forum" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/sandbox" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/ide" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/profile" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/achievements" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/leaderboard" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+        <Route path="/live-student/*" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
+
+        {/* Short /live/* aliases redirecting to /live-student */}
+        <Route path="/live" element={<Navigate to="/live-student" replace />} />
+        <Route path="/live/dashboard" element={<Navigate to="/live-student" replace />} />
+        <Route path="/live/videos" element={<Navigate to="/live-student/courses" replace />} />
+        <Route path="/live/courses" element={<Navigate to="/live-student/courses" replace />} />
+        <Route path="/live/sessions" element={<Navigate to="/live-student/meetings" replace />} />
+        <Route path="/live/meetings" element={<Navigate to="/live-student/meetings" replace />} />
+        <Route path="/live/assignments" element={<Navigate to="/live-student/assignments" replace />} />
+        <Route path="/live/forum" element={<Navigate to="/live-student/forum" replace />} />
+        <Route path="/live/sandbox" element={<Navigate to="/live-student/sandbox" replace />} />
+        <Route path="/live/profile" element={<Navigate to="/live-student/profile" replace />} />
+        <Route path="/live/*" element={<Navigate to="/live-student" replace />} />
       </Route>
 
-      {/* Root Fallback */}
-      <Route path="/" element={<Navigate to="/student/login" replace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* Global Fallback: Any unknown route shows 404 page */}
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 };

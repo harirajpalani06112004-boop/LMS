@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import type { RootState } from '../../store';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,9 +7,11 @@ import api from '../../services/api';
 import { 
   LayoutDashboard, BookOpen, Radio, 
   FileText, MessageSquare, Award,
-  Settings, X, LogOut
+  Settings, LogOut, Search, Plus, Star,
+  Sun, Moon, X, Sparkles, Terminal
 } from 'lucide-react';
 import { logout } from '../../features/authSlice';
+import { useBranding } from '../../hooks/useBranding';
 
 interface StudentCyberSidebarProps {
   isOpen: boolean;
@@ -18,9 +20,24 @@ interface StudentCyberSidebarProps {
 
 export const StudentCyberSidebar: React.FC<StudentCyberSidebarProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const { user } = useSelector((state: RootState) => state.auth);
+  const { branding } = useBranding();
+
+  // Strict track separation: Course students only have course data, live students have live data
+  const isStudentLive = 
+    (user as any)?.student_type === 'LIVE_CLASS' || 
+    (user as any)?.student_type === 'LIVE' || 
+    localStorage.getItem('studentLiveMode') === 'true' ||
+    Boolean((user as any)?.enrolled_categories?.length) ||
+    location.pathname.startsWith('/live-student');
+
+  const handleLogout = () => {
+    dispatch(logout());
+    navigate('/login');
+  };
 
   const handlePrefetch = (path: string) => {
     try {
@@ -38,148 +55,225 @@ export const StudentCyberSidebar: React.FC<StudentCyberSidebarProps> = ({ isOpen
     }
   };
 
-  const [isStudentLive, setIsStudentLive] = React.useState<boolean>(() => {
-    return localStorage.getItem('studentLiveMode') === 'true' ||
-      Boolean(localStorage.getItem('loginPath')?.includes('live')) ||
-      (user as any)?.student_type === 'LIVE_CLASS' ||
-      (Boolean(localStorage.getItem('user')) && JSON.parse(localStorage.getItem('user') || '{}')?.student_type === 'LIVE_CLASS');
-  });
+  const basePath = isStudentLive ? '/live-student' : '/student';
 
-  React.useEffect(() => {
-    const handleStorage = () => {
-      setIsStudentLive(
-        localStorage.getItem('studentLiveMode') === 'true' ||
-        Boolean(localStorage.getItem('loginPath')?.includes('live')) ||
-        (user as any)?.student_type === 'LIVE_CLASS' ||
-        (Boolean(localStorage.getItem('user')) && JSON.parse(localStorage.getItem('user') || '{}')?.student_type === 'LIVE_CLASS')
-      );
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, [user]);
-
-  const handleLogout = () => {
-    const isLive = isStudentLive;
-    dispatch(logout());
-    if (isLive) {
-      navigate('/student/live-login');
-    } else {
-      navigate('/student/login');
-    }
-  };
-
-  const navItems = isStudentLive
+  const dockItems = isStudentLive
     ? [
-        { label: 'Dashboard', path: '/live-student', icon: LayoutDashboard, exact: true },
-        { label: 'Live Videos', path: '/live-student/videos', icon: BookOpen },
-        { label: 'Live Sessions', path: '/live-student/sessions', icon: Radio },
+        { label: 'Dashboard', path: '/live-student/dashboard', icon: LayoutDashboard, exact: true },
+        { label: 'Recorded Sessions', path: '/live-student/courses', icon: BookOpen },
+        { label: 'Live Classes', path: '/live-student/meetings', icon: Radio },
         { label: 'Assignments', path: '/live-student/assignments', icon: FileText },
-        { label: 'Q&A Forum', path: '/live-student/forum', icon: MessageSquare },
-        { label: 'Settings', path: '/live-student/profile', icon: Settings },
+        { label: 'Code Sandbox', path: '/live-student/sandbox', icon: Terminal },
+        { label: 'Discussions & Q&A', path: '/live-student/forum', icon: MessageSquare },
       ]
     : [
-        { label: 'Dashboard', path: '/student', icon: LayoutDashboard, exact: true },
+        { label: 'Overview', path: '/student', icon: LayoutDashboard, exact: true },
         { label: 'Courses', path: '/student/courses', icon: BookOpen },
-        { label: 'Doubt Sessions', path: '/student/live', icon: Radio },
+        { label: 'Doubt Sessions', path: '/student/meetings', icon: Radio },
         { label: 'Certificates', path: '/student/certificates', icon: Award },
+        { label: 'Code Sandbox', path: '/student/sandbox', icon: Terminal },
         { label: 'Q&A Forum', path: '/student/forum', icon: MessageSquare },
-        { label: 'Settings', path: '/student/profile', icon: Settings },
       ];
+
+  const profilePath = isStudentLive ? '/live-student/profile' : '/student/profile';
 
   return (
     <>
-      {/* Mobile Backdrop */}
+      {/* Mobile Drawer Backdrop */}
       {isOpen && (
         <div 
           onClick={onClose}
-          className="fixed inset-0 z-40 bg-black/80 backdrop-blur-md lg:hidden"
+          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm md:hidden animate-fade-in"
         />
       )}
 
-      {/* Cyber-Glass Sidebar Container (Sample UI Mockup Theme) */}
+      {/* ── DESKTOP MINIMALIST LUXURY DOCK (Solvik style) ── */}
+      <aside className="hidden md:flex fixed top-0 bottom-0 left-0 z-40 w-[68px] bg-[#0c0d12] border-r border-white/[0.07] flex-col items-center justify-between py-4 select-none">
+        
+        {/* Top: Neon Lime Solvik Emblem */}
+        <div className="flex flex-col items-center gap-3">
+          <button
+            onClick={() => navigate(basePath)}
+            className="relative w-11 h-11 rounded-xl flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all group bg-white/[0.06] border border-white/10"
+            title={branding.title || 'LMS'}
+          >
+            <img 
+              src={branding.logo_url || '/logo.png?v=4'} 
+              alt={branding.title || 'HADESCORE'} 
+              className="h-8 w-8 object-contain"
+              onError={(e) => { (e.target as HTMLImageElement).src = '/logo.png'; }}
+            />
+            <div className="absolute left-16 bg-[#181a20] text-[#c8f03c] text-[11px] font-bold px-2.5 py-1 rounded-md border border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none transition-all whitespace-nowrap shadow-xl z-50">
+              {branding.title || 'HADESCORE'}
+            </div>
+          </button>
+
+          {/* Quick Search Action */}
+          <button
+            onClick={() => navigate(`${basePath}/courses`)}
+            className="w-9 h-9 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] text-white/50 hover:text-white flex items-center justify-center transition-all group relative"
+            title="Search Catalog"
+          >
+            <Search size={16} />
+            <div className="absolute left-14 bg-[#181a20] text-white text-[11px] font-medium px-2 py-1 rounded-md border border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none transition-all whitespace-nowrap shadow-xl z-50">
+              Search Courses
+            </div>
+          </button>
+
+          {/* Enroll / Plus Action */}
+          <button
+            onClick={() => navigate(`${basePath}/courses`)}
+            className="w-9 h-9 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] text-white/50 hover:text-white flex items-center justify-center transition-all group relative"
+            title="Explore Tracks"
+          >
+            <Plus size={16} />
+            <div className="absolute left-14 bg-[#181a20] text-white text-[11px] font-medium px-2 py-1 rounded-md border border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none transition-all whitespace-nowrap shadow-xl z-50">
+              Browse Tracks
+            </div>
+          </button>
+        </div>
+
+        {/* Middle: Primary Navigation Dock Icons */}
+        <div className="flex flex-col items-center gap-1.5 my-auto">
+          {dockItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = item.exact 
+              ? location.pathname === item.path 
+              : location.pathname.startsWith(item.path);
+
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                onMouseEnter={() => handlePrefetch(item.path)}
+                className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-all group ${
+                  isActive
+                    ? 'bg-white/[0.12] text-white shadow-inner font-bold'
+                    : 'text-white/40 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                {/* Active Indicator bar */}
+                {isActive && (
+                  <span className="absolute -left-[14px] w-1.5 h-5 bg-[#c8f03c] rounded-r-full shadow-sm shadow-[#c8f03c]" />
+                )}
+
+                <Icon size={18} className={isActive ? 'text-[#c8f03c]' : 'text-current'} />
+
+                {/* Floating Tooltip */}
+                <div className="absolute left-14 bg-[#181a20] text-white text-[11px] font-medium px-2.5 py-1 rounded-md border border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none transition-all whitespace-nowrap shadow-xl z-50">
+                  {item.label}
+                </div>
+              </NavLink>
+            );
+          })}
+        </div>
+
+        {/* Bottom: Settings, Theme & Logout */}
+        <div className="flex flex-col items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+          {/* Settings */}
+          <NavLink
+            to={profilePath}
+            className={({ isActive }) => `relative w-9 h-9 rounded-xl flex items-center justify-center transition-all group ${
+              isActive ? 'bg-white/[0.12] text-white' : 'text-white/40 hover:text-white hover:bg-white/[0.06]'
+            }`}
+            title="Profile & Settings"
+          >
+            <Settings size={16} />
+            <div className="absolute left-14 bg-[#181a20] text-white text-[11px] font-medium px-2 py-1 rounded-md border border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none transition-all whitespace-nowrap shadow-xl z-50">
+              Settings
+            </div>
+          </NavLink>
+
+          {/* Logout */}
+          <button
+            onClick={handleLogout}
+            className="w-9 h-9 rounded-xl text-rose-400/60 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-all group relative"
+            title="Sign Out"
+          >
+            <LogOut size={16} />
+            <div className="absolute left-14 bg-[#181a20] text-rose-400 text-[11px] font-medium px-2 py-1 rounded-md border border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none transition-all whitespace-nowrap shadow-xl z-50">
+              Sign Out
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      {/* ── MOBILE SLIDING DRAWER ── */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 lg:w-72 m-0 lg:m-3 h-full lg:h-[calc(100vh-1.5rem)] rounded-none lg:rounded-3xl cyber-glass-sidebar text-slate-100 p-4 flex flex-col transition-transform duration-300 ease-in-out ${
-          isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        className={`fixed top-0 bottom-0 left-0 z-50 w-72 bg-[#0c0d12] border-r border-white/10 p-5 flex flex-col justify-between transition-transform duration-300 ease-in-out md:hidden ${
+          isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex-1 space-y-4">
-          {/* ── TOP HORIZONTAL BRANDING ── */}
-          <div className="relative flex items-center gap-3 pt-2 pb-3 px-1 border-b border-teal-900/40">
-            {/* Mobile close button */}
+        <div>
+          {/* Drawer Header */}
+          <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-white/10 p-1 border border-white/10 flex items-center justify-center">
+                <img 
+                  src={branding.logo_url || '/logo.png?v=4'} 
+                  alt={branding.title || 'Brand'} 
+                  className="w-7 h-7 object-contain"
+                  onError={(e) => { (e.target as HTMLImageElement).src = '/logo.png'; }}
+                />
+              </div>
+              <div>
+                <h3 className="text-white text-sm font-bold tracking-wide">{branding.title || 'HADESCORE'}</h3>
+                <span className="text-[10px] text-white/50 uppercase tracking-widest font-mono">
+                  {branding.subtitle || 'Student Space'}
+                </span>
+              </div>
+            </div>
             <button 
-              onClick={onClose}
-              className="lg:hidden absolute top-0 right-0 text-teal-300 hover:text-white p-1"
+              onClick={onClose} 
+              className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
             >
               <X size={18} />
             </button>
-
-            {/* Logo Emblem */}
-            <div className="p-1 rounded-xl bg-white/10 border border-white/20 shadow-sm shrink-0">
-              <img 
-                src="/logo.png?v=4" 
-                alt="Hadescore Logo" 
-                className="h-8 w-8 object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.25)]"
-              />
-            </div>
-
-            {/* Brand Typography */}
-            <div>
-              <h2 className="font-display font-black text-sm tracking-wider uppercase text-white leading-tight">
-                HADESCORE
-              </h2>
-              <p className="text-[10px] font-semibold text-teal-300/80 tracking-wide mt-0.5">
-                Learn • Build • Grow
-              </p>
-            </div>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="space-y-1 pt-1">
-            {navItems.map((item) => {
+          {/* Drawer Nav Items */}
+          <nav className="space-y-1">
+            {dockItems.map((item) => {
               const Icon = item.icon;
+              const isActive = item.exact 
+                ? location.pathname === item.path 
+                : location.pathname.startsWith(item.path);
+
               return (
                 <NavLink
                   key={item.path}
                   to={item.path}
-                  end={item.exact}
-                  onClick={() => onClose()}
-                  onMouseEnter={() => handlePrefetch(item.path)}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 group ${
-                      isActive
-                        ? 'bg-[#1b7b7c] text-white font-bold shadow-md shadow-teal-950/40'
-                        : 'text-[#a8cbcf] hover:text-white hover:bg-white/10'
-                    }`
-                  }
+                  onClick={onClose}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                    isActive
+                      ? 'bg-[#c8f03c] text-black shadow-lg shadow-[#c8f03c]/20'
+                      : 'text-white/70 hover:text-white hover:bg-white/[0.06]'
+                  }`}
                 >
-                  {({ isActive }) => (
-                    <>
-                      <Icon 
-                        size={17} 
-                        className={`transition-transform duration-200 group-hover:scale-105 ${
-                          isActive ? 'text-white' : 'text-[#80a9af] group-hover:text-white'
-                        }`} 
-                      />
-                      <span className="flex-1 tracking-wide">{item.label}</span>
-                    </>
-                  )}
+                  <Icon size={16} />
+                  <span>{item.label}</span>
                 </NavLink>
               );
             })}
           </nav>
         </div>
 
-        {/* Logout Button */}
-        <div className="mt-auto pt-3 border-t border-teal-900/40">
+        {/* Drawer Footer */}
+        <div className="pt-4 border-t border-white/10 space-y-2">
+          <NavLink
+            to={profilePath}
+            onClick={onClose}
+            className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white/70 hover:text-white hover:bg-white/[0.06] transition-all"
+          >
+            <Settings size={16} />
+            <span>Profile & Settings</span>
+          </NavLink>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-bold text-[#a8cbcf] hover:text-white hover:bg-red-500/20 transition-all active:scale-95 w-full"
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition-all"
           >
-            <LogOut 
-              size={16} 
-              className="text-[#80a9af] group-hover:text-red-400 transition-colors duration-200" 
-            />
-            <span className="flex-1 tracking-wide text-left">Logout</span>
+            <LogOut size={16} />
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>

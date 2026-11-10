@@ -1,7 +1,7 @@
 /**
  * ============================================================
  *  Copyright (c) 2026 HadesCore Technologies. All Rights Reserved.
- *  APEX LMS - Proprietary & Confidential
+ *  HADESCORE LMS - Proprietary & Confidential
  * ============================================================
  */
 
@@ -12,7 +12,7 @@ export function initConsoleWarning(): void {
     fine:  'font-size:11px;color:#94a3b8;',
   };
 
-  console.log('%c STOP - HadesCore Apex LMS', styles.title);
+  console.log('%c STOP - HadesCore Hadescore LMS', styles.title);
   console.log(
     '%cThis is a proprietary application owned by HadesCore Technologies.\n' +
     'Unauthorized access, reverse-engineering, cloning, or redistribution\n' +
@@ -25,7 +25,7 @@ export function initConsoleWarning(): void {
   const _clear = console.clear.bind(console);
   console.clear = () => {
     _clear();
-    console.log('%c HadesCore Apex LMS - Proprietary Software', styles.title);
+    console.log('%c HadesCore Hadescore LMS - Proprietary Software', styles.title);
   };
 }
 

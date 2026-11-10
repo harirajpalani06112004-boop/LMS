@@ -1,340 +1,518 @@
-import React from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, useQuery } from '@tanstack/react-query';
 import type { RootState } from '../../store';
 import { logout } from '../../features/authSlice';
 import api from '../../services/api';
-import { 
-  Users, BookOpen, Layers, Video, FileCheck, Award, 
-  LogOut, UserCheck, Film, Crown,
-  X, Home, FileText, MessageSquare,
-  HelpCircle, BarChart2, Mail, Calendar, FileEdit, ChevronRight
+import { useBranding } from '../../hooks/useBranding';
+import { getInitials, cleanDisplayName, getDisplayRole } from '../../utils/stringUtils';
+import {
+  Users, BookOpen, Layers, Video, FileCheck, Award,
+  LogOut, UserCheck, Film, Crown, Settings,
+  X, Home, FileText, MessageSquare, Menu,
+  HelpCircle, BarChart2, Mail, Calendar, FileEdit,
+  MoreVertical, User, ChevronRight, Terminal, ShieldCheck,
 } from 'lucide-react';
-
 
 interface SidebarProps {
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
+  isCollapsed?: boolean;
+  setIsCollapsed?: (collapsed: boolean | ((prev: boolean) => boolean)) => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ sidebarOpen, setSidebarOpen }) => {
-  const { user } = useSelector((state: RootState) => state.auth);
+const ROOT_EMAIL = 'hadescore.apex.technologies@gmail.com';
 
+/* ─── Default admin colour tokens (Strictly preserved for Admin, 100% untouched) ─── */
+const DEFAULT_C = {
+  bg:          '#ffffff',
+  bgPage:      '#f5f6f8',
+  border:      '#e8eaed',
+  textPrimary: '#1a1d23',
+  textMuted:   '#6b7280',
+  textFaint:   '#9ca3af',
+  activeText:  '#ffffff',
+  activeBg:    '#1a1d23',
+  hoverBg:     '#f3f4f6',
+  brandTeal:   '#009e86',
+  brandTealBg: '#e6f7f4',
+};
+
+const Sidebar: React.FC<SidebarProps> = ({
+  sidebarOpen,
+  setSidebarOpen,
+  isCollapsed = false,
+  setIsCollapsed,
+}) => {
+  const { user } = useSelector((state: RootState) => state.auth);
+  const { branding } = useBranding();
   const dispatch = useDispatch();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const handlePrefetch = (path: string) => {
-    try {
-      if (path === '/admin/students' || path === '/staff/students') {
-        queryClient.prefetchQuery({ queryKey: ['admin-students'], queryFn: async () => (await api.get('students/')).data, staleTime: 1000 * 60 * 5 });
-      } else if (path.includes('courses')) {
-        queryClient.prefetchQuery({ queryKey: ['courses'], queryFn: async () => (await api.get('courses/')).data, staleTime: 1000 * 60 * 5 });
-      } else if (user?.role === 'SUPER_ADMIN' && path === '/admin/staff') {
-        queryClient.prefetchQuery({ queryKey: ['staff'], queryFn: async () => (await api.get('users/staff/')).data, staleTime: 1000 * 60 * 5 });
-      } else if (path.includes('categories')) {
-        queryClient.prefetchQuery({ queryKey: ['categories'], queryFn: async () => (await api.get('categories/')).data, staleTime: 1000 * 60 * 5 });
-      } else if (path.includes('assignments')) {
-        queryClient.prefetchQuery({ queryKey: ['assignments'], queryFn: async () => (await api.get('assignments/')).data, staleTime: 1000 * 60 * 5 });
-      } else if (path.includes('quizzes')) {
-        queryClient.prefetchQuery({ queryKey: ['quizzes'], queryFn: async () => (await api.get('quizzes/')).data, staleTime: 1000 * 60 * 5 });
-      }
-    } catch {
-      // Ignore background errors
+  const isStaff = user?.role === 'STAFF';
+
+  // Dynamic theme tokens: Staff Live uses Deep Forest Pine & Logo Green #009e86; Admin remains 100% untouched
+  const C = useMemo(() => {
+    if (isStaff) {
+      return {
+        bg:          '#06322b',          // Deep Forest Pine
+        bgPage:      '#f2f8f5',          // Mint Frost Canvas
+        border:      'rgba(255, 255, 255, 0.08)',
+        textPrimary: '#ffffff',
+        textMuted:   '#a7cbbf',          // Crisp Light Mint
+        textFaint:   '#7aa89a',
+        activeText:  '#ffffff',
+        activeBg:    '#009e86',          // Exact Logo Green!
+        hoverBg:     'rgba(255, 255, 255, 0.06)',
+        brandTeal:   '#009e86',
+        brandTealBg: 'rgba(0, 158, 134, 0.25)',
+      };
     }
-  };
+    return DEFAULT_C;
+  }, [isStaff]);
 
-  const [, setStudentCategories] = React.useState<string[]>(user?.categories || []);
-  const [, setStaffCategoryName] = React.useState<string | null>(user?.category_name || null);
-  
+  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const isRoot = user?.role === 'SUPER_ADMIN' &&
+    user?.email?.toLowerCase().trim() === ROOT_EMAIL;
+
+
+
+  /* ── Live mode toggle ── */
   const liveModeKey = user?.role === 'SUPER_ADMIN' ? 'super_adminLiveMode' : 'staffLiveMode';
+  const isCurrentLiveRoute = location.pathname.startsWith('/admin/live');
+  const isCurrentCourseRoute = location.pathname.startsWith('/admin/course');
 
-  const [isLiveClassMode, setIsLiveClassMode] = React.useState<boolean>(
-    localStorage.getItem(liveModeKey) === 'true'
-  );
+  const [isLiveClassMode, setIsLiveClassMode] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      if (location.pathname.startsWith('/admin/live')) return true;
+      if (location.pathname.startsWith('/admin/course')) return false;
+      return localStorage.getItem(liveModeKey) === 'true';
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    if (isCurrentLiveRoute) {
+      setIsLiveClassMode(true);
+      localStorage.setItem(liveModeKey, 'true');
+    } else if (isCurrentCourseRoute) {
+      setIsLiveClassMode(false);
+      localStorage.setItem(liveModeKey, 'false');
+    }
+  }, [isCurrentLiveRoute, isCurrentCourseRoute, liveModeKey]);
 
   const toggleLiveClassMode = () => {
-    const newVal = !isLiveClassMode;
-    setIsLiveClassMode(newVal);
-    localStorage.setItem(liveModeKey, String(newVal));
+    const next = !isLiveClassMode;
+    setIsLiveClassMode(next);
+    localStorage.setItem(liveModeKey, String(next));
     window.dispatchEvent(new Event('storage'));
-    if (user?.role === 'SUPER_ADMIN') {
-      navigate(newVal ? '/admin/live/dashboard' : '/admin/course/dashboard');
-    }
+    if (user?.role === 'SUPER_ADMIN')
+      navigate(next ? '/admin/live/dashboard' : '/admin/course/dashboard');
   };
-
-  React.useEffect(() => {
-    const handleStorage = () => {
-      setIsLiveClassMode(localStorage.getItem(liveModeKey) === 'true');
+  useEffect(() => {
+    const h = () => {
+      if (location.pathname.startsWith('/admin/live')) {
+        setIsLiveClassMode(true);
+      } else if (location.pathname.startsWith('/admin/course')) {
+        setIsLiveClassMode(false);
+      } else {
+        setIsLiveClassMode(localStorage.getItem(liveModeKey) === 'true');
+      }
     };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, [liveModeKey]);
+    window.addEventListener('storage', h);
+    return () => window.removeEventListener('storage', h);
+  }, [liveModeKey, location.pathname]);
 
-  React.useEffect(() => {
-    if (user?.role === 'STUDENT' && (!user.categories || user.categories.length === 0)) {
-      api.get('users/profile/')
-        .then(res => {
-          if (res.data && res.data.categories) {
-            setStudentCategories(res.data.categories);
-            const updatedUser = { ...user, categories: res.data.categories };
-            localStorage.setItem('user', JSON.stringify(updatedUser));
-          }
-        })
-        .catch(err => console.error("Failed to load user profile in sidebar", err));
-    } else if (user?.categories) {
-      setStudentCategories(user.categories);
-    } else {
-      setStudentCategories([]);
-    }
-
-    if (user?.role === 'STAFF' && !user.category_name) {
-      api.get('users/profile/')
-        .then(res => {
-          if (res.data && res.data.category_name) {
-            setStaffCategoryName(res.data.category_name);
-            const updatedUser = { ...user, category_name: res.data.category_name };
-            localStorage.setItem('user', JSON.stringify(updatedUser));
-          }
-        })
-        .catch(err => console.error("Failed to load staff profile in sidebar", err));
-    } else if (user?.category_name) {
-      setStaffCategoryName(user.category_name);
-    }
-  }, [user]);
+  /* ── Close dropdown outside click ── */
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node))
+        setProfileDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, []);
 
   const handleLogout = () => {
-    const role = user?.role;
-    const isLive = localStorage.getItem('studentLiveMode') === 'true' ||
-      Boolean(localStorage.getItem('loginPath')?.includes('live')) ||
-      (user as any)?.student_type === 'LIVE_CLASS';
     dispatch(logout());
-    if (role === 'SUPER_ADMIN') navigate('/admin/login');
-    else if (role === 'STAFF') navigate('/staff/login');
-    else if (isLive) navigate('/student/live-login');
-    else navigate('/student/login');
+    navigate('/login');
   };
 
-  const profilePath = React.useMemo(() => {
+  const profilePath = useMemo(() => {
     if (!user) return '';
-    if (user.role === 'STUDENT') return '/student/profile';
-    if (user.role === 'STAFF') return '/staff/profile';
     if (user.role === 'SUPER_ADMIN') return '/admin/profile';
-    return '';
+    if (user.role === 'STAFF') return '/staff/profile';
+    return '/student/profile';
   }, [user]);
 
-  const menuItems = React.useMemo(() => {
+
+
+  /* ── Menu items ── */
+  const allMenuItems = useMemo(() => {
     if (!user) return [];
-    
-    const staffMenu = [
-      { label: 'Dashboard', path: '/staff', icon: Home },
-      { label: 'Students', path: '/staff/students', icon: Users },
-      { label: 'Attendance', path: '/staff/attendance', icon: Calendar },
-      { label: 'Course Builder', path: '/staff/courses', icon: BookOpen },
-      { label: 'Doubt Clearing Sessions', path: '/staff/live', icon: Video },
-      { label: 'Assignments', path: '/staff/assignments', icon: FileCheck },
-      { label: 'Quizzes', path: '/staff/quizzes', icon: HelpCircle },
-      { label: 'Certificates', path: '/staff/certificates', icon: Award },
-      { label: 'Discussions & Q&A', path: '/staff/forum', icon: MessageSquare },
-      { label: 'Analytics & Reports', path: '/staff/reports', icon: BarChart2 },
-    ];
 
     const liveClassStaffMenu = [
-      { label: 'Dashboard', path: '/staff', icon: Home },
-      { label: 'Students', path: '/staff/students', icon: Users },
-      { label: 'Live Sessions', path: '/staff/live', icon: Video },
-      { label: 'Recordings', path: '/staff/recordings', icon: Film },
-      { label: 'Assignments', path: '/staff/live-assignments', icon: FileEdit },
-      { label: 'Attendance', path: '/staff/attendance', icon: Calendar },
-      { label: 'Discussions & Q&A', path: '/staff/forum', icon: MessageSquare },
+      { label: 'Dashboard',                path: '/staff',                 icon: Home        },
+      { label: 'Students',                 path: '/staff/students',        icon: Users       },
+      { label: 'Live Classes',             path: '/staff/meet',            icon: Video       },
+      { label: 'Recorded Sessions',        path: '/staff/recordings',      icon: Film        },
+      { label: 'Assignments',              path: '/staff/live-assignments',icon: FileEdit   },
+      { label: 'Discussions & Q&A',        path: '/staff/forum',           icon: MessageSquare },
     ];
 
     const liveClassAdminMenu = [
-      { label: 'Dashboard', path: '/admin/live/dashboard', icon: Home },
-      { label: 'Staff / Mentors', path: '/admin/live/staff', icon: Users },
-      { label: 'Categories', path: '/admin/live/categories', icon: Layers },
-      { label: 'Students', path: '/admin/live/students', icon: Users },
-      { label: 'Live Sessions', path: '/admin/live/sessions', icon: Video },
-      { label: 'Recordings', path: '/admin/live/recordings', icon: Film },
-      { label: 'Assignments', path: '/admin/live/assignments', icon: FileEdit },
-      { label: 'Attendance', path: '/admin/live/attendance', icon: Calendar },
-      { label: 'Mentor Assignments', path: '/admin/live/mentor-assignments', icon: UserCheck },
-      { label: 'Discussions & Q&A', path: '/admin/live/forum', icon: MessageSquare },
-      { label: 'Email Templates', path: '/admin/live/email-templates', icon: Mail },
+      { label: 'Dashboard',                path: '/admin/live/dashboard',        icon: Home        },
+      { label: 'Staff / Mentors',          path: '/admin/live/staff',            icon: Users       },
+      { label: 'Mentor Assignments',       path: '/admin/live/mentor-assignments',icon: UserCheck  },
+      { label: 'Categories',               path: '/admin/live/categories',       icon: Layers      },
+      { label: 'Students',                 path: '/admin/live/students',         icon: Users       },
+      { label: 'Live Classes',             path: '/admin/live/meet',             icon: Video       },
+      { label: 'Recorded Sessions',        path: '/admin/live/recordings',       icon: Film        },
+      { label: 'Assignments',              path: '/admin/live/assignments',      icon: FileEdit    },
+      { label: 'Discussions & Q&A',        path: '/admin/live/forum',            icon: MessageSquare },
     ];
 
     const courseAdminMenu = [
-      { label: 'Dashboard', path: '/admin/course/dashboard', icon: Home },
-      { label: 'Students', path: '/admin/course/students', icon: Users },
-      { label: 'Attendance', path: '/admin/course/attendance', icon: Calendar },
-      { label: 'Categories', path: '/admin/course/categories', icon: Layers },
-      { label: 'Courses', path: '/admin/course/courses', icon: BookOpen },
-      { label: 'Doubt Clearing Sessions', path: '/admin/course/live', icon: Video },
-      { label: 'Quizzes', path: '/admin/course/quizzes', icon: HelpCircle },
-      { label: 'Assignments', path: '/admin/course/assignments', icon: FileCheck },
-      { label: 'Certificates', path: '/admin/course/certificates', icon: Award },
-      { label: 'Discussions & Q&A', path: '/admin/course/forum', icon: MessageSquare },
-      { label: 'Analytics & Reports', path: '/admin/course/reports', icon: FileText },
-      { label: 'Email Templates', path: '/admin/course/email-templates', icon: Mail },
+      { label: 'Dashboard',                path: '/admin/course/dashboard',      icon: Home        },
+      { label: 'Students',                 path: '/admin/course/students',       icon: Users       },
+      { label: 'Categories',               path: '/admin/course/categories',     icon: Layers      },
+      { label: 'Courses',                  path: '/admin/course/courses',        icon: BookOpen    },
+      { label: 'Doubt Clearing Sessions',  path: '/admin/course/meet',           icon: Video       },
+      { label: 'Quizzes',                  path: '/admin/course/quizzes',        icon: HelpCircle  },
+      { label: 'Assignments',              path: '/admin/course/assignments',    icon: FileCheck   },
+      { label: 'Certificates',             path: '/admin/course/certificates',   icon: Award       },
+      { label: 'Discussions & Q&A',        path: '/admin/course/forum',          icon: MessageSquare },
+      { label: 'Analytics & Reports',      path: '/admin/course/reports',        icon: BarChart2   },
+      { label: 'Audit Logs',               path: '/admin/course/audit-logs',     icon: ShieldCheck },
+      { label: 'Email Templates',          path: '/admin/course/email-templates',icon: Mail        },
     ];
 
-    if (user?.role === 'SUPER_ADMIN') {
-      const isRoot = user?.email?.toLowerCase().trim() === 'hadescore.apex.technologies@gmail.com';
-      if (isLiveClassMode) {
-        return liveClassAdminMenu;
-      }
-      // Course admin mode
-      if (isRoot) {
-        return [...courseAdminMenu, { label: 'Admin Accounts', path: '/admin/course/admin-manager', icon: Crown }];
-      }
+    if (user.role === 'SUPER_ADMIN') {
+      if (isLiveClassMode) return liveClassAdminMenu;
+      if (isRoot) return [...courseAdminMenu, { label: 'Admin Accounts', path: '/admin/course/admin-manager', icon: Crown }];
       return courseAdminMenu;
-    } else if (user?.role === 'STAFF') {
-      return liveClassStaffMenu;
-    } else {
-      // Student Menu
-      const isStudentLive = localStorage.getItem('studentLiveMode') === 'true';
-      const courseMenu = [
-        { label: 'Dashboard', path: '/student', icon: Home },
-        { label: 'My Courses', path: '/student/courses', icon: BookOpen },
-        { label: 'Certificates', path: '/student/certificates', icon: Award },
-        { label: 'Doubt Clearing Sessions', path: '/student/live', icon: Video },
-        { label: 'Discussions & Q&A', path: '/student/forum', icon: MessageSquare },
-      ];
-      const liveMenu = [
-        { label: 'Dashboard', path: '/student', icon: Home },
-        { label: 'Live Videos', path: '/student/courses', icon: Video },
-        { label: 'Live Sessions', path: '/student/live', icon: Video },
-        { label: 'Assignments', path: '/student/assignments', icon: FileCheck },
-        { label: 'Discussions & Q&A', path: '/student/forum', icon: MessageSquare },
-      ];
-      return isStudentLive ? liveMenu : courseMenu;
     }
-  }, [user, isLiveClassMode]);
+    if (user.role === 'STAFF') return liveClassStaffMenu;
+    return [];
+  }, [user, isLiveClassMode, isRoot]);
 
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case 'SUPER_ADMIN':
-        return 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold';
-      case 'STAFF':
-        return 'bg-teal-500/15 text-teal-400 border border-teal-500/30 font-bold';
-      default:
-        return 'bg-sky-500/15 text-sky-400 border border-sky-500/30 font-bold';
-    }
-  };
+  const userName = useMemo(() => {
+    const raw = cleanDisplayName(user, user?.role === 'SUPER_ADMIN' ? 'Hadescore Admin' : 'Staff Mentor');
+    // Ensure absolutely NO email addresses leak into the display name
+    const stripped = (raw || '')
+      .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '')
+      .replace(/\S+@\S+/g, '')
+      .trim();
+    if (stripped) return stripped;
+    if (user?.first_name && !user.first_name.includes('@')) return user.first_name.trim();
+    return user?.role === 'SUPER_ADMIN' ? 'Admin' : user?.role === 'STAFF' ? 'Mentor' : 'Student';
+  }, [user]);
+  const userRoleDisplay = getDisplayRole(user, isRoot);
 
-  const getRoleLabel = (role: string) => {
-    if (role === 'SUPER_ADMIN') return 'Super Admin';
-    if (role === 'STAFF') return 'Mentor';
-    return 'Student';
-  };
+  const toggleCollapse = () => { if (setIsCollapsed) setIsCollapsed(p => !p); };
+
+  /* ── Active check ── */
+  const isActive = (path: string) =>
+    location.pathname === path ||
+    (path !== '/admin' && path !== '/staff' && path !== '/' &&
+      location.pathname.startsWith(`${path}/`));
 
   return (
     <>
-      {/* Mobile Drawer Backdrop */}
+      {/* Mobile backdrop */}
       {sidebarOpen && (
-        <div 
-          className="fixed inset-0 z-40 bg-black/80 backdrop-blur-md lg:hidden transition-opacity"
+        <div
+          className="fixed inset-0 z-40 md:hidden"
+          style={{ background: 'rgba(0,0,0,0.25)' }}
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Sidebar container — Deep Oceanic Teal (Sample UI Mockup) */}
-      <aside className={`
-        fixed bottom-0 top-0 left-0 z-50 flex w-72 flex-col
-        admin-glass-sidebar text-slate-100 transition-transform duration-300 ease-in-out
-        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-      `}>
-        {/* Header - Horizontal Brand Lockup (Sample UI Mockup) */}
-        <div className="relative flex items-center gap-3 pt-5 pb-5 px-5 border-b border-teal-900/40">
-          <button 
+      {/* ══════════════════════ SIDEBAR ══════════════════════ */}
+      <aside
+        className={`
+          fixed top-0 bottom-0 left-0 z-40 flex flex-col select-none
+          transition-all duration-300 ease-in-out
+          ${isCollapsed ? 'w-[64px]' : 'w-[248px]'}
+          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
+        `}
+        style={{
+          background: C.bg,
+          borderRight: `1px solid ${C.border}`,
+        }}
+      >
+        {/* ── HEADER ── */}
+        <div
+          className="flex items-center shrink-0 px-4 py-4"
+          style={{ borderBottom: `1px solid ${C.border}` }}
+        >
+          {/* Collapse toggle / Logo */}
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            {isCollapsed ? (
+              /* Clickable Logo button when collapsed */
+              <button
+                onClick={toggleCollapse}
+                className="h-10 w-10 rounded-xl flex items-center justify-center cursor-pointer transition-all hover:scale-105 active:scale-95 mx-auto"
+                title="HADESCORE - Expand sidebar"
+              >
+                <img
+                  src={branding.logo_url || '/logo.png?v=4'}
+                  alt="HADESCORE"
+                  className="h-8 w-8 object-contain"
+                  onError={(e) => { (e.target as HTMLImageElement).src = '/logo.png?v=4'; }}
+                />
+              </button>
+            ) : (
+              /* Logo & Brand Name when expanded */
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-11 w-11 flex items-center justify-center shrink-0">
+                  <img
+                    src={branding.logo_url || '/logo.png?v=4'}
+                    alt={branding.title || 'Brand'}
+                    className="h-11 w-11 object-contain drop-shadow-sm"
+                    onError={(e) => { (e.target as HTMLImageElement).src = '/logo.png?v=4'; }}
+                  />
+                </div>
+                <div className="min-w-0 flex flex-col justify-center">
+                  <h2
+                    className={`font-display font-black text-lg tracking-wider uppercase truncate leading-tight ${
+                      isStaff ? '!text-white' : ''
+                    }`}
+                    style={{ color: isStaff ? '#ffffff' : C.textPrimary }}
+                  >
+                    {branding.title || 'HADESCORE'}
+                  </h2>
+                  <p className="text-[11px] font-bold truncate mt-0.5" style={{ color: C.brandTeal }}>
+                    {branding.subtitle || 'Learn • Build • Grow'}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Desktop collapse toggle (when expanded) */}
+          {!isCollapsed && (
+            <button
+              onClick={toggleCollapse}
+              className="hidden md:flex items-center justify-center h-7 w-7 rounded-lg transition-colors cursor-pointer shrink-0"
+              style={{ color: C.textMuted }}
+              onMouseEnter={e => (e.currentTarget.style.background = C.hoverBg)}
+              onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+              title="Collapse"
+            >
+              <Menu size={16} />
+            </button>
+          )}
+
+          {/* Mobile close */}
+          <button
             onClick={() => setSidebarOpen(false)}
-            className="absolute top-4 right-3 rounded-lg p-1.5 hover:bg-white/10 text-teal-300 hover:text-white lg:hidden"
+            className="md:hidden flex items-center justify-center h-7 w-7 rounded-lg cursor-pointer"
+            style={{ color: C.textMuted }}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
-
-          {/* Logo Emblem */}
-          <div className="p-1 rounded-xl bg-white/10 border border-white/20 shadow-sm shrink-0">
-            <img 
-              src="/logo.png?v=4" 
-              alt="Hadescore Logo" 
-              className="h-9 w-9 object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.25)]"
-            />
-          </div>
-
-          {/* Typography — HADESCORE */}
-          <div>
-            <h2 className="font-display font-black text-[15px] tracking-wider uppercase text-white leading-tight">
-              HADESCORE
-            </h2>
-            <p className="text-[11px] font-semibold text-teal-300/80 tracking-wide mt-0.5">
-              Learn • Build • Grow
-            </p>
-          </div>
         </div>
 
-        {/* Nav list */}
-        <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
-          {menuItems.map((item) => {
+        {/* ── NAV ITEMS ── */}
+        <nav className="flex-1 px-2 py-3 overflow-y-auto space-y-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          {allMenuItems.map((item) => {
             const Icon = item.icon;
-            const active = location.pathname === item.path || 
-              (item.path !== '/admin' && item.path !== '/staff' && item.path !== '/student' && item.path !== '/' && location.pathname.startsWith(`${item.path}/`));
+            const active = isActive(item.path);
             return (
               <Link
                 key={item.label}
                 to={item.path}
-                onMouseEnter={() => handlePrefetch(item.path)}
-                onClick={() => {
-                  if (window.innerWidth < 1024) {
-                    setSidebarOpen(false);
-                  }
+                onClick={() => { if (window.innerWidth < 768) setSidebarOpen(false); }}
+                title={isCollapsed ? item.label : undefined}
+                className="relative flex items-center gap-3 px-2.5 py-2 rounded-[10px] text-[13px] font-medium transition-all duration-150 group"
+                style={{
+                  background:   active ? C.activeBg  : 'transparent',
+                  color:        active ? C.activeText : C.textMuted,
+                  justifyContent: isCollapsed ? 'center' : undefined,
                 }}
-                className={`
-                  flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 group relative
-                  ${active 
-                    ? 'bg-[#1b7b7c] text-white font-bold shadow-md shadow-teal-950/40' 
-                    : 'text-[#a8cbcf] hover:text-white hover:bg-white/10'}
-                `}
+                onMouseEnter={e => {
+                  if (!active) (e.currentTarget as HTMLElement).style.background = C.hoverBg;
+                }}
+                onMouseLeave={e => {
+                  if (!active) (e.currentTarget as HTMLElement).style.background = 'transparent';
+                }}
               >
-                <Icon size={17} className={`transition-transform duration-200 group-hover:scale-105 ${active ? 'text-white' : 'text-[#80a9af] group-hover:text-white'}`} />
-                <span className="tracking-wide">{item.label}</span>
+                <Icon
+                  size={16}
+                  strokeWidth={active ? 2.5 : 1.8}
+                  style={{ color: active ? C.activeText : C.textMuted, flexShrink: 0 }}
+                />
+                {!isCollapsed && (
+                  <span className="truncate">{item.label}</span>
+                )}
+
+                {/* Collapsed tooltip */}
+                {isCollapsed && (
+                  <span
+                    className="absolute left-full ml-3 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50"
+                    style={{ background: C.activeBg, color: '#fff' }}
+                  >
+                    {item.label}
+                  </span>
+                )}
               </Link>
             );
           })}
         </nav>
 
-        {/* Footer actions */}
-        <div className="p-3 border-t border-teal-900/40 space-y-2">
+        {/* ── BOTTOM SECTION ── */}
+        <div
+          className="px-2 pb-3 pt-2 space-y-0.5"
+          style={{ borderTop: `1px solid ${C.border}` }}
+        >
+          {/* Live Class Mode Toggle (Super Admin only) */}
           {user?.role === 'SUPER_ADMIN' && (
             <button
               onClick={toggleLiveClassMode}
-              className="flex w-full items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#044350]/80 hover:bg-[#065363] border border-teal-500/25 text-white transition-all active:scale-[0.98] shadow-sm text-left group"
+              title={isCollapsed ? (isLiveClassMode ? 'Exit Live Mode' : 'Live Class Mode') : undefined}
+              className="relative w-full flex items-center gap-3 px-2.5 py-2 rounded-[10px] text-[13px] font-medium transition-all cursor-pointer text-left group"
+              style={{
+                background: isLiveClassMode ? C.brandTealBg : 'transparent',
+                color: isLiveClassMode ? C.brandTeal : C.textMuted,
+                justifyContent: isCollapsed ? 'center' : undefined,
+              }}
+              onMouseEnter={e => {
+                if (!isLiveClassMode) (e.currentTarget as HTMLElement).style.background = C.hoverBg;
+              }}
+              onMouseLeave={e => {
+                if (!isLiveClassMode) (e.currentTarget as HTMLElement).style.background = 'transparent';
+              }}
             >
-              <div className="flex items-center gap-2.5">
-                <div className="p-1.5 rounded-xl bg-teal-500/20 text-teal-300">
-                  <Video size={16} />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-white leading-tight">
-                    {isLiveClassMode ? 'Exit Live Class Mode' : 'Live Class Mentoring'}
-                  </p>
-                  <p className="text-[10px] text-teal-300/80 font-medium leading-tight mt-0.5">
-                    Join • Learn • Grow
-                  </p>
-                </div>
-              </div>
-              <ChevronRight size={15} className="text-teal-400 group-hover:translate-x-0.5 transition-transform" />
+              <Video size={16} strokeWidth={1.8} style={{ flexShrink: 0 }} />
+              {!isCollapsed && (
+                <span className="truncate flex-1">
+                  {isLiveClassMode ? 'Exit Live Mode' : 'Live Class Mode'}
+                </span>
+              )}
+              {isCollapsed && (
+                <span className="absolute left-full ml-3 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50"
+                  style={{ background: C.activeBg, color: '#fff' }}>
+                  {isLiveClassMode ? 'Exit Live Mode' : 'Live Class Mode'}
+                </span>
+              )}
             </button>
           )}
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-bold text-[#a8cbcf] hover:text-white hover:bg-red-500/20 transition-all active:scale-95"
-          >
-            <LogOut size={16} />
-            <span>Sign Out</span>
-          </button>
+
+          {/* ── USER PROFILE ── */}
+          <div className="relative" ref={profileMenuRef}>
+            {isCollapsed ? (
+              <button
+                onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
+                className="relative flex items-center justify-center w-full py-2 rounded-[10px] transition-all cursor-pointer group"
+                style={{ color: C.textMuted }}
+                onMouseEnter={e => (e.currentTarget.style.background = C.hoverBg)}
+                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+              >
+                <div
+                  className="h-7 w-7 rounded-full flex items-center justify-center text-white text-[10px] font-black"
+                  style={{ background: C.brandTeal }}
+                >
+                  {getInitials(userName, 'HM')}
+                </div>
+                <span className="absolute left-full ml-3 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50"
+                  style={{ background: C.activeBg, color: '#fff' }}>
+                  {userName}
+                </span>
+              </button>
+            ) : (
+              <button
+                onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] transition-all cursor-pointer text-left"
+                style={{ color: C.textMuted }}
+                onMouseEnter={e => (e.currentTarget.style.background = C.hoverBg)}
+                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+              >
+                <div
+                  className="h-7 w-7 rounded-full flex items-center justify-center text-white text-[10px] font-black shrink-0"
+                  style={{ background: C.brandTeal }}
+                >
+                  {getInitials(userName, 'HM')}
+                </div>
+                <div className="flex-1 min-w-0 text-left">
+                  <p className="text-[12px] font-semibold truncate leading-tight" style={{ color: C.textPrimary }}>
+                    {userName}
+                  </p>
+                  <p className="text-[10px] truncate mt-0.5" style={{ color: C.textFaint }}>
+                    {userRoleDisplay}
+                  </p>
+                </div>
+                <MoreVertical size={14} style={{ color: C.textFaint, flexShrink: 0 }} />
+              </button>
+            )}
+
+            {/* Profile dropdown */}
+            {profileDropdownOpen && (
+              <div
+                className={`absolute z-[100] rounded-2xl p-2 animate-scale-up shadow-2xl
+                  ${isCollapsed ? 'left-full bottom-0 ml-2 w-52' : 'bottom-full mb-2 left-0 right-0'}`}
+                style={{
+                  background: isStaff ? '#06322b' : '#fff',
+                  border: isStaff ? '1px solid rgba(255,255,255,0.14)' : `1px solid ${C.border}`,
+                  boxShadow: '0 12px 36px rgba(0,0,0,0.25)',
+                }}
+              >
+                {/* User info header */}
+                <div className="px-3 py-2.5 mb-1" style={{ borderBottom: isStaff ? '1px solid rgba(255,255,255,0.1)' : `1px solid ${C.border}` }}>
+                  <p className="text-[12px] font-black truncate" style={{ color: isStaff ? '#ffffff' : C.textPrimary }}>{userName}</p>
+                  <span
+                    className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider"
+                    style={{ background: isStaff ? 'rgba(0,158,134,0.35)' : C.brandTealBg, color: isStaff ? '#34d399' : C.brandTeal }}
+                  >
+                    {userRoleDisplay}
+                  </span>
+                </div>
+
+                <Link
+                  to={profilePath}
+                  onClick={() => setProfileDropdownOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all cursor-pointer"
+                  style={{ color: isStaff ? '#ffffff' : C.textPrimary }}
+                  onMouseEnter={e => (e.currentTarget.style.background = isStaff ? 'rgba(255,255,255,0.1)' : C.hoverBg)}
+                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                >
+                  <User size={14} style={{ color: isStaff ? '#34d399' : C.textFaint }} />
+                  <span>My Profile</span>
+                </Link>
+
+                {isRoot && (
+                  <Link
+                    to={isLiveClassMode ? '/admin/live/settings' : '/admin/course/settings'}
+                    onClick={() => setProfileDropdownOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all cursor-pointer"
+                    style={{ color: isStaff ? '#ffffff' : C.textPrimary }}
+                    onMouseEnter={e => (e.currentTarget.style.background = isStaff ? 'rgba(255,255,255,0.1)' : C.hoverBg)}
+                    onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <Settings size={14} style={{ color: isStaff ? '#34d399' : C.textFaint }} />
+                    <span>System Settings</span>
+                  </Link>
+                )}
+
+                <div className="h-px mx-1 my-1" style={{ background: isStaff ? 'rgba(255,255,255,0.1)' : C.border }} />
+
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all cursor-pointer text-left"
+                  style={{ color: '#f87171' }}
+                  onMouseEnter={e => (e.currentTarget.style.background = isStaff ? 'rgba(239,68,68,0.15)' : '#fef2f2')}
+                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                >
+                  <LogOut size={14} style={{ color: '#f87171' }} />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </aside>
     </>

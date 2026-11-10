@@ -1,12 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import type { RootState } from '../../store';
 import { logout } from '../../features/authSlice';
-import { Menu, User, Settings, Award, Trophy, LogOut, ChevronDown, Sparkles, Search } from 'lucide-react';
+import { Menu, User, Settings, LogOut, ChevronDown, Search, BookOpen, Video } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import NotificationCenter from '../student/NotificationCenter';
-import { getInitials } from '../../utils/stringUtils';
+import { getInitials, cleanDisplayName, getDisplayRole } from '../../utils/stringUtils';
+import { useBranding } from '../../hooks/useBranding';
 
 interface TopHeaderProps {
   sidebarOpen: boolean;
@@ -17,143 +18,259 @@ const TopHeader: React.FC<TopHeaderProps> = ({ sidebarOpen, setSidebarOpen }) =>
   const { user } = useSelector((state: RootState) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const { branding } = useBranding();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
 
-  // Close dropdown on click outside
+  /* ── Course Mode vs Live Mode Sync ── */
+  const liveModeKey = user?.role === 'SUPER_ADMIN' ? 'super_adminLiveMode' : 'staffLiveMode';
+  const [isLiveMode, setIsLiveMode] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      if (location.pathname.startsWith('/admin/live')) return true;
+      if (location.pathname.startsWith('/admin/course')) return false;
+      return localStorage.getItem(liveModeKey) === 'true';
+    }
+    return false;
+  });
+
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setProfileDropdownOpen(false);
+    if (location.pathname.startsWith('/admin/live')) {
+      setIsLiveMode(true);
+    } else if (location.pathname.startsWith('/admin/course')) {
+      setIsLiveMode(false);
+    }
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const handleStorage = () => {
+      if (location.pathname.startsWith('/admin/live')) {
+        setIsLiveMode(true);
+      } else if (location.pathname.startsWith('/admin/course')) {
+        setIsLiveMode(false);
+      } else {
+        setIsLiveMode(localStorage.getItem(liveModeKey) === 'true');
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [liveModeKey, location.pathname]);
+
+  const handleSwitchMode = (targetIsLive: boolean) => {
+    setIsLiveMode(targetIsLive);
+    localStorage.setItem(liveModeKey, String(targetIsLive));
+    window.dispatchEvent(new Event('storage'));
+
+    const pathname = location.pathname;
+    if (targetIsLive) {
+      if (pathname.includes('/admin/course/')) {
+        const subpath = pathname.replace('/admin/course/', '');
+        const validLivePaths = ['students', 'attendance', 'forum', 'meet', 'settings', 'audit-logs', 'email-templates', 'sandbox', 'categories'];
+        if (validLivePaths.includes(subpath)) {
+          navigate(`/admin/live/${subpath}`);
+          return;
+        }
+      }
+      navigate('/admin/live/dashboard');
+    } else {
+      if (pathname.includes('/admin/live/')) {
+        const subpath = pathname.replace('/admin/live/', '');
+        const validCoursePaths = ['students', 'attendance', 'forum', 'meet', 'settings', 'audit-logs', 'email-templates', 'sandbox', 'categories'];
+        if (validCoursePaths.includes(subpath)) {
+          navigate(`/admin/course/${subpath}`);
+          return;
+        }
+      }
+      navigate('/admin/course/dashboard');
+    }
+  };
+
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
   }, []);
 
   const handleLogout = () => {
-    const role = user?.role;
-    const isLive = localStorage.getItem('studentLiveMode') === 'true' ||
-      Boolean(localStorage.getItem('loginPath')?.includes('live')) ||
-      (user as any)?.student_type === 'LIVE_CLASS';
     dispatch(logout());
-    if (role === 'SUPER_ADMIN') navigate('/admin/login');
-    else if (role === 'STAFF') navigate('/staff/login');
-    else if (isLive) navigate('/student/live-login');
-    else navigate('/student/login');
+    const role = user?.role;
+    // Unified logout routing: Staff goes to /staff/login, everyone else to /login
+    if (role === 'STAFF') {
+      navigate('/staff/login');
+    } else {
+      navigate('/login');
+    }
   };
 
-  const getProfilePath = () => {
-    if (user?.role === 'SUPER_ADMIN') return '/admin/profile';
-    if (user?.role === 'STAFF') return '/staff/profile';
-    return '/student/profile';
-  };
-
-  const getRoleLabel = () => {
-    if (user?.role === 'SUPER_ADMIN') return 'Admin';
-    if (user?.role === 'STAFF') return 'Mentor';
-    return 'Student';
-  };
+  const profilePath = user?.role === 'SUPER_ADMIN' ? '/admin/profile'
+    : user?.role === 'STAFF' ? '/staff/profile' : '/student/profile';
+  const isRoot = user?.role === 'SUPER_ADMIN' &&
+    user?.email?.toLowerCase().trim() === 'hadescore.apex.technologies@gmail.com';
+  const roleLabel   = getDisplayRole(user, isRoot);
+  const fullName    = cleanDisplayName(user, branding.title || 'Hadescore');
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between bg-white border-b border-[#e2eded] px-4 sm:px-6 text-slate-800 shadow-sm" style={{ overflow: 'visible' }}>
-      {/* Left side: Toggle Button for Staff & Admin */}
+    <header
+      className="sticky top-0 z-40 flex h-14 w-full items-center justify-between px-5 sm:px-7"
+      style={{ background: '#ffffff', borderBottom: '1px solid #e8eaed', overflow: 'visible' }}
+    >
+      {/* Left — sidebar toggle & mobile brand display */}
       <div className="flex items-center gap-3">
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="rounded-xl p-2 hover:bg-slate-100 text-slate-600 hover:text-teal-700 transition-colors cursor-pointer"
-          title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          className="rounded-lg p-1.5 transition-colors cursor-pointer"
+          style={{ color: '#6b7280' }}
+          onMouseEnter={e => (e.currentTarget.style.background = '#f3f4f6')}
+          onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
         >
-          <Menu size={20} />
+          <Menu size={18} />
         </button>
+
+        <div className="flex md:hidden items-center gap-2">
+          <img
+            src={branding.logo_url || '/logo.png?v=4'}
+            alt={branding.title || 'Brand'}
+            className="h-7 w-auto object-contain"
+            onError={(e) => { (e.target as HTMLImageElement).src = '/logo.png?v=4'; }}
+          />
+          <span className="font-display font-black text-xs uppercase tracking-wider text-slate-900 truncate max-w-[130px]">
+            {branding.title || 'HADESCORE'}
+          </span>
+        </div>
       </div>
 
-      {/* Center Search Input (Sample UI Mockup) */}
-      <div className="flex-1 max-w-xl mx-4 hidden md:block">
+      {/* Centre — search */}
+      <div className="flex-1 max-w-sm mx-4 hidden lg:block">
         <div className="relative">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            style={{ color: '#9ca3af' }} />
           <input
-            type="text"
-            placeholder="Search courses, students, or anything..."
-            className="w-full h-10 pl-10 pr-4 bg-[#f0f4f8] hover:bg-[#ebf0f6] focus:bg-white border border-slate-200/70 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15 rounded-full text-xs font-medium text-slate-800 placeholder:text-slate-400 transition-all outline-none"
+            type="text" placeholder="Search…"
+            className="w-full h-9 pl-9 pr-4 text-[13px] outline-none transition-all"
+            style={{ background: '#f5f6f8', border: '1px solid #e8eaed', borderRadius: '10px', color: '#1a1d23' }}
+            onFocus={e => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.borderColor = '#009e86'; }}
+            onBlur={e  => { e.currentTarget.style.background = '#f5f6f8'; e.currentTarget.style.borderColor = '#e8eaed'; }}
           />
         </div>
       </div>
 
-      {/* Right side Actions & Profile Dropdown */}
-      <div className="flex items-center gap-3" ref={dropdownRef}>
-        {/* Notification Bell */}
+      {/* Centre — Mode Switcher: Course Mode vs Live Mode (Super Admin & Staff) */}
+      {(user?.role === 'SUPER_ADMIN' || user?.role === 'STAFF') && (
+        <div className="flex items-center mx-2 sm:mx-3">
+          <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => handleSwitchMode(false)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                !isLiveMode
+                  ? 'bg-white dark:bg-card text-slate-900 dark:text-foreground shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title="Switch to Course Learning Platform Mode"
+            >
+              <BookOpen size={13} className={!isLiveMode ? 'text-teal-600' : 'text-slate-400'} />
+              <span>Course Mode</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchMode(true)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                isLiveMode
+                  ? 'bg-teal-600 text-white shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title="Switch to Live Mentoring & Sessions Mode"
+            >
+              <Video size={13} className={isLiveMode ? 'text-white' : 'text-slate-400'} />
+              <span>Live Mode</span>
+              {isLiveMode && (
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse ml-0.5" />
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Right — notifications + profile */}
+      <div className="flex items-center gap-2" ref={ref}>
         <NotificationCenter />
 
-        {/* User Profile Dropdown Button (Sample UI Mockup: HM + Hadescore + Admin) */}
         <div className="relative">
           <button
-            onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-            className="flex items-center gap-2.5 p-1 sm:px-2.5 sm:py-1.5 rounded-full hover:bg-slate-100 border border-transparent hover:border-slate-200 transition-all duration-200 cursor-pointer"
+            onClick={() => setOpen(!open)}
+            className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer"
+            style={{ border: '1px solid #e8eaed' }}
+            onMouseEnter={e => (e.currentTarget.style.background = '#f5f6f8')}
+            onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
           >
-            {/* Circular Teal Avatar with Initials */}
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#009e86] text-white font-black text-xs shadow-sm">
-              {getInitials(user?.first_name ? `${user.first_name} ${user.last_name || ''}` : '', 'HM')}
+            <div className="h-7 w-7 rounded-full flex items-center justify-center text-white text-[10px] font-black shrink-0"
+              style={{ background: '#009e86' }}>
+              {getInitials(fullName, 'HM')}
             </div>
-
-            <div className="hidden text-left sm:block max-w-[130px] overflow-hidden">
-              <p className="text-xs font-bold text-slate-800 truncate leading-tight">
-                {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : 'Hadescore'}
-              </p>
-              <p className="text-[10px] text-slate-500 font-medium leading-none mt-0.5">
-                {getRoleLabel()}
-              </p>
+            <div className="hidden sm:block text-left">
+              <p className="text-[12px] font-semibold leading-tight" style={{ color: '#1a1d23' }}>{fullName}</p>
+              <p className="text-[10px] leading-none mt-0.5" style={{ color: '#009e86' }}>{roleLabel}</p>
             </div>
-
-            <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${profileDropdownOpen ? 'rotate-180 text-teal-600' : ''}`} />
+            <ChevronDown size={12} style={{ color: '#9ca3af' }}
+              className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
           </button>
 
-          {/* Profile Dropdown Menu */}
           <AnimatePresence>
-            {profileDropdownOpen && (
+            {open && (
               <motion.div
-                initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8, scale: 0.95 }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
-                className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-[#e2eded] shadow-xl p-2 z-50 overflow-hidden text-slate-800"
+                initial={{ opacity:0, y:6, scale:0.97 }}
+                animate={{ opacity:1, y:0, scale:1 }}
+                exit={{ opacity:0, y:4, scale:0.97 }}
+                transition={{ duration:0.14 }}
+                className="absolute right-0 mt-2 w-56 rounded-xl p-1.5 z-50"
+                style={{ background:'#fff', border:'1px solid #e8eaed', boxShadow:'0 8px 30px rgba(0,0,0,0.10)' }}
               >
-                {/* Header Summary inside dropdown */}
-                <div className="p-3 bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-100 rounded-xl mb-2">
+                {/* User summary */}
+                <div className="px-3 py-2.5 mb-1" style={{ borderBottom: '1px solid #f0f0f0' }}>
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#009e86] text-white font-bold text-xs shrink-0">
-                      {getInitials(user?.first_name ? `${user.first_name} ${user.last_name || ''}` : '', 'HM')}
+                    <div className="h-8 w-8 rounded-full flex items-center justify-center text-white text-[10px] font-black shrink-0"
+                      style={{ background: '#009e86' }}>
+                      {getInitials(fullName, 'HM')}
                     </div>
-                    <div className="overflow-hidden min-w-0">
-                      <h4 className="font-bold text-xs text-slate-900 truncate">
-                        {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : 'Hadescore'}
-                      </h4>
-                      <p className="text-[10px] text-teal-700 truncate">{user?.email}</p>
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-bold truncate" style={{ color: '#1a1d23' }}>{fullName}</p>
+                      <p className="text-[10px] truncate font-semibold" style={{ color: '#009e86' }}>{roleLabel}</p>
                     </div>
                   </div>
                 </div>
 
-                {/* Dropdown Options List */}
-                <div className="space-y-1">
-                  <Link
-                    to={getProfilePath()}
-                    onClick={() => setProfileDropdownOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-700 rounded-xl transition-colors"
-                  >
-                    <User size={14} className="text-slate-400" />
-                    <span>My Profile</span>
+                <Link to={profilePath} onClick={() => setOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium cursor-pointer"
+                  style={{ color: '#4b5563' }}
+                  onMouseEnter={e => (e.currentTarget.style.background = '#f5f6f8')}
+                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                  <User size={13} style={{ color: '#9ca3af' }} />
+                  <span>My Profile</span>
+                </Link>
+
+                {isRoot && (
+                  <Link to="/admin/settings" onClick={() => setOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium cursor-pointer"
+                    style={{ color: '#4b5563' }}
+                    onMouseEnter={e => (e.currentTarget.style.background = '#f5f6f8')}
+                    onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                    <Settings size={13} style={{ color: '#9ca3af' }} />
+                    <span>System Settings</span>
                   </Link>
+                )}
 
-                  <div className="h-px bg-slate-100 my-1" />
+                <div className="h-px mx-2 my-1" style={{ background: '#f0f0f0' }} />
 
-                  <button
-                    onClick={handleLogout}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer text-left"
-                  >
-                    <LogOut size={14} />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
+                <button onClick={handleLogout}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium cursor-pointer text-left"
+                  style={{ color: '#ef4444' }}
+                  onMouseEnter={e => (e.currentTarget.style.background = '#fef2f2')}
+                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                  <LogOut size={13} />
+                  <span>Sign Out</span>
+                </button>
               </motion.div>
             )}
           </AnimatePresence>

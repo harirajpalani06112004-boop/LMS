@@ -2,10 +2,10 @@ import { getBaseURL } from '../services/api';
 import toast from 'react-hot-toast';
 
 /**
- * Robust direct file downloader.
+ * Robust universal direct file downloader.
  * Triggers an immediate browser file download directly to disk,
- * preventing files (PDFs, PPTs, ZIPs, certificates, homework guidelines)
- * from opening or previewing in a new tab.
+ * preventing files (PDFs, PPTs, ZIPs, certificates, submissions, deliverables)
+ * from opening or previewing in a new tab, and preventing CORS / 403 / insecure blob errors.
  */
 export async function downloadFileDirectly(fileUrl: string, customFileName?: string) {
   if (!fileUrl || typeof fileUrl !== 'string') {
@@ -16,63 +16,72 @@ export async function downloadFileDirectly(fileUrl: string, customFileName?: str
   const trimmed = fileUrl.trim();
   const apiBase = getBaseURL().replace(/\/+$/, '');
 
-  // Extract or generate filename
-  let filename = customFileName || '';
+  // If already a local data: or blob: URL, download directly
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+    const link = document.createElement('a');
+    link.href = trimmed;
+    link.download = customFileName || 'download_file';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(() => {
+      try {
+        document.body.removeChild(link);
+      } catch {}
+    }, 1000);
+    return;
+  }
+
+  // Extract or preserve real file name and extension
+  const urlParts = trimmed.split('?')[0].split('/');
+  const lastUrlPart = urlParts[urlParts.length - 1] || '';
+  const extMatch = lastUrlPart.match(/\.([a-zA-Z0-9]+)$/);
+  const actualExt = extMatch ? `.${extMatch[1]}` : '';
+
+  let filename = (customFileName || '').trim();
   if (!filename) {
-    const urlParts = trimmed.split('?')[0].split('/');
-    const lastPart = urlParts[urlParts.length - 1];
-    filename = lastPart || 'download_file.pdf';
+    filename = lastUrlPart || 'download_file.pdf';
+  } else if (actualExt) {
+    // If customFileName has a generic .pdf but the real file is .zip / .winmd / .rar / etc., adapt extension
+    if (filename.toLowerCase().endsWith('.pdf') && actualExt.toLowerCase() !== '.pdf') {
+      filename = filename.replace(/\.pdf$/i, actualExt);
+    } else if (!filename.includes('.')) {
+      filename += actualExt;
+    }
   }
 
-  // Ensure extension
-  if (!filename.includes('.')) {
-    filename += '.pdf';
-  }
-
-  const toastId = toast.loading(`Downloading ${filename}...`);
+  const toastId = toast.loading(`Starting download for ${filename}...`);
 
   try {
-    // 1. Resolve effective URL
+    // Resolve relative media paths to backend origin
     let effectiveUrl = trimmed;
     if (trimmed.startsWith('/media/')) {
       const backendOrigin = apiBase.replace(/\/api\/?$/, '');
       effectiveUrl = `${backendOrigin}${trimmed}`;
     }
 
-    // 2. Build backend proxy URL to guarantee Content-Disposition: attachment
-    const proxyDownloadUrl = `${apiBase}/core/download/?url=${encodeURIComponent(effectiveUrl)}&name=${encodeURIComponent(filename)}`;
+    const absoluteTarget = effectiveUrl.startsWith('http')
+      ? effectiveUrl
+      : `${window.location.origin}${effectiveUrl.startsWith('/') ? '' : '/'}${effectiveUrl}`;
 
-    // 3. Attempt direct fetch to blob
-    try {
-      const resp = await fetch(proxyDownloadUrl, { credentials: 'omit' });
-      if (resp.ok) {
-        const blob = await resp.blob();
-        const objectUrl = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = objectUrl;
-        link.download = filename;
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(objectUrl);
-        toast.success('Download complete.', { id: toastId });
-        return;
-      }
-    } catch {
-      // Fetch threw (CORS or network), proceed to iframe fallback
-    }
+    // Universal backend proxy URL served with Content-Disposition: attachment
+    const proxyDownloadUrl = `${apiBase}/core/download/?url=${encodeURIComponent(absoluteTarget)}&name=${encodeURIComponent(filename)}`;
 
-    // 4. Fallback: Invisible iframe trigger (never opens a new tab)
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    iframe.src = proxyDownloadUrl;
-    document.body.appendChild(iframe);
+    // Trigger download via hidden anchor
+    // Browsers treat Content-Disposition: attachment as an immediate download
+    // without navigating away from the current page and without CORS or blob restrictions
+    const link = document.createElement('a');
+    link.href = proxyDownloadUrl;
+    link.setAttribute('download', filename);
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+
     setTimeout(() => {
       try {
-        document.body.removeChild(iframe);
+        document.body.removeChild(link);
       } catch {}
-    }, 15000);
+    }, 2000);
 
     toast.success('Download started.', { id: toastId });
   } catch (err) {

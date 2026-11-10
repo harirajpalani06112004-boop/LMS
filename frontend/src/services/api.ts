@@ -3,15 +3,34 @@ import { store } from '../store';
 import { loginSuccess, logout } from '../features/authSlice';
 
 export const getBaseURL = () => {
-  if (import.meta.env.VITE_API_URL) {
-    const url = import.meta.env.VITE_API_URL;
-    return url.endsWith('/') ? url : `${url}/`;
-  }
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname;
-    if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.startsWith('192.168.')) {
-      return `http://${hostname}:8000/api/`;
+    const protocol = window.location.protocol;
+
+    // External public tunnels (e.g. localtunnel, ngrok) proxy through Next.js port 3000
+    if (hostname.includes('loca.lt') || hostname.includes('ngrok')) {
+      return '/api/';
     }
+
+    // Local / LAN direct connection to NestJS on port 8000
+    // Eliminates proxy buffer timeouts and provides instant 1GB file streaming
+    if (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname.startsWith('192.168.') ||
+      hostname.startsWith('10.') ||
+      hostname.startsWith('172.')
+    ) {
+      return `${protocol}//${hostname}:8000/api/`;
+    }
+
+    if (!hostname.includes('hadescoretech.com') && !hostname.includes('onrender.com')) {
+      return '/api/';
+    }
+  }
+  if (typeof process !== 'undefined' && process.env && process.env.NEXT_PUBLIC_API_URL) {
+    const url = process.env.NEXT_PUBLIC_API_URL;
+    return url.endsWith('/') ? url : `${url}/`;
   }
   return 'https://lms-student-v2lg.onrender.com/api/';
 };
@@ -51,9 +70,16 @@ api.interceptors.request.use(
     if (token && !existingAuth) {
       setAuthHeader(config.headers, token);
     }
-    // Allow up to 10 minutes for multipart file/video uploads
-    if (config.headers && (config.headers['Content-Type'] === 'multipart/form-data' || config.data instanceof FormData)) {
-      config.timeout = 600000;
+    // For FormData uploads, remove manual Content-Type so browser/Axios computes the multipart boundary
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      if (config.headers) {
+        delete (config.headers as any)['Content-Type'];
+        delete (config.headers as any)['content-type'];
+      }
+      config.timeout = 0;
+    } else if (config.headers && (config.headers as any)['Content-Type'] === 'multipart/form-data') {
+      delete (config.headers as any)['Content-Type'];
+      config.timeout = 0;
     }
     return config;
   },
@@ -105,9 +131,17 @@ api.interceptors.response.use(
         return Promise.reject(error);
       }
 
+      // Public Meeting Room guard: never force login redirect if user is accessing or inside a meeting room
+      if (
+        (typeof window !== 'undefined' && window.location.pathname.includes('/meet/room')) ||
+        reqUrl.includes('meet/room/')
+      ) {
+        return Promise.reject(error);
+      }
+
       // If this request already retried after refreshing, stop looping immediately and logout
       if (originalRequest._retry) {
-        const loginPath = store.getState().auth.loginPath || localStorage.getItem('loginPath') || '/student/login';
+        const loginPath = store.getState().auth.loginPath || localStorage.getItem('loginPath') || '/login';
         store.dispatch(logout());
         if (typeof window !== 'undefined' && !window.location.pathname.includes('login')) {
           window.location.href = loginPath;
@@ -132,7 +166,7 @@ api.interceptors.response.use(
 
       const refreshToken = store.getState().auth.refreshToken;
       if (!refreshToken) {
-        const loginPath = store.getState().auth.loginPath || localStorage.getItem('loginPath') || '/student/login';
+        const loginPath = store.getState().auth.loginPath || localStorage.getItem('loginPath') || '/login';
         store.dispatch(logout());
         if (typeof window !== 'undefined' && !window.location.pathname.includes('login')) {
           window.location.href = loginPath;
@@ -151,7 +185,7 @@ api.interceptors.response.use(
         const activeRefreshToken = refresh || refreshToken;
         
         if (currentUser) {
-          const loginPath = store.getState().auth.loginPath || '/student/login';
+          const loginPath = store.getState().auth.loginPath || '/login';
           store.dispatch(loginSuccess({ user: currentUser, access, refresh: activeRefreshToken, loginPath }));
         }
 
@@ -160,7 +194,7 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        const loginPath = store.getState().auth.loginPath || localStorage.getItem('loginPath') || '/student/login';
+        const loginPath = store.getState().auth.loginPath || localStorage.getItem('loginPath') || '/login';
         store.dispatch(logout());
         if (typeof window !== 'undefined' && !window.location.pathname.includes('login')) {
           window.location.href = loginPath;

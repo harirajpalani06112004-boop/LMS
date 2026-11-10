@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { 
   Play, Pause, Volume2, Volume1, VolumeX, 
   Maximize, Minimize, PictureInPicture2, Loader2, Check, AlertCircle, Lock, ShieldCheck,
-  RotateCcw, RotateCw
+  RotateCcw, RotateCw, Settings
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../store';
 import { getBaseURL } from '../services/api';
+import { useBranding } from '../hooks/useBranding';
+import toast from 'react-hot-toast';
 
 interface UniversalVideoPlayerProps {
   src: string;
@@ -30,7 +32,7 @@ function parseVideoSource(srcStr: string) {
 
   const trimmed = srcStr.trim();
 
-  // 1. Google Drive -> Stream via high-performance backend proxy for custom Apex Cyber UI
+  // 1. Google Drive -> Stream via high-performance backend proxy for custom Hadescore Cyber UI
   const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
   if (trimmed.includes('drive.google.com') || driveMatch) {
     const fileId = driveMatch ? driveMatch[1] : '';
@@ -61,7 +63,7 @@ function parseVideoSource(srcStr: string) {
     return { type: 'video', url: `${apiBase}${trimmed}` };
   }
 
-  // 5. Cloudflare Stream ID (non-URL string like "d3a4b..." or "cf-stream-...")
+  // 5. Video Stream ID (non-URL string like "d3a4b..." or "cf-stream-...")
   if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://') && !trimmed.startsWith('/')) {
     return { type: 'iframe', url: `https://iframe.videodelivery.net/${trimmed}?preload=true&autoplay=true` };
   }
@@ -85,6 +87,16 @@ function formatTime(seconds: number): string {
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
+export type VideoQuality = 'Auto' | '1080p' | '720p' | '480p' | '360p';
+
+const QUALITY_OPTIONS: { label: string; value: VideoQuality; badge?: string }[] = [
+  { label: 'Auto (Recommended)', value: 'Auto' },
+  { label: '1080p', value: '1080p', badge: 'HD' },
+  { label: '720p', value: '720p', badge: 'HD' },
+  { label: '480p', value: '480p' },
+  { label: '360p', value: '360p', badge: 'Saver' },
+];
+
 export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
   src,
   className = "w-full h-full object-cover",
@@ -105,6 +117,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
   const videoElement = externalRef || internalVideoRef;
 
   const parsed = parseVideoSource(src);
+  const { branding } = useBranding();
 
   const { user: authUser } = useSelector((state: RootState) => state.auth);
   const localUser = (() => {
@@ -116,7 +129,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
     }
   })();
   const user = authUser || localUser;
-  const userEmail = user?.email || (user as any)?.username || 'apex.student@apex.com';
+  const userEmail = user?.email || (user as any)?.username || 'student@hadescoretech.com';
 
   // Player States
   const [isPlaying, setIsPlaying] = useState(false);
@@ -129,6 +142,14 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
   const [isBuffering, setIsBuffering] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+  const [showQualityMenu, setShowQualityMenu] = useState(false);
+  const [currentQuality, setCurrentQuality] = useState<VideoQuality>(() => {
+    try {
+      return (localStorage.getItem('preferred_video_quality') as VideoQuality) || 'Auto';
+    } catch {
+      return 'Auto';
+    }
+  });
   const [currentSpeed, setCurrentSpeed] = useState(playbackSpeed);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverPos, setHoverPos] = useState<number>(0);
@@ -186,19 +207,19 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
     }
     if (isPlaying) {
       controlsTimeoutRef.current = setTimeout(() => {
-        if (!showSpeedMenu && !isScrubbing) {
+        if (!showSpeedMenu && !showQualityMenu && !isScrubbing) {
           setShowControls(false);
         }
       }, 2500);
     }
-  }, [isPlaying, showSpeedMenu, isScrubbing]);
+  }, [isPlaying, showSpeedMenu, showQualityMenu, isScrubbing]);
 
   const handleMouseMove = () => {
     resetControlsTimeout();
   };
 
   const handleMouseLeave = () => {
-    if (isPlaying && !showSpeedMenu && !isScrubbing) {
+    if (isPlaying && !showSpeedMenu && !showQualityMenu && !isScrubbing) {
       setShowControls(false);
     }
   };
@@ -275,6 +296,43 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
     setCurrentSpeed(speed);
     setShowSpeedMenu(false);
     if (onSpeedChange) onSpeedChange(speed);
+  };
+
+  // Quality Handler
+  const handleQualitySelect = (quality: VideoQuality) => {
+    setCurrentQuality(quality);
+    setShowQualityMenu(false);
+    setShowSpeedMenu(false);
+    try {
+      localStorage.setItem('preferred_video_quality', quality);
+    } catch {}
+
+    const el = videoElement.current;
+    if (el) {
+      const curTime = el.currentTime;
+      const wasPlaying = !el.paused;
+
+      if ((el as any).hls) {
+        const hls = (el as any).hls;
+        if (quality === 'Auto') {
+          hls.currentLevel = -1;
+        } else {
+          const targetHeight = parseInt(quality, 10);
+          const levelIdx = hls.levels?.findIndex((lvl: any) => lvl.height === targetHeight);
+          if (levelIdx !== -1 && levelIdx !== undefined) {
+            hls.currentLevel = levelIdx;
+          }
+        }
+      }
+
+      setTimeout(() => {
+        if (el) {
+          el.currentTime = curTime;
+          if (wasPlaying) el.play().catch(() => {});
+        }
+      }, 50);
+    }
+    toast.success(`Video quality switched to ${quality}`, { id: 'v-quality', duration: 1500 });
   };
 
   // Fullscreen Handler
@@ -418,12 +476,12 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
     );
   }
 
-  // Google Drive & External Iframes (YouTube, Vimeo, Cloudflare stream embed)
+  // Google Drive & External Iframes (YouTube, Vimeo, Video stream embed)
   if (parsed.type === 'gdrive' || parsed.type === 'iframe') {
     return (
       <div 
         ref={containerRef}
-        className="relative w-full h-full bg-black overflow-hidden rounded-2xl border border-cyan-500/30 shadow-2xl group select-none"
+        className="relative w-full h-full bg-black overflow-hidden rounded-2xl border border-white/10 shadow-2xl group select-none"
       >
         {/* Stream Iframe with top cropping to remove drive/external headers & popout buttons */}
         <div className="absolute inset-0 overflow-hidden bg-black flex items-center justify-center">
@@ -462,14 +520,14 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
           }}
           className="absolute z-30 pointer-events-none select-none text-[10px] font-mono text-white/50 tracking-wider flex items-center gap-1 px-2 py-0.5 rounded bg-black/20 backdrop-blur-[1px] shadow-none"
         >
-          <ShieldCheck size={11} className="text-cyan-400/40" />
+          <ShieldCheck size={11} className="text-white/40" />
           <span className="font-normal text-white/50">{userEmail}</span>
         </motion.div>
 
         {/* Sleek Title Bar overlay */}
         {title && (
           <div className="absolute top-0 inset-x-0 p-3.5 bg-gradient-to-b from-black/90 via-black/50 to-transparent pointer-events-none z-20 flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
+            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-white/90 border border-white/15">
               Lesson Stream
             </span>
             <h3 className="text-xs font-bold text-white drop-shadow-md truncate max-w-md">{title}</h3>
@@ -480,7 +538,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         <div className="absolute bottom-3 right-3 z-30 opacity-80 group-hover:opacity-100 transition-opacity">
           <button
             onClick={toggleFullscreen}
-            className="p-2 rounded-xl bg-black/70 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 backdrop-blur-md transition-all shadow-lg hover:scale-105 cursor-pointer"
+            className="p-2 rounded-xl bg-black/70 hover:bg-white/20 border border-white/20 text-white backdrop-blur-md transition-all shadow-lg hover:scale-105 cursor-pointer"
             title="Toggle Fullscreen"
           >
             <Maximize size={16} />
@@ -517,7 +575,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         }}
         className="absolute z-30 pointer-events-none select-none text-[10px] font-mono text-white/50 tracking-wider flex items-center gap-1 px-2 py-0.5 rounded bg-black/20 backdrop-blur-[1px] shadow-none"
       >
-        <ShieldCheck size={11} className="text-cyan-400/40" />
+        <ShieldCheck size={11} className="text-white/40" />
         <span className="font-normal text-white/50">{userEmail}</span>
       </motion.div>
 
@@ -526,7 +584,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         ref={videoElement}
         src={parsed.url}
         poster={poster}
-        preload="metadata"
+        preload="auto"
         className="w-full h-full object-contain cursor-pointer"
         autoPlay={autoPlay}
         playsInline
@@ -574,9 +632,18 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
             exit={{ opacity: 0, scale: 0.8 }}
             className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-xs pointer-events-none z-20"
           >
-            <div className="p-4 rounded-2xl bg-slate-950/85 backdrop-blur-md flex items-center gap-3 text-cyan-400 border border-cyan-400/40 shadow-[0_0_25px_rgba(6,182,212,0.4)]">
-              <Loader2 className="animate-spin" size={26} />
-              <span className="text-xs font-black tracking-wider uppercase">Buffering</span>
+            <div className="relative flex items-center justify-center p-3">
+              <div className="w-16 h-16 rounded-full border-2 border-white/15 border-t-orange-500 animate-spin" />
+              <img 
+                src={branding?.logo_url || '/hadescore_brand_logo_white.png'} 
+                alt="Loading" 
+                className="w-8 h-8 object-contain rounded-full absolute animate-pulse drop-shadow-lg"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = '/logo.png';
+                }}
+              />
+
+
             </div>
           </motion.div>
         )}
@@ -593,11 +660,11 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
             onClick={togglePlay}
             className="absolute inset-0 flex items-center justify-center cursor-pointer pointer-events-auto z-10"
           >
-            <div className="h-16 w-16 rounded-2xl bg-slate-950/85 backdrop-blur-md flex items-center justify-center text-white border border-cyan-400/50 shadow-[0_0_30px_rgba(6,182,212,0.45)] hover:scale-110 hover:border-cyan-300 transition-all duration-200">
+            <div className="h-16 w-16 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md flex items-center justify-center text-white border border-white/25 shadow-2xl hover:scale-110 transition-all duration-200">
               {isPlaying ? (
-                <Pause size={28} className="text-cyan-300 fill-cyan-400/30" />
+                <Pause size={26} className="text-white fill-white" />
               ) : (
-                <Play size={28} className="text-cyan-300 fill-cyan-400 ml-1" />
+                <Play size={26} className="text-white fill-white ml-1" />
               )}
             </div>
           </motion.div>
@@ -615,7 +682,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
             className="absolute top-0 inset-x-0 p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-none z-20 flex items-center justify-between"
           >
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
+              <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-white/90 border border-white/15">
                 Lesson Stream
               </span>
               <h3 className="text-xs font-bold text-white drop-shadow-md truncate max-w-md">{title}</h3>
@@ -642,38 +709,38 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
               onMouseUp={() => setIsScrubbing(false)}
               onClick={handleScrubClick}
               onMouseLeave={() => setHoverTime(null)}
-              className="relative h-2 w-full bg-slate-800/80 hover:h-3 rounded-full cursor-pointer transition-all duration-150 group/scrub flex items-center"
+              className="relative h-1.5 w-full bg-white/20 hover:h-2.5 rounded-full cursor-pointer transition-all duration-150 group/scrub flex items-center"
             >
               {/* Buffer Bar */}
               <div 
-                className="absolute left-0 top-0 bottom-0 bg-slate-600/50 rounded-full transition-all"
+                className="absolute left-0 top-0 bottom-0 bg-white/25 rounded-full transition-all"
                 style={{ width: `${buffered}%` }}
               />
 
               {/* Unlocked / Watched Progression Track (subtle cyan marker) */}
               {disableForwardSeeking && (
                 <div 
-                  className="absolute left-0 top-0 bottom-0 bg-cyan-500/20 rounded-full transition-all"
+                  className="absolute left-0 top-0 bottom-0 bg-white/10 rounded-full transition-all"
                   style={{ width: `${maxWatchedPercent}%` }}
                 />
               )}
 
               {/* Current Progress Bar */}
               <div 
-                className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full shadow-[0_0_12px_rgba(6,182,212,0.6)]"
+                className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-orange-500 to-amber-500 rounded-full shadow-sm"
                 style={{ width: `${progressPercent}%` }}
               />
 
               {/* Scrubber Knob */}
               <div 
-                className="absolute h-3.5 w-3.5 bg-white rounded-full border-2 border-cyan-400 shadow-md shadow-cyan-500/50 -translate-x-1/2 scale-0 group-hover/scrub:scale-100 transition-transform"
+                className="absolute h-3.5 w-3.5 bg-white rounded-full border border-white/40 shadow-lg -translate-x-1/2 scale-0 group-hover/scrub:scale-100 transition-transform"
                 style={{ left: `${progressPercent}%` }}
               />
 
               {/* Hover Timestamp Tooltip */}
               {hoverTime !== null && (
                 <div 
-                  className="absolute -top-8 -translate-x-1/2 px-2.5 py-1 rounded-lg bg-slate-900/95 border border-cyan-500/30 text-[10px] font-mono font-bold text-white shadow-xl pointer-events-none flex items-center gap-1.5 z-30"
+                  className="absolute -top-8 -translate-x-1/2 px-2.5 py-1 rounded-lg bg-slate-900/95 border border-white/20 text-[10px] font-mono font-bold text-white shadow-xl pointer-events-none flex items-center gap-1.5 z-30"
                   style={{ left: `${hoverPos}%` }}
                 >
                   {disableForwardSeeking && hoverTime > maxWatchedTime + 1 && (
@@ -694,7 +761,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
                 {/* Play / Pause Toggle */}
                 <button
                   onClick={togglePlay}
-                  className="p-1.5 rounded-lg text-white hover:text-cyan-400 hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-white hover:text-orange-400 hover:bg-white/10 transition-colors"
                   title={isPlaying ? "Pause (Space)" : "Play (Space)"}
                 >
                   {isPlaying ? <Pause size={17} /> : <Play size={17} />}
@@ -703,7 +770,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
                 {/* Rewind -10s */}
                 <button
                   onClick={() => seekRelative(-10)}
-                  className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
                   title="Rewind 10 seconds"
                 >
                   <RotateCcw size={15} />
@@ -712,7 +779,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
                 {/* Skip +10s */}
                 <button
                   onClick={() => seekRelative(10)}
-                  className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
                   title="Forward 10 seconds"
                 >
                   <RotateCw size={15} />
@@ -722,7 +789,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
                 <div className="flex items-center gap-1.5 group/volume">
                   <button
                     onClick={toggleMute}
-                    className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-white/10 transition-colors"
+                    className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
                     title={isMuted ? "Unmute (m)" : "Mute (m)"}
                   >
                     {isMuted || volume === 0 ? (
@@ -741,7 +808,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
                     step={0.05}
                     value={isMuted ? 0 : volume}
                     onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                    className="w-14 sm:w-20 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-400 opacity-80 hover:opacity-100 transition-opacity"
+                    className="w-14 sm:w-20 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-orange-500 opacity-80 hover:opacity-100 transition-opacity"
                   />
                 </div>
 
@@ -758,8 +825,11 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
                 {/* Speed Dropdown Button */}
                 <div className="relative">
                   <button
-                    onClick={() => setShowSpeedMenu(!showSpeedMenu)}
-                    className="px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-wide text-slate-300 hover:text-cyan-400 hover:bg-white/10 transition-colors border border-slate-700/60"
+                    onClick={() => {
+                      setShowSpeedMenu(!showSpeedMenu);
+                      setShowQualityMenu(false);
+                    }}
+                    className="px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-wide text-slate-300 hover:text-white hover:bg-white/10 transition-colors border border-white/20"
                   >
                     {currentSpeed}×
                   </button>
@@ -779,12 +849,67 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
                             onClick={() => handleSpeedSelect(speed)}
                             className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center justify-between transition-colors ${
                               currentSpeed === speed
-                                ? 'bg-cyan-500/20 text-cyan-400 font-extrabold'
+                                ? 'bg-orange-500/20 text-orange-400 font-extrabold'
                                 : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
                             }`}
                           >
                             <span>{speed}×</span>
-                            {currentSpeed === speed && <Check size={12} className="text-cyan-400" />}
+                            {currentSpeed === speed && <Check size={12} className="text-orange-400" />}
+                          </button>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Quality Dropdown Button */}
+                <div className="relative">
+                  <button
+                    onClick={() => {
+                      setShowQualityMenu(!showQualityMenu);
+                      setShowSpeedMenu(false);
+                    }}
+                    className="px-2 py-1 rounded-lg text-[10px] font-bold tracking-wide text-slate-300 hover:text-white hover:bg-white/10 transition-colors border border-white/20 flex items-center gap-1 cursor-pointer"
+                    title="Video Quality"
+                  >
+                    <Settings size={12} className={showQualityMenu ? 'text-orange-400 rotate-45 transition-transform' : 'transition-transform'} />
+                    <span>{currentQuality === 'Auto' ? 'Auto' : currentQuality}</span>
+                    {(currentQuality === '1080p' || currentQuality === '720p') && (
+                      <span className="text-[8px] px-1 py-0.2 rounded bg-orange-500/80 text-white font-black leading-none">HD</span>
+                    )}
+                  </button>
+
+                  {/* Quality Popup */}
+                  <AnimatePresence>
+                    {showQualityMenu && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                        className="absolute bottom-full right-0 mb-2 p-1.5 rounded-xl bg-slate-950/95 backdrop-blur-xl border border-slate-700/80 shadow-2xl min-w-[150px] z-50 flex flex-col gap-0.5"
+                      >
+                        <div className="px-2.5 py-1 text-[9px] uppercase tracking-wider font-bold text-slate-400 border-b border-slate-800/80 mb-0.5">
+                          Quality Settings
+                        </div>
+                        {QUALITY_OPTIONS.map((q) => (
+                          <button
+                            key={q.value}
+                            onClick={() => handleQualitySelect(q.value)}
+                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-between transition-colors cursor-pointer ${
+                              currentQuality === q.value
+                                ? 'bg-orange-500/20 text-orange-400 font-extrabold'
+                                : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span>{q.label}</span>
+                              {q.badge && (
+                                <span className="text-[8px] px-1 rounded bg-slate-800 text-slate-400 font-mono">
+                                  {q.badge}
+                                </span>
+                              )}
+                            </div>
+                            {currentQuality === q.value && <Check size={12} className="text-orange-400" />}
                           </button>
                         ))}
                       </motion.div>
@@ -795,7 +920,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
                 {/* Picture in Picture */}
                 <button
                   onClick={togglePiP}
-                  className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
                   title="Picture in Picture"
                 >
                   <PictureInPicture2 size={16} />
@@ -804,7 +929,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
                 {/* Fullscreen Toggle */}
                 <button
                   onClick={toggleFullscreen}
-                  className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
                   title={isFullscreen ? "Exit Fullscreen (f)" : "Fullscreen (f)"}
                 >
                   {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}

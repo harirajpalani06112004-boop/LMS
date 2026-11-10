@@ -1,24 +1,17 @@
 #!/usr/bin/env bash
-# exit on error
+# Exit immediately if a command exits with a non-zero status
 set -o errexit
 
-echo "==> Upgrading pip..."
-pip install --upgrade pip
+echo "==> [1/2] Building Hadescore LMS Backend (NestJS)..."
+cd backend
+npm install
+npm run build
+cd ..
 
-echo "==> Installing Python backend dependencies..."
-if [ -f "requirements.txt" ]; then
-    pip install -r requirements.txt
-elif [ -f "backend/requirements.txt" ]; then
-    pip install -r backend/requirements.txt
-fi
+echo "==> [2/2] Building Hadescore LMS Frontend (Next.js)..."
+cd frontend
+npm install
+npm run build
+cd ..
 
-echo "==> Running database migrations & collectstatic..."
-if [ -f "manage.py" ]; then
-    python manage.py migrate
-    python manage.py collectstatic --no-input
-elif [ -f "backend/manage.py" ]; then
-    python backend/manage.py migrate
-    python backend/manage.py collectstatic --no-input
-fi
-
-echo "==> Build completed successfully!"
+echo "==> Hadescore LMS build completed successfully!"

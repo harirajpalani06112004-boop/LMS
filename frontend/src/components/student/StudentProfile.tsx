@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { updateUser } from '../../features/authSlice';
+import { useNavigate } from 'react-router-dom';
+import { updateUser, logout } from '../../features/authSlice';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
-import { User, Phone, Mail, Award, Save, Loader2, Sparkles, Shield, KeyRound, Eye, EyeOff } from 'lucide-react';
-import { getInitials } from '../../utils/stringUtils';
+import { 
+  User, Mail, Award, Save, Loader2, KeyRound, 
+  Eye, EyeOff, LogOut, ShieldCheck
+} from 'lucide-react';
+import { getInitials, cleanDisplayName } from '../../utils/stringUtils';
 import { motion } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -18,12 +22,21 @@ interface ProfileData {
 
 const StudentProfile: React.FC = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  const handleLogout = () => {
+    dispatch(logout());
+    localStorage.clear();
+    sessionStorage.clear();
+    navigate('/login');
+    toast.success('Logged out successfully');
+  };
 
   const { data: profile } = useQuery<ProfileData>({
     queryKey: ['student-profile-tab'],
@@ -61,7 +74,7 @@ const StudentProfile: React.FC = () => {
       
       setPassword('');
       queryClient.invalidateQueries({ queryKey: ['student-profile-tab'] });
-    } catch (err) {
+    } catch {
       toast.error('Failed to update profile.');
     } finally {
       setSaving(false);
@@ -69,97 +82,110 @@ const StudentProfile: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-4xl space-y-5 animate-fade-in text-xs">
-      {/* Clean Header */}
-      <div className="flex items-center gap-4 border-b border-border/50 pb-3">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white font-black text-lg shadow-md border border-cyan-400">
-          {getInitials(profile?.first_name ? `${profile.first_name} ${profile.last_name || ''}` : '', 'S')}
+    <div className="w-full max-w-4xl space-y-5 animate-fade-in text-xs pb-16 select-none text-stone-900">
+      
+      {/* ── HEADER WITH AVATAR & LOGOUT ── */}
+      <div className="p-5 sm:p-6 rounded-3xl bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-stone-900 text-amber-50 font-black text-lg flex items-center justify-center shadow-sm border border-stone-800">
+            {getInitials(cleanDisplayName(profile), 'S')}
+          </div>
+          <div>
+            <h1 className="text-xl font-black text-stone-900 tracking-tight">
+              {cleanDisplayName(profile)}
+            </h1>
+            <p className="text-xs text-amber-700 font-bold uppercase tracking-wider">Student</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-foreground">
-            {profile?.first_name} {profile?.last_name || ''}
-          </h1>
-          <p className="text-xs text-muted-foreground">{profile?.email}</p>
-        </div>
+        
+        {/* Logout Button */}
+        <button
+          onClick={handleLogout}
+          className="px-4 py-2 bg-white/80 hover:bg-rose-50 text-stone-700 hover:text-rose-700 font-bold border border-stone-200/80 rounded-xl flex items-center gap-2 shadow-2xs hover:border-rose-200 transition-all cursor-pointer"
+          title="Sign out of your account"
+        >
+          <LogOut size={15} />
+          <span className="hidden sm:inline">Logout</span>
+        </button>
       </div>
 
-      {/* Profile Form Card */}
+      {/* ── PROFILE FORM CARD ── */}
       <motion.div 
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="rounded-3xl cyber-glass-card p-6 md:p-8 shadow-sm space-y-5"
+        className="rounded-3xl p-6 md:p-8 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_12px_28px_-6px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] space-y-5"
       >
-        <h3 className="text-sm font-extrabold text-slate-900 border-b border-slate-200 pb-3 flex items-center gap-2">
-          <User className="text-cyan-600" size={16} />
+        <h3 className="text-sm font-black pb-3 border-b border-stone-200/60 flex items-center gap-2 text-stone-900 uppercase tracking-wide">
+          <User className="text-amber-800" size={16} />
           <span>Account Settings & Credentials</span>
         </h3>
 
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">First Name</label>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500">First Name</label>
               <input
                 type="text"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="w-full h-11 px-4 bg-muted/30 border border-border/80 rounded-2xl outline-none focus:border-cyan-500 font-semibold text-foreground transition-all"
+                className="w-full h-11 px-4 rounded-2xl bg-stone-100/60 border border-stone-200/80 text-stone-900 font-semibold outline-none focus:border-stone-400 focus:bg-white transition-all shadow-inner"
                 required
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Last Name</label>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Last Name</label>
               <input
                 type="text"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                className="w-full h-11 px-4 bg-muted/30 border border-border/80 rounded-2xl outline-none focus:border-cyan-500 font-semibold text-foreground transition-all"
+                className="w-full h-11 px-4 rounded-2xl bg-stone-100/60 border border-stone-200/80 text-stone-900 font-semibold outline-none focus:border-stone-400 focus:bg-white transition-all shadow-inner"
                 required
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Email Address (Read-only)</label>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Email Address (Read-only)</label>
             <div className="relative">
-              <Mail className="absolute left-4 top-3.5 text-muted-foreground/60" size={15} />
+              <Mail className="absolute left-4 top-3.5 text-stone-400" size={15} />
               <input
                 type="email"
-                value={profile?.email}
+                value={profile?.email || ''}
                 disabled
-                className="w-full h-11 pl-11 pr-4 bg-muted/50 border border-border/60 rounded-2xl outline-none text-muted-foreground font-bold cursor-not-allowed"
+                className="w-full h-11 pl-11 pr-4 rounded-2xl bg-stone-100/40 border border-stone-200/50 text-stone-500 font-bold outline-none cursor-not-allowed"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Update Password (Optional)</label>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Update Password (Optional)</label>
             <div className="relative">
-              <KeyRound className="absolute left-4 top-3.5 text-muted-foreground/60" size={15} />
+              <KeyRound className="absolute left-4 top-3.5 text-stone-400" size={15} />
               <input
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter new password to update"
-                className="w-full h-11 pl-11 pr-11 bg-muted/30 border border-border/80 rounded-2xl outline-none focus:border-cyan-500 font-semibold text-foreground transition-all"
+                className="w-full h-11 pl-11 pr-11 rounded-2xl bg-stone-100/60 border border-stone-200/80 text-stone-900 font-semibold outline-none focus:border-stone-400 focus:bg-white transition-all shadow-inner"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-1"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 transition-colors p-1 cursor-pointer"
                 title={showPassword ? "Hide password" : "Show password"}
               >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-border/60">
+          <div className="pt-2 border-t border-stone-100">
             <button
               type="submit"
               disabled={saving}
-              className="px-6 h-11 bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-extrabold rounded-2xl flex items-center gap-2 shadow-lg shadow-cyan-500/20 hover:brightness-110 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+              className="px-6 h-11 bg-stone-900 hover:bg-stone-800 text-amber-50 font-bold rounded-2xl flex items-center gap-2 shadow-sm transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 cursor-pointer"
             >
               {saving ? <Loader2 className="animate-spin" size={15} /> : <Save size={15} />}
               <span>Save Profile Changes</span>
@@ -168,22 +194,23 @@ const StudentProfile: React.FC = () => {
         </form>
       </motion.div>
 
+      {/* ── ASSIGNED LEARNING DOMAINS ── */}
       {profile?.categories && profile.categories.length > 0 && (
         <motion.div 
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm space-y-3"
+          className="rounded-3xl p-6 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] space-y-3"
         >
-          <h3 className="text-sm font-extrabold text-foreground border-b border-border/60 pb-3 flex items-center gap-2">
-            <Award className="text-cyan-600" size={16} />
+          <h3 className="text-sm font-black pb-2 border-b border-stone-200/60 flex items-center gap-2 text-stone-900 uppercase tracking-wide">
+            <Award className="text-amber-800" size={16} />
             <span>Assigned Learning Domains</span>
           </h3>
           <div className="flex flex-wrap gap-2 pt-1">
             {profile.categories.map((cat) => (
               <span
                 key={cat}
-                className="text-[10px] font-black uppercase tracking-wider px-3.5 py-1 bg-cyan-500/10 border border-cyan-500/20 text-cyan-700 rounded-full"
+                className="text-[10px] font-bold uppercase tracking-wider px-3.5 py-1 rounded-full bg-amber-100/90 text-amber-950 border border-amber-300/80 shadow-2xs"
               >
                 {cat}
               </span>

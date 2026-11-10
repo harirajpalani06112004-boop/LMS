@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Zap, WifiOff } from 'lucide-react';
 
 export const useNetworkStatus = () => {
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
@@ -10,7 +11,7 @@ export const useNetworkStatus = () => {
       toast.success('Network reconnected! Synchronizing data...', {
         id: 'network-status',
         duration: 3000,
-        icon: '⚡',
+        icon: React.createElement(Zap, { size: 16, className: 'text-emerald-500' }),
       });
     };
 
@@ -19,7 +20,7 @@ export const useNetworkStatus = () => {
       toast.error('Network connection lost. Retrying in background...', {
         id: 'network-status',
         duration: 5000,
-        icon: '📡',
+        icon: React.createElement(WifiOff, { size: 16, className: 'text-rose-500' }),
       });
     };
 

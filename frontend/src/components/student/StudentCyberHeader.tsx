@@ -1,136 +1,141 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import type { RootState } from '../../store';
-import { Search, Wifi, Clock, Sun, Bell, Menu, BookOpen } from 'lucide-react';
+import { 
+  Wifi, BookOpen, Menu, Bell
+} from 'lucide-react';
 import NotificationCenter from './NotificationCenter';
-import { getInitials } from '../../utils/stringUtils';
+import { getInitials, cleanDisplayName } from '../../utils/stringUtils';
+import { useBranding } from '../../hooks/useBranding';
 
 interface StudentCyberHeaderProps {
-  onToggleSidebar: () => void;
+  onToggleSidebar?: () => void;
 }
 
 export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggleSidebar }) => {
   const { user } = useSelector((state: RootState) => state.auth);
   const navigate = useNavigate();
-  const [currentTime, setCurrentTime] = useState<string>('');
+  const location = useLocation();
+  const { branding } = useBranding();
 
-  const [isStudentLive, setIsStudentLive] = useState<boolean>(() => {
-    return localStorage.getItem('studentLiveMode') === 'true' ||
-      Boolean(localStorage.getItem('loginPath')?.includes('live')) ||
-      (user as any)?.student_type === 'LIVE_CLASS' ||
-      (Boolean(localStorage.getItem('user')) && JSON.parse(localStorage.getItem('user') || '{}')?.student_type === 'LIVE_CLASS');
-  });
+  // Strict Track Separation: Course Student stays Course Student, Live Student stays Live Student.
+  const isStudentLive = 
+    (user as any)?.student_type === 'LIVE_CLASS' || 
+    (user as any)?.student_type === 'LIVE' || 
+    (user as any)?.student_profile?.student_type === 'LIVE_CLASS' ||
+    (user as any)?.student_profile?.student_type === 'LIVE' ||
+    localStorage.getItem('studentLiveMode') === 'true' ||
+    Boolean((user as any)?.enrolled_categories?.length) ||
+    Boolean((user as any)?.student_profile?.enrolled_categories?.length) ||
+    location.pathname.startsWith('/live-student') ||
+    location.pathname.startsWith('/live');
 
-  const toggleStudentMode = () => {
-    const nextVal = !isStudentLive;
-    setIsStudentLive(nextVal);
-    localStorage.setItem('studentLiveMode', String(nextVal));
-    window.dispatchEvent(new Event('storage'));
-    if (nextVal) {
-      navigate('/live-student');
-    } else {
-      navigate('/student');
-    }
-  };
-
-  useEffect(() => {
-    const handleStorage = () => {
-      setIsStudentLive(
-        localStorage.getItem('studentLiveMode') === 'true' ||
-        Boolean(localStorage.getItem('loginPath')?.includes('live')) ||
-        (user as any)?.student_type === 'LIVE_CLASS' ||
-        (Boolean(localStorage.getItem('user')) && JSON.parse(localStorage.getItem('user') || '{}')?.student_type === 'LIVE_CLASS')
-      );
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, [user]);
-
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })
-      );
-    };
-    updateTime();
-    const timer = setInterval(updateTime, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const studentInitials = getInitials(cleanDisplayName(user), 'ST');
 
   return (
-    <header className="w-full h-14 flex items-center justify-between gap-3 px-3 py-1 mb-4 bg-white/95 border border-[#e2eded] rounded-2xl shadow-sm text-slate-800 backdrop-blur-md relative" style={{ zIndex: 40, overflow: 'visible' }}>
-      {/* Mobile Toggle & Search Bar */}
-      <div className="flex items-center gap-2 flex-1 max-w-xl">
-        <button
-          onClick={onToggleSidebar}
-          className="lg:hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-teal-700 transition-colors"
-        >
-          <Menu size={18} />
-        </button>
+    <header className="sticky top-0 z-40 w-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 select-none flex items-center justify-between gap-4 bg-[#f5f0ea]/90 sm:bg-[#f5f0ea]/85 backdrop-blur-xl border-b border-stone-200/60 shadow-[0_4px_20px_-4px_rgba(120,105,90,0.06)] transition-all">
+      
+      {/* ── LEFT: Mobile Toggle & Brand Emblem ── */}
+      <div className="flex items-center gap-3 sm:gap-4">
+        {onToggleSidebar && (
+          <button
+            onClick={onToggleSidebar}
+            className="md:hidden p-2 rounded-xl bg-white/70 hover:bg-white/90 border border-white/80 text-stone-700 transition-colors cursor-pointer"
+            title="Open Menu"
+          >
+            <Menu size={18} />
+          </button>
+        )}
 
-        <div className="relative w-full">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-          <input
-            type="text"
-            placeholder="Search courses, topics, or skills..."
-            className="w-full h-10 pl-10 pr-4 bg-[#f0f4f8] hover:bg-[#ebf0f6] focus:bg-white border border-slate-200/70 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15 rounded-full outline-none text-xs text-slate-800 placeholder:text-slate-400 font-medium transition-all"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                navigate('/student/courses');
-              }
-            }}
-          />
+        {/* Brand Name & Big Logo */}
+        <div 
+          onClick={() => navigate(isStudentLive ? '/live-student' : '/student')}
+          className="flex items-center gap-2.5 cursor-pointer group hover:opacity-90 transition-all shrink-0"
+        >
+          <div className="relative">
+            <img 
+              src={branding.logo_url || '/logo.png?v=4'} 
+              alt={branding.title || 'Brand Logo'} 
+              className="h-9 sm:h-10 w-auto object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
+              onError={(e) => { (e.target as HTMLImageElement).src = '/logo.png'; }}
+            />
+          </div>
+          <div className="flex flex-col justify-center">
+            <div className="flex items-center gap-2">
+              <span className="text-stone-900 font-black text-xs sm:text-base tracking-wider uppercase leading-none">
+                {branding.title || 'HADESCORE'}
+              </span>
+              <span className="text-[8px] sm:text-[9px] text-amber-950 font-black px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-100/90 border border-amber-300/80 leading-none shadow-xs">
+                STUDENT
+              </span>
+            </div>
+            <span className="hidden sm:block text-[9px] sm:text-[10px] text-stone-500 font-semibold tracking-tight mt-0.5">
+              {branding.subtitle || 'Learn • Build • Grow'}
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Right side status indicators (Mode, Time, Weather, Bell, Avatar) */}
-      <div className="flex items-center gap-2 sm:gap-3">
-        {/* Mode Indicator: Course Mode vs Live Mode (Clickable toggle) */}
-        <button 
-          onClick={toggleStudentMode}
-          title="Click to toggle Course/Live Mode"
-          className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-bold shadow-sm transition-all hover:scale-105 active:scale-95 cursor-pointer ${
-            isStudentLive 
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-              : 'bg-teal-50 border-teal-200 text-teal-700'
+      {/* ── RIGHT: Static Track Badge, Notifications & User Avatar ── */}
+      <div className="flex items-center gap-2.5">
+        
+        {/* Track Badge */}
+        <div
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold border tracking-wide uppercase backdrop-blur-md ${
+            isStudentLive
+              ? 'bg-rose-50/90 border-rose-200 text-rose-800 shadow-xs'
+              : 'bg-white/70 border-white/80 text-stone-800 shadow-xs'
           }`}
         >
           {isStudentLive ? (
             <>
-              <Wifi size={13} className="text-emerald-600 animate-pulse" />
-              <span className="text-[10px] text-emerald-800 font-extrabold tracking-wide">Live Mode</span>
+              <Wifi size={11} className="text-rose-600 animate-pulse" />
+              <span>Live Track</span>
             </>
           ) : (
             <>
-              <BookOpen size={13} className="text-teal-600" />
-              <span className="text-[10px] text-teal-800 font-extrabold tracking-wide">Course Mode</span>
+              <BookOpen size={11} className="text-stone-700" />
+              <span>Course Track</span>
             </>
           )}
-        </button>
-
-        {/* Live Clock */}
-        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-mono font-bold">
-          <Clock size={13} className="text-teal-600" />
-          <span>{currentTime || '9:41 AM'}</span>
         </div>
 
-        {/* Notification Bell */}
-        <NotificationCenter />
+        {/* Notifications */}
+        <div className="relative">
+          <NotificationCenter
+            dropdownPlacement="top-right"
+            customTrigger={(unreadCount, toggleOpen) => (
+              <button
+                onClick={toggleOpen}
+                className="relative w-8 h-8 rounded-full bg-white/70 border border-white/80 flex items-center justify-center text-stone-700 hover:text-stone-900 hover:bg-white/90 transition-all cursor-pointer shadow-xs backdrop-blur-md"
+                title="Notifications"
+              >
+                <Bell size={14} />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-4.5 px-1 rounded-full bg-slate-900 text-white text-[9px] font-black flex items-center justify-center shadow-xs border-2 border-white">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+            )}
+          />
+        </div>
 
-        {/* Student Avatar */}
+        {/* Student Avatar Initials */}
         <div
-          onClick={() => navigate('/student/profile')}
+          onClick={() => navigate(isStudentLive ? '/live-student/profile' : '/student/profile')}
           className="relative cursor-pointer group"
-          title="My Profile"
+          title="My Profile & Settings"
         >
-          <div className="h-9 w-9 rounded-full bg-[#009e86] flex items-center justify-center text-white font-bold text-xs shadow-sm group-hover:scale-105 transition-transform">
-            {getInitials(user?.name || user?.first_name, 'ST')}
+          <div className="w-8 h-8 rounded-full bg-stone-900 text-amber-50 font-black text-xs flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform ring-2 ring-white">
+            {studentInitials}
           </div>
-          <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full shadow-sm" />
+          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-amber-600 ring-2 ring-white" />
         </div>
+
       </div>
+
     </header>
   );
 };
