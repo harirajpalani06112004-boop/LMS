@@ -47,7 +47,49 @@ export function initDevToolsGuard(onOpen?: () => void): () => void {
   };
 
   const interval = setInterval(check, 1500);
-  return () => clearInterval(interval);
+
+  // Global Anti-Piracy Keyboard & ContextMenu Interceptor
+  const handleKeyDown = (e: KeyboardEvent) => {
+    // 1. Block F12 Developer Tools
+    if (e.key === 'F12') {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
+
+    // 2. Block Ctrl+Shift+I / Ctrl+Shift+J / Ctrl+Shift+C (Inspect & Console)
+    if (e.ctrlKey && e.shiftKey && ['I', 'i', 'J', 'j', 'C', 'c'].includes(e.key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
+
+    // 3. Block Ctrl+U (View Source) and Ctrl+S (Save Page / Media)
+    if (e.ctrlKey && ['u', 'U', 's', 'S'].includes(e.key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
+  };
+
+  // Block right-click on video elements or video player containers
+  const handleContextMenu = (e: MouseEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'VIDEO' || target.closest('video') || target.closest('.group') || target.closest('[data-protected-video]'))) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
+  };
+
+  window.addEventListener('keydown', handleKeyDown, true);
+  window.addEventListener('contextmenu', handleContextMenu, true);
+
+  return () => {
+    clearInterval(interval);
+    window.removeEventListener('keydown', handleKeyDown, true);
+    window.removeEventListener('contextmenu', handleContextMenu, true);
+  };
 }
 
 export function initAppProtection(): () => void {

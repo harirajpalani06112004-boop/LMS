@@ -130,6 +130,8 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
   })();
   const user = authUser || localUser;
   const userEmail = user?.email || (user as any)?.username || 'student@hadescoretech.com';
+  const userName = user?.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : (userEmail.split('@')[0] || 'Student');
+  const watermarkText = `${userName} • ${userEmail} • ID:${user?.id || 'HC'}`;
 
   // Player States
   const [isPlaying, setIsPlaying] = useState(false);
@@ -521,7 +523,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
           className="absolute z-30 pointer-events-none select-none text-[10px] font-mono text-white/50 tracking-wider flex items-center gap-1 px-2 py-0.5 rounded bg-black/20 backdrop-blur-[1px] shadow-none"
         >
           <ShieldCheck size={11} className="text-white/40" />
-          <span className="font-normal text-white/50">{userEmail}</span>
+          <span className="font-normal text-white/50">{watermarkText}</span>
         </motion.div>
 
         {/* Sleek Title Bar overlay */}
@@ -556,9 +558,12 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
     <div
       ref={containerRef}
       tabIndex={0}
+      data-protected-video="true"
       onKeyDown={handleKeyDown}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
+      onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
       className={`relative w-full h-full bg-black overflow-hidden group select-none focus:outline-none ${className}`}
     >
       {/* Dynamic Anti-Screen Recording Floating Watermark (HTML5) */}
@@ -566,18 +571,27 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         animate={{
           left: ['8%', '75%', '30%', '68%', '12%', '55%', '8%'],
           top: ['10%', '20%', '75%', '48%', '35%', '82%', '10%'],
-          opacity: [0.12, 0.20, 0.14, 0.22, 0.13, 0.18, 0.12]
+          opacity: [0.15, 0.25, 0.16, 0.26, 0.15, 0.22, 0.15]
         }}
         transition={{
           duration: 28,
           repeat: Infinity,
           ease: "easeInOut"
         }}
-        className="absolute z-30 pointer-events-none select-none text-[10px] font-mono text-white/50 tracking-wider flex items-center gap-1 px-2 py-0.5 rounded bg-black/20 backdrop-blur-[1px] shadow-none"
+        className="absolute z-30 pointer-events-none select-none text-[10px] font-mono text-white/60 tracking-wider flex items-center gap-1.5 px-2.5 py-1 rounded bg-black/40 backdrop-blur-[2px] shadow-sm border border-white/10"
       >
-        <ShieldCheck size={11} className="text-white/40" />
-        <span className="font-normal text-white/50">{userEmail}</span>
+        <ShieldCheck size={12} className="text-emerald-400/70" />
+        <span className="font-semibold text-white/60">{watermarkText}</span>
       </motion.div>
+
+      {/* Transparent Click Shield: prevents browser extension right-click & element grab */}
+      <div 
+        className="absolute inset-0 z-10 cursor-pointer pointer-events-auto"
+        onClick={togglePlay}
+        onDoubleClick={toggleFullscreen}
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
+        onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
+      />
 
       {/* Video element */}
       <video
@@ -585,12 +599,15 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         src={parsed.url}
         poster={poster}
         preload="auto"
-        className="w-full h-full object-contain cursor-pointer"
+        className="w-full h-full object-contain cursor-pointer pointer-events-none"
         autoPlay={autoPlay}
         playsInline
         controls={false}
-        onClick={togglePlay}
-        onDoubleClick={toggleFullscreen}
+        controlsList="nodownload noplaybackrate nofullscreen"
+        disablePictureInPicture={true}
+        disableRemotePlayback={true}
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
+        onDragStart={(e) => { e.preventDefault(); return false; }}
         onTimeUpdate={handleTimeUpdateInternal}
         onLoadedMetadata={handleLoadedMetadataInternal}
         onEnded={() => {
