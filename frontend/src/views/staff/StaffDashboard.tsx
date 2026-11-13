@@ -54,6 +54,7 @@ const StaffDashboard: React.FC = () => {
       <Suspense fallback={<TabFallback />}>
         <Routes>
           <Route index element={<DashboardTabWrapper />} />
+          <Route path="dashboard" element={<DashboardTabWrapper />} />
           <Route path="students" element={<StudentsTab />} />
           <Route path="meet" element={<MentorMeetTab />} />
           <Route path="live" element={<MentorMeetTab />} />
@@ -68,6 +69,7 @@ const StaffDashboard: React.FC = () => {
           <Route path="profile" element={<ProfileTab />} />
           <Route path="settings" element={<SettingsTab />} />
           <Route path="assignments" element={<Navigate to="/staff/live-assignments" replace />} />
+          <Route path="*" element={<Navigate to="/staff" replace />} />
         </Routes>
       </Suspense>
     </div>
