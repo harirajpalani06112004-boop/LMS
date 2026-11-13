@@ -7,7 +7,7 @@ import type { RootState } from '../../../store';
 import api from '../../../services/api';
 import toast from 'react-hot-toast';
 import {
-  Film, Play, Calendar, Clock, User, FileText,
+  Film, Play, Calendar, User, FileText,
   CheckCircle2, AlertCircle, Loader2, ArrowUpRight,
   ShieldCheck, Sparkles, X, Search
 } from 'lucide-react';
@@ -91,7 +91,7 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
             </span>
           </div>
           <p className="text-slate-600 dark:text-muted-foreground text-xs mt-1 font-medium">
-            Watch class recordings and access session notes sent directly by your mentor, stamped with date and time.
+            Watch class recordings and access session notes sent directly by your mentor, stamped with date.
           </p>
         </div>
 
@@ -158,11 +158,6 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
                       <Calendar size={13} />
                       <span>{formatDisplayDate(session.scheduled_time)}</span>
                     </div>
-
-                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
-                      <Clock size={12} />
-                      <span>{new Date(session.scheduled_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                    </span>
                   </div>
 
                   {/* Watched Status */}

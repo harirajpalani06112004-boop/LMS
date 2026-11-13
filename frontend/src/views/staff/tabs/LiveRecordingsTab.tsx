@@ -8,13 +8,12 @@ import api from '../../../services/api';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Film, Plus, Calendar, Clock, Users, Play,
-  Trash2, Edit3, Send, CheckCircle2, Eye,
+  Film, Plus, Calendar, Users, Play,
+  Trash2, Edit3, CheckCircle2, Eye,
   AlertCircle, Loader2, Search, X, FileText,
   ShieldCheck, ArrowUpRight, CheckSquare, Square, User
 } from 'lucide-react';
 import { formatDisplayDate } from '../../../utils/dateTimeUtils';
-import { DateTimePickerWithAmPm } from '../../../components/shared/DateTimePickerWithAmPm';
 import { DragDropUploader } from '../../../components/shared/DragDropUploader';
 import UniversalVideoPlayer from '../../../components/UniversalVideoPlayer';
 
@@ -62,9 +61,9 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
   // Form Fields
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [scheduledTime, setScheduledTime] = useState(() => {
+  const [sessionDate, setSessionDate] = useState(() => {
     const d = new Date();
-    return d.toISOString().slice(0, 16);
+    return d.toISOString().slice(0, 10);
   });
   const [recordingUrl, setRecordingUrl] = useState('');
   const [notesUrl, setNotesUrl] = useState('');
@@ -138,7 +137,7 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!title.trim()) throw new Error('Session Topic / Title is required');
-      if (!scheduledTime) throw new Error('Session Date is required');
+      if (!sessionDate) throw new Error('Session Date is required');
       if (!recordingUrl.trim()) throw new Error('Recording Video URL or File is required');
 
       // Determine recipient student IDs
@@ -161,7 +160,7 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
       const payload = {
         title: title.trim(),
         description: finalDescription,
-        scheduled_time: new Date(scheduledTime).toISOString(),
+        scheduled_time: new Date(`${sessionDate}T12:00:00`).toISOString(),
         recording_url: recordingUrl.trim(),
         meeting_url: notesUrl.trim() || undefined,
         status: 'COMPLETED',
@@ -180,10 +179,10 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
       queryClient.invalidateQueries({ queryKey: ['staff-dashboard-stats'] });
       refetch();
       closeModal();
-      toast.success(editingSession ? 'Session updated successfully.' : 'Recorded session dispatched to students!');
+      toast.success(editingSession ? 'Session updated successfully.' : 'Recorded session saved successfully!');
     },
     onError: (err: any) => {
-      toast.error(err.message || 'Failed to dispatch recorded session');
+      toast.error(err.message || 'Failed to save recorded session');
     },
   });
 
@@ -202,25 +201,12 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
     },
   });
 
-  // Re-notify students
-  const notifyMutation = useMutation({
-    mutationFn: async (id: number) => {
-      await api.post(`courses/live/${id}/notify/`, {});
-    },
-    onSuccess: () => {
-      toast.success('Email & in-app notifications sent to assigned students!');
-    },
-    onError: () => {
-      toast.error('Failed to dispatch notification.');
-    },
-  });
-
   const openCreateModal = () => {
     setEditingSession(null);
     setTitle('');
     setDescription('');
     const now = new Date();
-    setScheduledTime(now.toISOString().slice(0, 16));
+    setSessionDate(now.toISOString().slice(0, 10));
     setRecordingUrl('');
     setNotesUrl('');
     setTargetType('ALL');
@@ -247,9 +233,9 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
     setNotesUrl(notes);
     try {
       const d = new Date(s.scheduled_time);
-      setScheduledTime(d.toISOString().slice(0, 16));
+      setSessionDate(d.toISOString().slice(0, 10));
     } catch {
-      setScheduledTime(new Date().toISOString().slice(0, 16));
+      setSessionDate(new Date().toISOString().slice(0, 10));
     }
     setRecordingUrl(s.recording_url || '');
     
@@ -314,7 +300,7 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
             className="flex items-center gap-2 px-4 py-2.5 bg-[#009e86] hover:bg-[#008773] active:scale-95 text-white font-bold rounded-xl shadow-md shadow-emerald-600/10 transition-all cursor-pointer shrink-0"
           >
             <Plus size={16} />
-            <span>Upload & Send Recording</span>
+            <span>Upload Recording</span>
           </button>
         )}
       </div>
@@ -464,11 +450,6 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                       <span>{formatDisplayDate(session.scheduled_time)}</span>
                     </div>
 
-                    <span className="text-[10px] font-bold text-slate-500 flex items-center gap-1">
-                      <Clock size={11} />
-                      <span>{new Date(session.scheduled_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                    </span>
-
                     {/* PROMINENT STAFF MENTOR BADGE */}
                     <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-[#009e86] border border-teal-200/70 dark:border-teal-800/80 font-black text-xs shadow-2xs">
                       <User size={12} className="text-[#009e86]" />
@@ -487,15 +468,6 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                         <span>Watch Preview</span>
                       </button>
                     )}
-
-                    <button
-                      onClick={() => notifyMutation.mutate(session.id)}
-                      disabled={notifyMutation.isPending}
-                      className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                      title="Send email alert to students again"
-                    >
-                      <Send size={14} />
-                    </button>
 
                     {!isAdmin && (
                       <button
@@ -598,7 +570,7 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                 <div className="flex items-center gap-2">
                   <Film className="text-[#009e86]" size={20} />
                   <h3 className="font-extrabold text-base text-slate-900 dark:text-foreground">
-                    {editingSession ? 'Edit Recorded Session' : 'Upload & Send Class Recording'}
+                    {editingSession ? 'Edit Recorded Session' : 'Upload Class Recording'}
                   </h3>
                 </div>
                 <button
@@ -611,15 +583,20 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
 
               {/* Modal Body */}
               <div className="p-6 overflow-y-auto space-y-5">
-                {/* 1. SESSION DATE (User's Direct Requirement!) */}
-                <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/60">
-                  <DateTimePickerWithAmPm
-                    value={scheduledTime}
-                    onChange={(val) => setScheduledTime(val)}
-                    label="Session Date & Time (Class Date) *"
+                {/* 1. SESSION DATE (CLASS DATE) */}
+                <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/60 space-y-2">
+                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Calendar size={14} className="text-[#009e86]" />
+                    <span>Session Date (Class Date) *</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={sessionDate}
+                    onChange={(e) => setSessionDate(e.target.value)}
                     required
+                    className="w-full h-11 px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700/60 text-xs font-bold text-slate-900 dark:text-foreground outline-none focus:border-[#009e86] focus:ring-2 focus:ring-emerald-500/20 transition-all cursor-pointer"
                   />
-                  <p className="text-[10px] text-emerald-800 dark:text-emerald-400 font-semibold mt-1.5">
+                  <p className="text-[10px] text-emerald-800 dark:text-emerald-400 font-semibold">
                     This date will be stamped on the student's dashboard so they know exactly which day's class this is.
                   </p>
                 </div>
@@ -800,12 +777,12 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                   {saveMutation.isPending ? (
                     <>
                       <Loader2 size={14} className="animate-spin" />
-                      <span>Dispatching Session...</span>
+                      <span>Saving Recording...</span>
                     </>
                   ) : (
                     <>
-                      <Send size={14} />
-                      <span>{editingSession ? 'Update Session' : 'Publish & Send to Students'}</span>
+                      <CheckCircle2 size={14} />
+                      <span>{editingSession ? 'Update Session' : 'Save & Publish Recording'}</span>
                     </>
                   )}
                 </button>
