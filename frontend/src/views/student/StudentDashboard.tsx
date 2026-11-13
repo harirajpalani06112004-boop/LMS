@@ -28,7 +28,7 @@ const DiscussionTab = lazy(() => import('./tabs/DiscussionTab').then(m => ({ def
 const CodeSandboxTab = lazy(() => import('./tabs/CodeSandboxTab'));
 const AITutorDrawer = lazy(() => import('./tabs/AITutorDrawer').then(m => ({ default: m.AITutorDrawer })));
 const StudentMeetingsTab = lazy(() => import('./tabs/StudentMeetingsTab').then(m => ({ default: m.StudentMeetingsTab || m.default })));
-const LiveRecordingsTimelineTab = lazy(() => import('./tabs/LiveRecordingsTimelineTab').then(m => ({ default: m.LiveRecordingsTimelineTab })));
+const LiveRecordingsTimelineTab = lazy(() => import('./tabs/LiveRecordingsTimelineTab').then(m => ({ default: m.LiveRecordingsTimelineTab || m.default })));
 
 // Reusable components
 const StudentProfile = lazy(() => import('../../components/student/StudentProfile'));

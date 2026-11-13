@@ -44,7 +44,7 @@ const MentorAssignmentsTab = lazy(() => import('./tabs/MentorAssignmentsTab').th
 const AdminManagerTab = lazy(() => import('./tabs/AdminAccountsTab').then(m => ({ default: (m.AdminAccountsTab || m.AdminManagerTab) })));
 const CodeSandboxTab = lazy(() => import('../student/tabs/CodeSandboxTab').then(m => ({ default: m.CodeSandboxTab || m.default })));
 const MeetTab = lazy(() => import('./tabs/MeetTab').then(m => ({ default: m.MeetTab || m.default })));
-const LiveRecordingsTab = lazy(() => import('../staff/tabs/LiveRecordingsTab').then(m => ({ default: m.LiveRecordingsTab })));
+const LiveRecordingsTab = lazy(() => import('./tabs/LiveRecordingsTab').then(m => ({ default: m.LiveRecordingsTab || m.default })));
 
 const DashboardTabWrapper: React.FC = () => {
   const navigate = useNavigate();
@@ -84,7 +84,7 @@ const AdminDashboard: React.FC = () => {
     import('./tabs/StudentManagementTab');
     import('./tabs/CategoriesTab');
     import('./tabs/CoursesTab');
-    import('../staff/tabs/LiveRecordingsTab');
+    import('./tabs/LiveRecordingsTab');
     import('./tabs/ModulesTab');
     import('./tabs/LessonsTab');
     import('./tabs/VideoLibraryTab');

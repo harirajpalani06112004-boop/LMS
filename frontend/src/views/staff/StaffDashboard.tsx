@@ -27,7 +27,7 @@ const ReportsTab = lazy(() => import('./tabs/ReportsTab').then(m => ({ default: 
 const ProfileTab = lazy(() => import('./tabs/ProfileTab').then(m => ({ default: m.ProfileTab })));
 const SettingsTab = lazy(() => import('./tabs/SettingsTab').then(m => ({ default: m.SettingsTab })));
 const MentorMeetTab = lazy(() => import('./tabs/MentorMeetTab').then(m => ({ default: m.MentorMeetTab })));
-const LiveRecordingsTab = lazy(() => import('./tabs/LiveRecordingsTab').then(m => ({ default: m.LiveRecordingsTab })));
+const LiveRecordingsTab = lazy(() => import('./tabs/LiveRecordingsTab').then(m => ({ default: m.LiveRecordingsTab || m.default })));
 
 const DashboardTabWrapper: React.FC = () => {
   const navigate = useNavigate();
