@@ -568,6 +568,12 @@ export class CoursesService implements OnModuleInit {
         email: cs.student?.email || '',
       }));
 
+      if (user.role?.toUpperCase() === 'STUDENT') {
+        if (studentIds.length > 0 && !studentIds.includes(user.id)) {
+          continue; // Skip if session was targeted to other specific mentees
+        }
+      }
+
       output.push({
         id: c.id,
         course: c.course_id,
@@ -575,10 +581,12 @@ export class CoursesService implements OnModuleInit {
         category: c.category_id || null,
         category_name: (c as any).category?.name || '',
         title: c.title,
+        description: c.description || '',
         scheduled_time: c.scheduled_at,
         meeting_url: c.meeting_link || '',
         recording_url: c.recording_url || '',
         status: c.is_completed ? 'completed' : 'scheduled',
+        instructor_id: c.instructor_id,
         created_by_name: (c.instructor
           ? `${c.instructor.first_name || ''} ${c.instructor.last_name || ''}`.trim().replace(/[\w.-]+@[\w.-]+\.\w+/g, '').trim()
           : '') || 'Staff Mentor',
@@ -594,12 +602,13 @@ export class CoursesService implements OnModuleInit {
   async createLiveClass(dto: any, user: User) {
     const liveClass = this.liveClassRepo.create({
       title: dto.title,
+      description: dto.description || '',
       course_id: dto.course ? Number(dto.course) : undefined,
       instructor_id: user.id,
       scheduled_at: dto.scheduled_time ? new Date(dto.scheduled_time) : new Date(),
       meeting_link: dto.meeting_url || dto.meeting_link || '',
       recording_url: dto.recording_url || '',
-      is_completed: dto.status === 'COMPLETED',
+      is_completed: dto.status === 'COMPLETED' || Boolean(dto.recording_url),
       duration_minutes: dto.duration_minutes || 60,
     });
     const saved = await this.liveClassRepo.save(liveClass);
@@ -778,6 +787,7 @@ Hadescore Technologies`;
     if (!liveClass) throw new NotFoundException('Live Class not found');
 
     if (dto.title !== undefined) liveClass.title = dto.title;
+    if (dto.description !== undefined) liveClass.description = dto.description;
     if (dto.course !== undefined) liveClass.course_id = dto.course ? Number(dto.course) : undefined;
     if (dto.scheduled_time !== undefined) liveClass.scheduled_at = new Date(dto.scheduled_time);
     if (dto.meeting_url !== undefined || dto.meeting_link !== undefined) {

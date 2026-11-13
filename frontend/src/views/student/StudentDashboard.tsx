@@ -28,6 +28,7 @@ const DiscussionTab = lazy(() => import('./tabs/DiscussionTab').then(m => ({ def
 const CodeSandboxTab = lazy(() => import('./tabs/CodeSandboxTab'));
 const AITutorDrawer = lazy(() => import('./tabs/AITutorDrawer').then(m => ({ default: m.AITutorDrawer })));
 const StudentMeetingsTab = lazy(() => import('./tabs/StudentMeetingsTab').then(m => ({ default: m.StudentMeetingsTab || m.default })));
+const LiveRecordingsTimelineTab = lazy(() => import('./tabs/LiveRecordingsTimelineTab').then(m => ({ default: m.LiveRecordingsTimelineTab })));
 
 // Reusable components
 const StudentProfile = lazy(() => import('../../components/student/StudentProfile'));
@@ -56,6 +57,7 @@ const StudentDashboard: React.FC = () => {
     // Preload student tab chunks in background for 0ms transitions
     import('./tabs/DashboardTab');
     import('./tabs/CoursesTab');
+    import('./tabs/LiveRecordingsTimelineTab');
     import('./tabs/CoursePlayer');
     import('./tabs/StudentMeetingsTab');
     import('./tabs/AssignmentsTab');
@@ -122,6 +124,10 @@ const StudentDashboard: React.FC = () => {
       case '/student/courses':
       case '/live-student/videos':
       case '/live-student/courses':
+        // Live Mode Student strictly sees Chronological Session Replay Timeline
+        if (isLive) {
+          return <LiveRecordingsTimelineTab />;
+        }
         if (activeCourse) {
           return (
             <CoursePlayer 

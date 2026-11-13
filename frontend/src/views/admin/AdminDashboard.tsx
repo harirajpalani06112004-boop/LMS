@@ -44,6 +44,7 @@ const MentorAssignmentsTab = lazy(() => import('./tabs/MentorAssignmentsTab').th
 const AdminManagerTab = lazy(() => import('./tabs/AdminAccountsTab').then(m => ({ default: (m.AdminAccountsTab || m.AdminManagerTab) })));
 const CodeSandboxTab = lazy(() => import('../student/tabs/CodeSandboxTab').then(m => ({ default: m.CodeSandboxTab || m.default })));
 const MeetTab = lazy(() => import('./tabs/MeetTab').then(m => ({ default: m.MeetTab || m.default })));
+const LiveRecordingsTab = lazy(() => import('../staff/tabs/LiveRecordingsTab').then(m => ({ default: m.LiveRecordingsTab })));
 
 const DashboardTabWrapper: React.FC = () => {
   const navigate = useNavigate();
@@ -83,6 +84,7 @@ const AdminDashboard: React.FC = () => {
     import('./tabs/StudentManagementTab');
     import('./tabs/CategoriesTab');
     import('./tabs/CoursesTab');
+    import('../staff/tabs/LiveRecordingsTab');
     import('./tabs/ModulesTab');
     import('./tabs/LessonsTab');
     import('./tabs/VideoLibraryTab');
@@ -143,7 +145,7 @@ const AdminDashboard: React.FC = () => {
           <Route path="live/students" element={<StudentManagementTab type="LIVE" />} />
           <Route path="live/sessions" element={<MeetTab mode="LIVE" />} />
           <Route path="live/meet" element={<MeetTab mode="LIVE" />} />
-          <Route path="live/recordings" element={<CoursesTab isRecordingsMode={true} />} />
+          <Route path="live/recordings" element={<LiveRecordingsTab isAdmin={true} />} />
           <Route path="live/assignments" element={<LiveAssignmentsTab />} />
           <Route path="live/attendance" element={<AttendanceTab type="LIVE" />} />
           <Route path="live/mentor-assignments" element={<MentorAssignmentsTab />} />
