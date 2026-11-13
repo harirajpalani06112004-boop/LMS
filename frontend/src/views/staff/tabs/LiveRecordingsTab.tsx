@@ -17,6 +17,15 @@ import { formatDisplayDate } from '../../../utils/dateTimeUtils';
 import { DragDropUploader } from '../../../components/shared/DragDropUploader';
 import UniversalVideoPlayer from '../../../components/UniversalVideoPlayer';
 
+const resolveMediaUrl = (url?: string | null): string => {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (trimmed.includes('.r2.dev/')) {
+    return '/' + trimmed.split('.r2.dev/')[1];
+  }
+  return trimmed;
+};
+
 interface StudentInfo {
   id: number;
   name?: string;
@@ -223,10 +232,10 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
     let notes = '';
     const match = desc.match(/\[Session Notes Attachment\]:\s*([^\s]+)/);
     if (match) {
-      notes = match[1];
+      notes = resolveMediaUrl(match[1]);
       desc = desc.replace(/\[Session Notes Attachment\]:\s*[^\s]+/, '').trim();
     } else if (s.meeting_url && s.meeting_url.includes('http') && !s.meeting_url.includes('/meet/room')) {
-      notes = s.meeting_url;
+      notes = resolveMediaUrl(s.meeting_url);
     }
     
     setDescription(desc);
@@ -237,7 +246,7 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
     } catch {
       setSessionDate(new Date().toISOString().slice(0, 10));
     }
-    setRecordingUrl(s.recording_url || '');
+    setRecordingUrl(resolveMediaUrl(s.recording_url));
     
     if (s.students && s.students.length > 0 && s.students.length < students.length) {
       setTargetType('SPECIFIC');
@@ -433,7 +442,8 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
           {sessions.map((session) => {
             const hasVideo = Boolean(session.recording_url);
             const notesMatch = session.description?.match(/\[Session Notes Attachment\]:\s*([^\s]+)/);
-            const notesLink = notesMatch ? notesMatch[1] : (session.meeting_url && !session.meeting_url.includes('/meet/room') ? session.meeting_url : null);
+            const rawNotes = notesMatch ? notesMatch[1] : (session.meeting_url && !session.meeting_url.includes('/meet/room') ? session.meeting_url : null);
+            const notesLink = resolveMediaUrl(rawNotes);
             const cleanDescription = (session.description || '').replace(/\[Session Notes Attachment\]:\s*[^\s]+/, '').trim();
             const recipientCount = session.students?.length || 0;
 
@@ -461,7 +471,7 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                   <div className="flex items-center gap-2">
                     {hasVideo && (
                       <button
-                        onClick={() => setPreviewRecording({ title: session.title, url: session.recording_url! })}
+                        onClick={() => setPreviewRecording({ title: session.title, url: resolveMediaUrl(session.recording_url) })}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs cursor-pointer shadow-xs active:scale-95 transition-all"
                       >
                         <Play size={12} fill="currentColor" />

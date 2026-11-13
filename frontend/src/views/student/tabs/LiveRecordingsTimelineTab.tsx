@@ -14,6 +14,15 @@ import {
 import { formatDisplayDate } from '../../../utils/dateTimeUtils';
 import UniversalVideoPlayer from '../../../components/UniversalVideoPlayer';
 
+const resolveMediaUrl = (url?: string | null): string => {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (trimmed.includes('.r2.dev/')) {
+    return '/' + trimmed.split('.r2.dev/')[1];
+  }
+  return trimmed;
+};
+
 interface LiveSessionRecording {
   id: number;
   title: string;
@@ -65,7 +74,7 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
     setActivePlayback({
       id: session.id,
       title: session.title,
-      url: session.recording_url,
+      url: resolveMediaUrl(session.recording_url),
     });
     // Auto-mark viewed
     markViewedMutation.mutate(session.id);
@@ -134,11 +143,12 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
         <div className="space-y-4">
           {sessions.map((session, idx) => {
             const notesMatch = session.description?.match(/\[Session Notes Attachment\]:\s*([^\s]+)/);
-            const notesLink = notesMatch
+            const rawNotes = notesMatch
               ? notesMatch[1]
               : session.meeting_url && !session.meeting_url.includes('/meet/room')
               ? session.meeting_url
               : null;
+            const notesLink = resolveMediaUrl(rawNotes);
             const cleanDescription = (session.description || '')
               .replace(/\[Session Notes Attachment\]:\s*[^\s]+/, '')
               .trim();

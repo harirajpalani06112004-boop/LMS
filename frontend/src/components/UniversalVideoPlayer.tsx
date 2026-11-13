@@ -259,8 +259,15 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
     const el = videoElement.current;
     if (!el) return;
 
+    const currentDuration = isFinite(el.duration) && el.duration > 0
+      ? el.duration
+      : el.seekable && el.seekable.length > 0
+      ? el.seekable.end(el.seekable.length - 1)
+      : (isFinite(duration) && duration > 0 ? duration : 999999);
+
+    const target = el.currentTime + delta;
+
     if (delta > 0 && disableForwardSeeking) {
-      const target = el.currentTime + delta;
       if (target > maxWatchedRef.current + 0.5) {
         el.currentTime = maxWatchedRef.current;
         triggerLockWarning();
@@ -269,7 +276,8 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
       }
     }
 
-    el.currentTime = Math.max(0, Math.min(el.duration || 0, el.currentTime + delta));
+    el.currentTime = Math.max(0, Math.min(currentDuration, target));
+    setCurrentTime(el.currentTime);
     resetControlsTimeout();
   };
 
@@ -376,17 +384,28 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
     if (!scrubBarRef.current) return;
     const rect = scrubBarRef.current.getBoundingClientRect();
     const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const targetTime = pos * duration;
 
-    setHoverPos(pos * 100);
-    setHoverTime(targetTime);
+    const currentDuration = isFinite(duration) && duration > 0
+      ? duration
+      : isFinite(videoElement.current?.duration || 0) && (videoElement.current?.duration || 0) > 0
+      ? videoElement.current!.duration
+      : videoElement.current?.seekable && videoElement.current.seekable.length > 0
+      ? videoElement.current.seekable.end(videoElement.current.seekable.length - 1)
+      : 0;
 
-    if (isScrubbing && videoElement.current) {
-      if (disableForwardSeeking && targetTime > maxWatchedRef.current + 1) {
-        videoElement.current.currentTime = maxWatchedRef.current;
-        triggerLockWarning();
-      } else {
-        videoElement.current.currentTime = targetTime;
+    if (currentDuration > 0) {
+      const targetTime = pos * currentDuration;
+      setHoverPos(pos * 100);
+      setHoverTime(targetTime);
+
+      if (isScrubbing && videoElement.current) {
+        if (disableForwardSeeking && targetTime > maxWatchedRef.current + 1) {
+          videoElement.current.currentTime = maxWatchedRef.current;
+          triggerLockWarning();
+        } else {
+          videoElement.current.currentTime = targetTime;
+          setCurrentTime(targetTime);
+        }
       }
     }
   };
@@ -395,7 +414,18 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
     if (!scrubBarRef.current || !videoElement.current) return;
     const rect = scrubBarRef.current.getBoundingClientRect();
     const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const targetTime = pos * duration;
+
+    const currentDuration = isFinite(duration) && duration > 0
+      ? duration
+      : isFinite(videoElement.current.duration) && videoElement.current.duration > 0
+      ? videoElement.current.duration
+      : videoElement.current.seekable && videoElement.current.seekable.length > 0
+      ? videoElement.current.seekable.end(videoElement.current.seekable.length - 1)
+      : 0;
+
+    if (currentDuration <= 0) return;
+
+    const targetTime = pos * currentDuration;
 
     if (disableForwardSeeking && targetTime > maxWatchedRef.current + 1) {
       videoElement.current.currentTime = maxWatchedRef.current;
@@ -403,6 +433,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
       return;
     }
     videoElement.current.currentTime = targetTime;
+    setCurrentTime(targetTime);
   };
 
   // Keyboard controls
@@ -415,6 +446,16 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
     const el = videoElement.current;
     if (el) {
       const current = el.currentTime;
+
+      // Ensure duration is populated if initially Infinity (e.g. MediaRecorder WebM)
+      if (!isFinite(duration) || duration <= 0) {
+        if (isFinite(el.duration) && el.duration > 0) {
+          setDuration(el.duration);
+        } else if (el.seekable && el.seekable.length > 0) {
+          const sEnd = el.seekable.end(el.seekable.length - 1);
+          if (isFinite(sEnd) && sEnd > 0) setDuration(sEnd);
+        }
+      }
 
       // Strict enforcement: if user attempts skipping ahead of max watched time
       if (disableForwardSeeking && current > maxWatchedRef.current + 2) {
@@ -446,8 +487,25 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
   const handleLoadedMetadataInternal = (e: React.SyntheticEvent<HTMLVideoElement, Event>) => {
     const el = videoElement.current;
     if (el) {
-      const vidDuration = el.duration || 0;
-      setDuration(vidDuration);
+      let vidDuration = isFinite(el.duration) ? (el.duration || 0) : 0;
+      if (!isFinite(el.duration) || isNaN(el.duration)) {
+        // Chromium WebM Infinity duration workaround: probe end to extract true duration
+        const calculateDuration = () => {
+          el.currentTime = 1e101;
+          const onTimeUpdateWorkaround = () => {
+            el.removeEventListener('timeupdate', onTimeUpdateWorkaround);
+            const realDuration = el.currentTime;
+            el.currentTime = 0;
+            if (isFinite(realDuration) && realDuration > 0) {
+              setDuration(realDuration);
+            }
+          };
+          el.addEventListener('timeupdate', onTimeUpdateWorkaround);
+        };
+        calculateDuration();
+      } else {
+        setDuration(vidDuration);
+      }
       
       // Auto-resume from saved bookmark if available
       if (parsed.url) {
@@ -562,8 +620,8 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
   }
 
   // HTML5 Custom Cyber Video Player
-  const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
-  const maxWatchedPercent = duration > 0 ? (maxWatchedTime / duration) * 100 : 0;
+  const progressPercent = isFinite(duration) && duration > 0 ? (currentTime / duration) * 100 : 0;
+  const maxWatchedPercent = isFinite(duration) && duration > 0 ? (maxWatchedTime / duration) * 100 : 0;
 
   return (
     <div
