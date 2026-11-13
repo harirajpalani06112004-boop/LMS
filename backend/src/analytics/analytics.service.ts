@@ -676,31 +676,45 @@ export class AnalyticsService {
     };
   }
 
-  async getReports() {
-    const totalStudents = await this.userRepo.count({ where: { role: 'STUDENT' } });
-    const totalCourses = await this.courseRepo.count();
-    const totalLessons = await this.lessonRepo.count();
-    const totalQuizzes = await this.quizRepo.count();
-    const totalAssignments = await this.assignmentRepo.count();
-    const totalTrackMilestones = Math.max(1, totalLessons + totalQuizzes + totalAssignments);
-    const completedProgress = await this.progressRepo.count({ where: { completed: true } });
-
-    // 1. Fetch all students with student profiles
-    const students = await this.userRepo.find({
+  async getReports(isLiveMode: boolean = false) {
+    // 1. Fetch all students with student profiles filtered strictly by track mode (COURSE vs LIVE)
+    const rawStudents = await this.userRepo.find({
       where: { role: 'STUDENT' },
       relations: { student_profile: true } as any,
       order: { id: 'DESC' },
     });
 
-    // 2. Fetch all courses with modules and lessons, plus all quizzes & assignments
-    const allCourses = await this.courseRepo.find({
+    const students = rawStudents.filter((s) => {
+      const type = (s.student_profile?.student_type || 'COURSE').toUpperCase();
+      return isLiveMode ? type === 'LIVE' : type !== 'LIVE';
+    });
+
+    // 2. Fetch all courses filtered strictly by track mode (COURSE vs LIVE)
+    const allCoursesRaw = await this.courseRepo.find({
       relations: {
         modules: { lessons: true },
+        category: true,
       } as any,
     });
 
+    const allCourses = allCoursesRaw.filter((c: any) => {
+      const catType = (c.category?.category_type || '').toUpperCase();
+      const isLiveCourse = Boolean(c.is_live_class || catType === 'LIVE');
+      return isLiveMode ? isLiveCourse : !isLiveCourse;
+    });
+
+    const totalStudents = students.length;
+    const totalCourses = allCourses.length;
+    const totalLessons = allCourses.reduce(
+      (sum, c) => sum + (c.modules?.reduce((mSum: number, m: any) => mSum + (m.lessons?.length || 0), 0) || 0),
+      0,
+    );
     const allQuizzes = await this.quizRepo.find();
     const allAssignments = await this.assignmentRepo.find();
+    const totalQuizzes = allQuizzes.length;
+    const totalAssignments = allAssignments.length;
+    const totalTrackMilestones = Math.max(1, totalLessons + totalQuizzes + totalAssignments);
+    const completedProgress = await this.progressRepo.count({ where: { completed: true } });
 
     const courseMilestonesMap = new Map<number, {
       title: string;

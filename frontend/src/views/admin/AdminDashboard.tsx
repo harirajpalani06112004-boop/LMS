@@ -127,7 +127,7 @@ const AdminDashboard: React.FC = () => {
           <Route path="course/assignments" element={<AssignmentTab />} />
           <Route path="course/certificates" element={<CertificateTab />} />
           <Route path="course/forum" element={<DiscussionTab type="COURSE" />} />
-          <Route path="course/reports" element={<ReportsTab />} />
+          <Route path="course/reports" element={<ReportsTab mode="COURSE" />} />
           <Route path="course/audit-logs" element={<AuditLogsTab />} />
           <Route path="course/email-templates" element={<EmailTemplatesTab />} />
           <Route path="course/notifications" element={<Navigate to="/admin/course/students" replace />} />
@@ -148,6 +148,7 @@ const AdminDashboard: React.FC = () => {
           <Route path="live/attendance" element={<AttendanceTab type="LIVE" />} />
           <Route path="live/mentor-assignments" element={<MentorAssignmentsTab />} />
           <Route path="live/forum" element={<DiscussionTab type="LIVE" />} />
+          <Route path="live/reports" element={<ReportsTab mode="LIVE" />} />
           <Route path="live/audit-logs" element={<AuditLogsTab />} />
           <Route path="live/email-templates" element={<EmailTemplatesTab />} />
           <Route path="live/notifications" element={<Navigate to="/admin/live/students" replace />} />

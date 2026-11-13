@@ -25,23 +25,25 @@ interface ReportsData {
   students: StudentReport[];
 }
 
-export const ReportsTab: React.FC = () => {
-  const [search, setSearch] = useState('');
-  const [liveMode, setLiveMode] = useState(localStorage.getItem('super_adminLiveMode') === 'true');
+import { useLocation } from 'react-router-dom';
 
-  React.useEffect(() => {
-    const handleStorage = () => {
-      setLiveMode(localStorage.getItem('super_adminLiveMode') === 'true');
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
+interface ReportsTabProps {
+  mode?: 'COURSE' | 'LIVE';
+}
+
+export const ReportsTab: React.FC<ReportsTabProps> = ({ mode }) => {
+  const [search, setSearch] = useState('');
+  const location = useLocation();
+
+  const isLiveMode = mode
+    ? mode === 'LIVE'
+    : location.pathname.includes('/live');
 
   // Fetch Academic Reports Data with Real-Time Dynamic Background Polling
   const { data, isLoading, isFetching, refetch } = useQuery<ReportsData>({
-    queryKey: ['admin-academic-reports', liveMode],
+    queryKey: ['admin-academic-reports', isLiveMode],
     queryFn: async () => {
-      const res = await api.get(`analytics/reports/?live_mode=${liveMode}`);
+      const res = await api.get(`analytics/reports/?live_mode=${isLiveMode}`);
       return res.data;
     },
     refetchInterval: 5000, // Dynamic real-time auto-refresh every 5 seconds
@@ -68,7 +70,7 @@ export const ReportsTab: React.FC = () => {
   };
 
   // If in Live Mentoring Administration Mode, reuse Staff Mentoring Reports view
-  if (liveMode) {
+  if (isLiveMode) {
     return <StaffReportsTab />;
   }
 
@@ -90,13 +92,13 @@ export const ReportsTab: React.FC = () => {
               <GraduationCap className="text-primary" size={24} />
               <span>Course Analytics - Student Progress</span>
             </h1>
-            {/* Live Syncing Indicator Badge */}
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-black border border-emerald-500/20">
+            {/* Real-time Auto-Sync Indicator Badge */}
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-black border border-emerald-500/20" title="Real-time automated sync">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              <span>Live Syncing</span>
+              <span>Real-Time Sync</span>
             </span>
           </div>
           <p className="text-muted-foreground text-xs mt-1 font-medium">

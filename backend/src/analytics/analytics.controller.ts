@@ -36,8 +36,8 @@ export class AnalyticsController {
 
   @Roles('SUPER_ADMIN', 'ADMIN')
   @Get(['reports', 'reports/'])
-  async getReports() {
-    return this.analyticsService.getReports();
+  async getReports(@Query('live_mode') liveMode?: string) {
+    return this.analyticsService.getReports(liveMode === 'true');
   }
 
   @Roles('SUPER_ADMIN', 'ADMIN')
