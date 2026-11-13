@@ -642,16 +642,6 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                     label="Upload Replay Video (.mp4, .mov, .webm up to 1GB)"
                     helperText="Drag & drop class recording here, or click to browse"
                   />
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="text-[10px] text-slate-400 font-semibold">OR Video Link / Stream ID:</span>
-                    <input
-                      type="text"
-                      value={recordingUrl}
-                      onChange={(e) => setRecordingUrl(e.target.value)}
-                      placeholder="https://... or Cloudflare Stream ID"
-                      className="flex-1 h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-border text-[11px] text-slate-800 dark:text-foreground outline-none focus:border-[#009e86]"
-                    />
-                  </div>
                 </div>
 
                 {/* 5. NOTES ATTACHMENT */}

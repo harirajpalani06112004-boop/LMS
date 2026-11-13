@@ -57,18 +57,29 @@ function parseVideoSource(srcStr: string) {
     return { type: 'iframe', url: embedUrl };
   }
 
-  // 4. Relative /media/ path -> Prepend backend server host
+  // 4. Cloudflare R2 .r2.dev URL -> Fallback to local static path for instant zero-CORS playback
+  if (trimmed.includes('.r2.dev/')) {
+    const pathPart = trimmed.split('.r2.dev/')[1];
+    return { type: 'video', url: `/${pathPart}` };
+  }
+
+  // 5. Relative /media/ path -> Prepend backend server host
   if (trimmed.startsWith('/media/')) {
     const apiBase = getBaseURL().replace(/\/api\/?$/, '').replace(/\/+$/, '');
     return { type: 'video', url: `${apiBase}${trimmed}` };
   }
 
-  // 5. Video Stream ID (non-URL string like "d3a4b..." or "cf-stream-...")
+  // 6. Relative /courses/ or /uploads/ path -> Direct local static asset
+  if (trimmed.startsWith('/courses/') || trimmed.startsWith('/uploads/')) {
+    return { type: 'video', url: trimmed };
+  }
+
+  // 7. Video Stream ID (non-URL string like "d3a4b..." or "cf-stream-...")
   if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://') && !trimmed.startsWith('/')) {
     return { type: 'iframe', url: `https://iframe.videodelivery.net/${trimmed}?preload=true&autoplay=true` };
   }
 
-  // 6. Direct Video File URL (MP4, WebM, CDN link, etc.)
+  // 8. Direct Video File URL (MP4, WebM, CDN link, etc.)
   return { type: 'video', url: trimmed };
 }
 

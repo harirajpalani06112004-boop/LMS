@@ -236,8 +236,9 @@ export class CoreService {
       .catch((err) => this.logger.error(`Background cloud storage sync failed: ${err.message}`));
 
     return {
-      url: cloudUrl,
-      file_url: cloudUrl,
+      url: localUrl,
+      file_url: localUrl,
+      cloud_url: cloudUrl,
       local_url: localUrl,
       key,
       status: 'ready',
