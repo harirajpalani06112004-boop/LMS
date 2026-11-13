@@ -1,0 +1,111 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Param,
+  Body,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+  Headers,
+} from '@nestjs/common';
+import { Request, Response } from 'express';
+import axios from 'axios';
+import { VideosService } from './videos.service';
+import { JwtAuthGuard, Public } from '../common/jwt-auth.guard';
+import { RolesGuard } from '../common/roles.guard';
+import { Roles } from '../common/roles.decorator';
+import { CurrentUser } from '../common/current-user.decorator';
+import { User } from '../entities';
+
+@Controller('videos')
+export class VideosController {
+  constructor(private videosService: VideosService) {}
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('SUPER_ADMIN', 'ADMIN', 'STAFF')
+  @Get(['', '/'])
+  async list() {
+    return this.videosService.list();
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('SUPER_ADMIN', 'ADMIN', 'STAFF')
+  @Post(['', '/'])
+  async create(@Body() dto: any, @CurrentUser() user: User) {
+    return this.videosService.create(dto, user);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  @Delete([':id', ':id/'])
+  async delete(@Param('id') id: string) {
+    return this.videosService.delete(+id);
+  }
+
+  // ── Range Request Video Streaming Proxy ──────────────────────
+  @Public()
+  @Get(['stream', 'stream/'])
+  async stream(
+    @Query('id') fileId: string,
+    @Query('url') rawUrl: string,
+    @Headers('range') rangeHeader: string,
+    @Res() res: Response,
+  ) {
+    let targetId = fileId;
+    if (!targetId && rawUrl) {
+      const match =
+        rawUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+        rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (match) targetId = match[1];
+    }
+
+    if (!targetId && !rawUrl) {
+      return res.status(400).send('Missing video id or url parameter');
+    }
+
+    const targetUrl = targetId
+      ? `https://drive.google.com/uc?id=${targetId}&export=download`
+      : rawUrl;
+
+    const reqHeaders: Record<string, string> = {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    };
+    if (rangeHeader) {
+      reqHeaders['Range'] = rangeHeader;
+    }
+
+    try {
+      const response = await axios.get(targetUrl, {
+        headers: reqHeaders,
+        responseType: 'stream',
+        timeout: 20000,
+        validateStatus: (status) => status === 200 || status === 206,
+      });
+
+      res.status(response.status);
+      res.setHeader('Content-Type', String(response.headers['content-type'] || 'video/mp4'));
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type');
+      res.setHeader(
+        'Access-Control-Expose-Headers',
+        'Content-Range, Content-Length, Accept-Ranges',
+      );
+
+      if (response.headers['content-range']) {
+        res.setHeader('Content-Range', String(response.headers['content-range']));
+      }
+      if (response.headers['content-length']) {
+        res.setHeader('Content-Length', String(response.headers['content-length']));
+      }
+
+      response.data.pipe(res);
+    } catch (err: any) {
+      return res.status(502).send(`Streaming proxy error: ${err.message}`);
+    }
+  }
+}

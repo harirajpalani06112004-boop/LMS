@@ -50,16 +50,10 @@ const AppRoutes: React.FC = () => {
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<LoginPage />} />
 
-      {/* Legacy & dedicated login paths all smoothly redirect to the single /login */}
+      {/* Dedicated Login Routes */}
       <Route path="/admin/login" element={<Navigate to="/login" replace />} />
       <Route path="/staff/login" element={<MentorLoginPage />} />
       <Route path="/student/login" element={<Navigate to="/login" replace />} />
-      <Route path="/student/live-login" element={<Navigate to="/login" replace />} />
-      <Route path="/live/login" element={<Navigate to="/login" replace />} />
-      <Route path="/live-login" element={<Navigate to="/login" replace />} />
-      <Route path="/live-student/login" element={<Navigate to="/login" replace />} />
-      <Route path="/course/login" element={<Navigate to="/login" replace />} />
-      <Route path="/course-login" element={<Navigate to="/login" replace />} />
 
       {/* Hadescore Meet Video Conference Room (Direct knock access & Host gate) */}
       <Route
@@ -105,7 +99,6 @@ const AppRoutes: React.FC = () => {
         {/* Interactive Multi-Language Code Sandbox & IDE */}
         <Route path="/sandbox" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
         <Route path="/student/sandbox" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/student/ide" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
 
         {/* Course Student Track Routes */}
         <Route path="/student" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
@@ -133,23 +126,13 @@ const AppRoutes: React.FC = () => {
         <Route path="/live-student/assignments" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
         <Route path="/live-student/forum" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
         <Route path="/live-student/sandbox" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
-        <Route path="/live-student/ide" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
         <Route path="/live-student/profile" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
         <Route path="/live-student/achievements" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
         <Route path="/live-student/leaderboard" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
         <Route path="/live-student/*" element={<ProtectedRoute allowedRoles={['STUDENT', 'SUPER_ADMIN', 'STAFF']}><StudentDashboard /></ProtectedRoute>} />
 
-        {/* Short /live/* aliases redirecting to /live-student */}
+        {/* Fallback /live/* alias redirecting to /live-student */}
         <Route path="/live" element={<Navigate to="/live-student" replace />} />
-        <Route path="/live/dashboard" element={<Navigate to="/live-student" replace />} />
-        <Route path="/live/videos" element={<Navigate to="/live-student/courses" replace />} />
-        <Route path="/live/courses" element={<Navigate to="/live-student/courses" replace />} />
-        <Route path="/live/sessions" element={<Navigate to="/live-student/meetings" replace />} />
-        <Route path="/live/meetings" element={<Navigate to="/live-student/meetings" replace />} />
-        <Route path="/live/assignments" element={<Navigate to="/live-student/assignments" replace />} />
-        <Route path="/live/forum" element={<Navigate to="/live-student/forum" replace />} />
-        <Route path="/live/sandbox" element={<Navigate to="/live-student/sandbox" replace />} />
-        <Route path="/live/profile" element={<Navigate to="/live-student/profile" replace />} />
         <Route path="/live/*" element={<Navigate to="/live-student" replace />} />
       </Route>
 

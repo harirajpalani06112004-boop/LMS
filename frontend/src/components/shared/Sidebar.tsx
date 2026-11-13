@@ -52,7 +52,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const isStaff = user?.role === 'STAFF';
+  const isStaff = user?.role === 'STAFF' || (user?.role as any) === 'INSTRUCTOR' || location.pathname.startsWith('/staff');
 
   // Dynamic theme tokens: Staff Live uses Deep Forest Pine & Logo Green #009e86; Admin remains 100% untouched
   const C = useMemo(() => {
@@ -279,14 +279,12 @@ const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 <div className="min-w-0 flex flex-col justify-center">
                   <h2
-                    className={`font-display font-black text-lg tracking-wider uppercase truncate leading-tight ${
-                      isStaff ? '!text-white' : ''
-                    }`}
-                    style={{ color: isStaff ? '#ffffff' : C.textPrimary }}
+                    className="font-display font-black text-lg tracking-wider uppercase truncate leading-tight"
+                    style={{ color: isStaff ? '#ffffff' : '#0f172a' }}
                   >
                     {branding.title || 'HADESCORE'}
                   </h2>
-                  <p className="text-[11px] font-bold truncate mt-0.5" style={{ color: C.brandTeal }}>
+                  <p className="text-[11px] font-bold truncate mt-0.5" style={{ color: isStaff ? '#34d399' : '#009e86' }}>
                     {branding.subtitle || 'Learn • Build • Grow'}
                   </p>
                 </div>
@@ -463,7 +461,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               >
                 {/* User info header */}
                 <div className="px-3 py-2.5 mb-1" style={{ borderBottom: isStaff ? '1px solid rgba(255,255,255,0.1)' : `1px solid ${C.border}` }}>
-                  <p className="text-[12px] font-black truncate" style={{ color: isStaff ? '#ffffff' : C.textPrimary }}>{userName}</p>
+                  <p className="text-[12px] font-black truncate" style={{ color: isStaff ? '#ffffff' : '#0f172a' }}>{userName}</p>
                   <span
                     className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider"
                     style={{ background: isStaff ? 'rgba(0,158,134,0.35)' : C.brandTealBg, color: isStaff ? '#34d399' : C.brandTeal }}
@@ -476,12 +474,12 @@ const Sidebar: React.FC<SidebarProps> = ({
                   to={profilePath}
                   onClick={() => setProfileDropdownOpen(false)}
                   className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all cursor-pointer"
-                  style={{ color: isStaff ? '#ffffff' : C.textPrimary }}
-                  onMouseEnter={e => (e.currentTarget.style.background = isStaff ? 'rgba(255,255,255,0.1)' : C.hoverBg)}
+                  style={{ color: isStaff ? '#ffffff' : '#0f172a' }}
+                  onMouseEnter={e => (e.currentTarget.style.background = isStaff ? 'rgba(255,255,255,0.1)' : '#f1f5f9')}
                   onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                 >
-                  <User size={14} style={{ color: isStaff ? '#34d399' : C.textFaint }} />
-                  <span>My Profile</span>
+                  <User size={15} style={{ color: isStaff ? '#34d399' : '#009e86' }} />
+                  <span className="font-semibold">My Profile</span>
                 </Link>
 
                 {isRoot && (
@@ -489,12 +487,12 @@ const Sidebar: React.FC<SidebarProps> = ({
                     to={isLiveClassMode ? '/admin/live/settings' : '/admin/course/settings'}
                     onClick={() => setProfileDropdownOpen(false)}
                     className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all cursor-pointer"
-                    style={{ color: isStaff ? '#ffffff' : C.textPrimary }}
-                    onMouseEnter={e => (e.currentTarget.style.background = isStaff ? 'rgba(255,255,255,0.1)' : C.hoverBg)}
+                    style={{ color: isStaff ? '#ffffff' : '#0f172a' }}
+                    onMouseEnter={e => (e.currentTarget.style.background = isStaff ? 'rgba(255,255,255,0.1)' : '#f1f5f9')}
                     onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                   >
-                    <Settings size={14} style={{ color: isStaff ? '#34d399' : C.textFaint }} />
-                    <span>System Settings</span>
+                    <Settings size={15} style={{ color: isStaff ? '#34d399' : '#009e86' }} />
+                    <span className="font-semibold">System Settings</span>
                   </Link>
                 )}
 

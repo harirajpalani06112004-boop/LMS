@@ -1,0 +1,893 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In } from 'typeorm';
+import {
+  User,
+  StudentProfile,
+  StudentCourse,
+  Course,
+  StudentAttendance,
+  LoginHistory,
+  AssignmentSubmission,
+  LessonProgress,
+  AuditLog,
+  Certificate,
+  PlatformSetting,
+  Category,
+} from '../entities';
+import { PasswordUtil } from '../common/password.util';
+import { EmailService } from '../common/email.service';
+
+@Injectable()
+export class StudentsService {
+  private readonly logger = new Logger(StudentsService.name);
+
+  constructor(
+    @InjectRepository(User)
+    private userRepo: Repository<User>,
+    @InjectRepository(StudentProfile)
+    private profileRepo: Repository<StudentProfile>,
+    @InjectRepository(StudentCourse)
+    private studentCourseRepo: Repository<StudentCourse>,
+    @InjectRepository(Course)
+    private courseRepo: Repository<Course>,
+    @InjectRepository(StudentAttendance)
+    private attendanceRepo: Repository<StudentAttendance>,
+    @InjectRepository(LoginHistory)
+    private loginHistoryRepo: Repository<LoginHistory>,
+    @InjectRepository(AssignmentSubmission)
+    private assignmentSubRepo: Repository<AssignmentSubmission>,
+    @InjectRepository(LessonProgress)
+    private lessonProgressRepo: Repository<LessonProgress>,
+    @InjectRepository(Certificate)
+    private certificateRepo: Repository<Certificate>,
+    @InjectRepository(AuditLog)
+    private auditLogRepo: Repository<AuditLog>,
+    @InjectRepository(PlatformSetting)
+    private settingsRepo: Repository<PlatformSetting>,
+    @InjectRepository(Category)
+    private categoryRepo: Repository<Category>,
+    private emailService: EmailService,
+  ) {}
+
+  async list(user: User, query: any) {
+    const qb = this.userRepo
+      .createQueryBuilder('u')
+      .leftJoinAndSelect('u.student_profile', 'sp')
+      .leftJoinAndSelect('sp.mentor', 'mentor')
+      .leftJoinAndSelect('mentor.staff_profile', 'msp')
+      .where('u.role = :role', { role: 'STUDENT' });
+
+    if (user.role?.toUpperCase() === 'STAFF') {
+      // Staff / Mentor strictly sees only their officially assigned mentees
+      qb.andWhere('sp.mentor_id = :mentorId', { mentorId: user.id });
+      qb.andWhere("sp.student_type IN ('LIVE', 'LIVE_CLASS')");
+    } else {
+      // Admin / Super Admin: strictly isolate by track
+      const isLive = query.live_mode === 'true' || query.type === 'LIVE';
+      const isCourse = query.live_mode === 'false' || query.type === 'COURSE';
+
+      if (isLive) {
+        qb.andWhere("sp.student_type IN ('LIVE', 'LIVE_CLASS')");
+      } else if (isCourse) {
+        qb.andWhere("(sp.student_type = 'COURSE' OR sp.student_type IS NULL)");
+      }
+    }
+
+    const students = await qb.orderBy('u.created_at', 'DESC').getMany();
+
+    const targetDate =
+      query.date || new Date().toISOString().split('T')[0];
+
+    // Fetch certificates and attendance logs for these students
+    const studentIds = students.map((s) => s.id);
+    let certMap = new Set<number>();
+    let studentLogsMap = new Map<number, { id: number; date: string; status: string }[]>();
+    let progressMap = new Map<number, number>();
+
+    if (studentIds.length > 0) {
+      const certs = await this.certificateRepo.find({
+        where: { student_id: In(studentIds) },
+        select: { student_id: true },
+      });
+      certMap = new Set(certs.map((c) => c.student_id));
+
+      const attendances = await this.attendanceRepo.find({
+        where: { student_id: In(studentIds) },
+        order: { date: 'DESC' },
+      });
+      attendances.forEach((a) => {
+        if (!studentLogsMap.has(a.student_id)) {
+          studentLogsMap.set(a.student_id, []);
+        }
+        studentLogsMap.get(a.student_id)!.push({
+          id: a.id,
+          date: a.date,
+          status: (a.status || 'present').toUpperCase(),
+        });
+      });
+
+      const completedProgress = await this.lessonProgressRepo
+        .createQueryBuilder('lp')
+        .select('lp.student_id', 'student_id')
+        .addSelect('COUNT(lp.id)', 'count')
+        .where('lp.student_id IN (:...studentIds) AND lp.completed = true', { studentIds })
+        .groupBy('lp.student_id')
+        .getRawMany();
+      progressMap = new Map<number, number>(
+        completedProgress.map((r) => [Number(r.student_id), Number(r.count)])
+      );
+    }
+
+    const allCategories = await this.categoryRepo.find();
+    const catMap = new Map<number, string>(allCategories.map((c) => [c.id, c.name]));
+
+    const results = [];
+    for (const s of students) {
+      const prof = s.student_profile;
+      const enrolledCourses = await this.studentCourseRepo.find({
+        where: { student_id: s.id },
+        relations: {course:true} as any,
+      });
+      const coursesNames = enrolledCourses
+        .map((sc) => sc.course?.title)
+        .filter(Boolean);
+
+      const logs = studentLogsMap.get(s.id) || [];
+      const todayAttendance = logs.find((l) => l.date === targetDate);
+      const isExpired = prof?.expiration_date ? (prof.expiration_date < targetDate) : false;
+      const daysRemaining = prof?.expiration_date
+        ? Math.max(0, Math.ceil((new Date(prof.expiration_date).getTime() - new Date(targetDate).getTime()) / 86400000))
+        : 0;
+
+      let studentCategories = prof?.enrolled_categories;
+      if (typeof studentCategories === 'string') {
+        try {
+          studentCategories = JSON.parse(studentCategories);
+        } catch {
+          studentCategories = studentCategories ? [studentCategories] : [];
+        }
+      }
+      if (!Array.isArray(studentCategories)) {
+        studentCategories = studentCategories ? [studentCategories] : [];
+      }
+      studentCategories = studentCategories.map((c: any) => (typeof c === 'object' && c?.id ? c.id : c)).filter(Boolean);
+
+      const categoryNames = studentCategories
+        .map((c: any) => catMap.get(Number(c)))
+        .filter(Boolean);
+      const mentorDept = (prof?.mentor as any)?.staff_profile?.department || null;
+
+      results.push({
+        id: s.id,
+        email: s.email,
+        first_name: s.first_name,
+        last_name: s.last_name,
+        is_active: isExpired ? false : s.is_active,
+        is_expired: isExpired,
+        days_remaining: daysRemaining,
+        date_joined: s.created_at,
+        phone: s.phone_number || '',
+        profile_photo: '',
+        course_duration: daysRemaining || 365,
+        start_date: prof?.enrollment_date || '',
+        end_date: prof?.expiration_date || '',
+        notes: prof?.flag_reason || '',
+        student_type: prof?.student_type || (studentCategories.length > 0 ? 'LIVE_CLASS' : 'COURSE'),
+        enrolled_categories: studentCategories,
+        categories: studentCategories,
+        category_names: categoryNames,
+        mentor_department: mentorDept,
+        mentor_id: prof?.mentor_id || null,
+        attendance_rate: prof?.attendance_rate ? Number(prof.attendance_rate) : 0,
+        completed_lessons_count: progressMap.get(s.id) ?? prof?.completed_lessons_count ?? 0,
+        total_watch_time: prof?.total_watch_time || 0,
+        current_streak: prof?.current_streak || 0,
+        highest_streak: prof?.highest_streak || 0,
+        courses: enrolledCourses.map((sc) => sc.course_id),
+        courses_names: coursesNames,
+        assigned_staff: prof?.mentor_id || null,
+        assigned_staff_name: prof?.mentor
+          ? `${prof.mentor.first_name} ${prof.mentor.last_name}`.trim() || prof.mentor.email
+          : null,
+        assigned_live_staff: prof?.mentor_id || null,
+        assigned_live_staff_name: prof?.mentor
+          ? `${prof.mentor.first_name} ${prof.mentor.last_name}`.trim() || prof.mentor.email
+          : null,
+        has_certificate: certMap.has(s.id),
+        attendance: todayAttendance ? todayAttendance.status : null,
+        attendance_status: todayAttendance ? todayAttendance.status : null,
+        attendance_logs: logs,
+      });
+    }
+
+    return results;
+  }
+
+  async getOne(id: number) {
+    const student = await this.userRepo.findOne({
+      where: { id, role: 'STUDENT' },
+      relations: {student_profile:{mentor:true}} as any,
+    });
+    if (!student) throw new NotFoundException('Student not found');
+
+    const enrolledCourses = await this.studentCourseRepo.find({
+      where: { student_id: student.id },
+      relations: {course:true} as any,
+    });
+
+    const prof = student.student_profile;
+    const certCount = await this.certificateRepo.count({
+      where: { student_id: student.id },
+    });
+
+    const targetDate = new Date().toISOString().split('T')[0];
+    const isExpired = prof?.expiration_date ? (prof.expiration_date < targetDate) : false;
+    const daysRemaining = prof?.expiration_date
+      ? Math.max(0, Math.ceil((new Date(prof.expiration_date).getTime() - new Date(targetDate).getTime()) / 86400000))
+      : 0;
+    const courseDuration = daysRemaining || (prof?.expiration_date && prof?.enrollment_date
+      ? Math.max(1, Math.round((new Date(prof.expiration_date).getTime() - new Date(prof.enrollment_date).getTime()) / 86400000))
+      : 365);
+
+    let studentCategories = prof?.enrolled_categories;
+    if (typeof studentCategories === 'string') {
+      try {
+        studentCategories = JSON.parse(studentCategories);
+      } catch {
+        studentCategories = studentCategories ? [studentCategories] : [];
+      }
+    }
+    if (!Array.isArray(studentCategories)) {
+      studentCategories = studentCategories ? [studentCategories] : [];
+    }
+    studentCategories = studentCategories.map((c: any) => (typeof c === 'object' && c?.id ? c.id : c)).filter(Boolean);
+
+    return {
+      id: student.id,
+      email: student.email,
+      first_name: student.first_name,
+      last_name: student.last_name,
+      is_active: isExpired ? false : student.is_active,
+      is_expired: isExpired,
+      days_remaining: daysRemaining,
+      date_joined: student.created_at,
+      phone: student.phone_number || '',
+      profile_photo: '',
+      course_duration: courseDuration,
+      start_date: prof?.enrollment_date || '',
+      end_date: prof?.expiration_date || '',
+      notes: prof?.flag_reason || '',
+      student_type: prof?.student_type || (studentCategories.length > 0 ? 'LIVE_CLASS' : 'COURSE'),
+      enrolled_categories: studentCategories,
+      categories: studentCategories,
+      mentor_id: prof?.mentor_id || null,
+      attendance_rate: prof?.attendance_rate ? Number(prof.attendance_rate) : 0,
+      completed_lessons_count: prof?.completed_lessons_count || 0,
+      total_watch_time: prof?.total_watch_time || 0,
+      current_streak: prof?.current_streak || 0,
+      highest_streak: prof?.highest_streak || 0,
+      courses: enrolledCourses.map((sc) => sc.course_id),
+      courses_names: enrolledCourses.map((sc) => sc.course?.title).filter(Boolean),
+      assigned_staff: prof?.mentor_id || null,
+      assigned_staff_name: prof?.mentor
+        ? `${prof.mentor.first_name} ${prof.mentor.last_name}`.trim() || prof.mentor.email
+        : null,
+      assigned_live_staff: prof?.mentor_id || null,
+      assigned_live_staff_name: prof?.mentor
+        ? `${prof.mentor.first_name} ${prof.mentor.last_name}`.trim() || prof.mentor.email
+        : null,
+      has_certificate: certCount > 0,
+    };
+  }
+
+  async create(dto: any, currentUser: User, ip?: string) {
+    const email = (dto.email || '').trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      throw new BadRequestException({ email: ['Valid email address is required.'] });
+    }
+
+    const ROOT_ADMIN_EMAIL = 'hadescore.apex.technologies@gmail.com';
+    if (email === ROOT_ADMIN_EMAIL.toLowerCase()) {
+      throw new BadRequestException('Security Restriction: Cannot register a student account using the Root Administrator email.');
+    }
+
+    let user = await this.userRepo.findOne({ where: { email } });
+    if (user && (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN' || user.role === 'STAFF')) {
+      throw new BadRequestException(`Cannot convert an active ${user.role} account (${email}) into a student profile. Please use a distinct student email.`);
+    }
+
+    const rawPassword = dto.password || 'hadescore123';
+    const hashedPassword = PasswordUtil.hashPassword(rawPassword);
+
+    if (user) {
+      user.first_name = dto.first_name || user.first_name;
+      user.last_name = dto.last_name || user.last_name;
+      user.phone_number = dto.phone || user.phone_number;
+      user.role = 'STUDENT';
+      user.is_active = true;
+      if (dto.password) user.password = hashedPassword;
+      await this.userRepo.save(user);
+    } else {
+      user = this.userRepo.create({
+        username: email,
+        email,
+        password: hashedPassword,
+        first_name: dto.first_name || '',
+        last_name: dto.last_name || '',
+        phone_number: dto.phone || '',
+        role: 'STUDENT',
+        is_active: true,
+      });
+      await this.userRepo.save(user);
+    }
+
+    const startDate = dto.start_date || new Date().toISOString().split('T')[0];
+    let endDate = dto.end_date;
+    if (!endDate) {
+      const days = parseInt(dto.course_duration || '90', 10) || 90;
+      endDate = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+    }
+
+    const studentType = dto.student_type || dto.studentType || (dto.live_mode ? 'LIVE_CLASS' : 'COURSE');
+    let profile = await this.profileRepo.findOne({ where: { user_id: user.id } });
+    if (!profile) {
+      profile = this.profileRepo.create({
+        user_id: user.id,
+        student_type: studentType,
+        enrollment_date: startDate,
+        expiration_date: endDate,
+        flag_reason: dto.notes || '',
+        mentor_id: dto.assigned_staff || dto.assigned_live_staff || null,
+      });
+    } else {
+      profile.student_type = studentType;
+      profile.enrollment_date = startDate;
+      profile.expiration_date = endDate;
+      profile.flag_reason = dto.notes !== undefined ? dto.notes : profile.flag_reason;
+      profile.mentor_id = dto.assigned_staff || dto.assigned_live_staff || profile.mentor_id;
+    }
+    if (dto.categories) {
+      profile.enrolled_categories = Array.isArray(dto.categories) ? dto.categories : [dto.categories];
+    }
+    await this.profileRepo.save(profile);
+
+    // Enroll in courses
+    const courseIds = dto.courses || dto.categories || [];
+    if (Array.isArray(courseIds) && courseIds.length > 0) {
+      try {
+        await this.studentCourseRepo.delete({ student_id: user.id });
+        if (profile.id) {
+          await this.studentCourseRepo.delete({ student_profile_id: profile.id });
+        }
+      } catch (delErr) {
+        // Safe ignore
+      }
+      for (const cid of courseIds) {
+        if (cid) {
+          await this.studentCourseRepo.save({
+            student_id: user.id,
+            student_profile_id: profile.id,
+            course_id: Number(cid),
+          });
+        }
+      }
+    }
+
+    // Send Dynamic Welcome Email from Settings (configured in Email Templates page)
+    await this.sendWelcomeEmail(user, profile, rawPassword, dto.course_duration || '365');
+
+    await this.auditLogRepo.save({
+      user_id: currentUser.id,
+      action: `Created/Reactivated student account: ${user.email}`,
+      ip_address: ip,
+    });
+
+    const studentData = await this.getOne(user.id);
+    return { ...studentData, initial_password: rawPassword };
+  }
+
+  async update(id: number, dto: any, currentUser: User, ip?: string) {
+    const student = await this.userRepo.findOne({
+      where: { id, role: 'STUDENT' },
+      relations: {student_profile:true} as any,
+    });
+    if (!student) throw new NotFoundException('Student not found');
+
+    if (dto.email) {
+      const cleanEmail = dto.email.trim().toLowerCase();
+      if (cleanEmail !== student.email) {
+        const existing = await this.userRepo.findOne({ where: { email: cleanEmail } });
+        if (existing && existing.id !== student.id) {
+          throw new BadRequestException('A student with this email address already exists.');
+        }
+        student.email = cleanEmail;
+      }
+    }
+
+    if (dto.first_name !== undefined) student.first_name = dto.first_name;
+    if (dto.last_name !== undefined) student.last_name = dto.last_name;
+    if (dto.phone !== undefined) student.phone_number = dto.phone;
+    if (dto.is_active !== undefined) student.is_active = dto.is_active;
+    if (dto.password) student.password = PasswordUtil.hashPassword(dto.password);
+
+    let profile = student.student_profile;
+    if (!profile) {
+      profile = this.profileRepo.create({ user_id: student.id });
+    }
+
+    // Process duration limit / course_duration
+    if (dto.course_duration !== undefined || dto.duration !== undefined) {
+      const days = parseInt(dto.course_duration || dto.duration, 10);
+      if (!isNaN(days) && days > 0) {
+        const todayStr = new Date().toISOString().split('T')[0];
+        profile.expiration_date = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+        if (!profile.enrollment_date) {
+          profile.enrollment_date = todayStr;
+        }
+        if (profile.expiration_date >= todayStr) {
+          student.is_active = true;
+        }
+      }
+    }
+
+    if (dto.start_date !== undefined) profile.enrollment_date = dto.start_date;
+    if (dto.end_date !== undefined) profile.expiration_date = dto.end_date;
+    if (dto.notes !== undefined) profile.flag_reason = dto.notes;
+    if (dto.student_type !== undefined) profile.student_type = dto.student_type;
+    const mentorChanged = dto.assigned_staff !== undefined || dto.assigned_live_staff !== undefined;
+    if (mentorChanged) {
+      profile.mentor_id = dto.assigned_staff || dto.assigned_live_staff || null;
+    }
+    if (dto.categories !== undefined) {
+      profile.enrolled_categories = Array.isArray(dto.categories) ? dto.categories : [dto.categories];
+    } else if (dto.enrolled_categories !== undefined) {
+      profile.enrolled_categories = Array.isArray(dto.enrolled_categories) ? dto.enrolled_categories : [dto.enrolled_categories];
+    }
+
+    await this.userRepo.save(student);
+    await this.profileRepo.save(profile);
+
+    if (dto.courses !== undefined && Array.isArray(dto.courses)) {
+      try {
+        await this.studentCourseRepo.delete({ student_id: student.id });
+        if (profile.id) {
+          await this.studentCourseRepo.delete({ student_profile_id: profile.id });
+        }
+      } catch (delErr) {
+        // Safe ignore
+      }
+      for (const cid of dto.courses) {
+        if (cid) {
+          await this.studentCourseRepo.save({
+            student_id: student.id,
+            student_profile_id: profile.id,
+            course_id: Number(cid),
+          });
+        }
+      }
+    }
+
+    if (mentorChanged) {
+      let mentorName = 'Unassigned';
+      if (profile.mentor_id) {
+        const mentor = await this.userRepo.findOne({ where: { id: profile.mentor_id } });
+        mentorName = mentor ? `${mentor.first_name || ''} ${mentor.last_name || ''}`.trim() || mentor.email : `Staff #${profile.mentor_id}`;
+      }
+      await this.auditLogRepo.save({
+        user_id: currentUser.id,
+        action: profile.mentor_id
+          ? `Live Mentor Assigned: ${student.first_name || ''} ${student.last_name || ''} (${student.email}) mapped to Staff Mentor ${mentorName}`
+          : `Live Mentor Unassigned from student: ${student.first_name || ''} ${student.last_name || ''} (${student.email})`,
+        ip_address: ip,
+      });
+    } else {
+      await this.auditLogRepo.save({
+        user_id: currentUser.id,
+        action: `Updated student account: ${student.email}`,
+        ip_address: ip,
+      });
+    }
+
+    return this.getOne(student.id);
+  }
+
+  async delete(id: number, currentUser: User, ip?: string) {
+    const student = await this.userRepo.findOne({ where: { id, role: 'STUDENT' } });
+    if (!student) throw new NotFoundException('Student not found');
+
+    const email = student.email;
+    try {
+      await this.studentCourseRepo.delete({ student_id: id });
+      await this.attendanceRepo.delete({ student_id: id });
+      await this.certificateRepo.delete({ student_id: id });
+      await this.loginHistoryRepo.delete({ user_id: id });
+      await this.profileRepo.delete({ user_id: id });
+    } catch (cleanupErr) {
+      // Safe ignore
+    }
+    await this.userRepo.remove(student);
+
+    await this.auditLogRepo.save({
+      user_id: currentUser.id,
+      action: `Deleted student account: ${email}`,
+      ip_address: ip,
+    });
+
+    return { message: 'Student deleted successfully' };
+  }
+
+  async toggleStatus(id: number, currentUser: User, ip?: string) {
+    const student = await this.userRepo.findOne({ where: { id, role: 'STUDENT' } });
+    if (!student) throw new NotFoundException('Student not found');
+
+    student.is_active = !student.is_active;
+    await this.userRepo.save(student);
+
+    await this.auditLogRepo.save({
+      user_id: currentUser.id,
+      action: `Toggled student status: ${student.email} to ${student.is_active ? 'active' : 'inactive'}`,
+      ip_address: ip,
+    });
+
+    return {
+      message: `Student status changed to ${student.is_active ? 'active' : 'inactive'}`,
+      is_active: student.is_active,
+    };
+  }
+
+  async extend(id: number, dto: any, currentUser: User, ip?: string) {
+    const student = await this.userRepo.findOne({
+      where: { id, role: 'STUDENT' },
+      relations: {student_profile:true} as any,
+    });
+    if (!student) throw new NotFoundException('Student not found');
+
+    let profile = student.student_profile;
+    if (!profile) {
+      profile = this.profileRepo.create({ user_id: student.id });
+    }
+
+    const duration = dto.course_duration;
+    let newEndDate = dto.end_date;
+
+    if (!newEndDate) {
+      const days = parseInt(duration || '30', 10) || 30;
+      const today = new Date();
+      // If expired or missing, renew from today. Otherwise extend from current expiration date
+      const isAlreadyExpired = !profile.expiration_date || new Date(profile.expiration_date) < today;
+      const baseDate = isAlreadyExpired ? today : new Date(profile.expiration_date);
+      newEndDate = new Date(baseDate.getTime() + days * 86400000).toISOString().split('T')[0];
+    }
+
+    profile.expiration_date = newEndDate;
+    await this.profileRepo.save(profile);
+
+    student.is_active = true;
+    await this.userRepo.save(student);
+
+    await this.auditLogRepo.save({
+      user_id: currentUser.id,
+      action: `Renewed/Extended student course access: ${student.email} (Valid until: ${newEndDate})`,
+      ip_address: ip,
+    });
+
+    const daysRemaining = Math.max(0, Math.ceil((new Date(newEndDate).getTime() - Date.now()) / 86400000));
+
+    return {
+      message: 'Student course duration renewed successfully',
+      is_active: true,
+      end_date: newEndDate,
+      student_id: student.id,
+      course_duration: daysRemaining || 365,
+      days_remaining: daysRemaining,
+      is_expired: false,
+    };
+  }
+
+  async changeCategories(id: number, dto: any, currentUser: User, ip?: string) {
+    const student = await this.userRepo.findOne({ where: { id, role: 'STUDENT' } });
+    if (!student) throw new NotFoundException('Student not found');
+
+    const courseOrCatIds = dto.categories || dto.courses || [];
+    await this.studentCourseRepo.delete({ student_id: student.id });
+
+    const courses = await this.courseRepo
+      .createQueryBuilder('c')
+      .where('c.id IN (:...ids) OR c.category_id IN (:...ids)', {
+        ids: courseOrCatIds.length ? courseOrCatIds : [0],
+      })
+      .getMany();
+
+    for (const c of courses) {
+      await this.studentCourseRepo.save({
+        student_id: student.id,
+        course_id: c.id,
+      });
+    }
+
+    await this.auditLogRepo.save({
+      user_id: currentUser.id,
+      action: `Changed course assignments for student: ${student.email}`,
+      ip_address: ip,
+    });
+
+    return {
+      message: 'Student courses updated successfully',
+      courses: courses.map((c) => c.title),
+    };
+  }
+
+  async getProgress(id: number) {
+    const student = await this.userRepo.findOne({
+      where: { id, role: 'STUDENT' },
+      relations: {student_profile:true} as any,
+    });
+    if (!student) throw new NotFoundException('Student not found');
+
+    const profile = student.student_profile;
+    const lessonsCompleted = await this.lessonProgressRepo.count({
+      where: { student_id: student.id, completed: true },
+    });
+    const logins = await this.loginHistoryRepo.find({
+      where: { user_id: student.id },
+      order: { login_time: 'DESC' },
+      take: 15,
+    });
+    const attendances = await this.attendanceRepo.find({
+      where: { student_id: student.id },
+      order: { date: 'DESC' },
+      take: 30,
+    });
+    const submissions = await this.assignmentSubRepo.find({
+      where: { student_id: student.id },
+      relations: {assignment:true} as any,
+    });
+
+    return {
+      email: student.email,
+      first_name: student.first_name,
+      last_name: student.last_name,
+      course_duration: 365,
+      start_date: profile?.enrollment_date,
+      end_date: profile?.expiration_date,
+      lessons_completed: lessonsCompleted,
+      logins: logins.map((l) => ({
+        timestamp: l.login_time,
+        ip_address: l.ip_address,
+        user_agent: l.device,
+      })),
+      attendance: attendances.map((a) => ({
+        date: a.date,
+        status: a.status,
+        first_login: a.logged_at ? new Date(a.logged_at).toTimeString().split(' ')[0] : null,
+      })),
+      assignments: submissions.map((sub) => ({
+        id: sub.id,
+        assignment_title: sub.assignment?.title,
+        status: sub.score !== null ? 'Graded' : 'Submitted',
+        score: sub.score,
+        feedback: sub.feedback,
+      })),
+    };
+  }
+
+  async logAttendance(id: number, dto: any) {
+    const student = await this.userRepo.findOne({ where: { id, role: 'STUDENT' } });
+    if (!student) throw new NotFoundException('Student not found');
+
+    const statusVal = dto.status || 'PRESENT';
+    const targetDate = dto.date || new Date().toISOString().split('T')[0];
+
+    let att = await this.attendanceRepo.findOne({
+      where: { student_id: student.id, date: targetDate },
+    });
+    if (!att) {
+      att = this.attendanceRepo.create({
+        student_id: student.id,
+        date: targetDate,
+        status: statusVal,
+      });
+    } else {
+      att.status = statusVal;
+    }
+    await this.attendanceRepo.save(att);
+
+    return {
+      message: 'Attendance recorded successfully',
+      date: att.date,
+      status: att.status,
+    };
+  }
+
+  async deleteAttendance(id: number, dateStr: string) {
+    const student = await this.userRepo.findOne({ where: { id, role: 'STUDENT' } });
+    if (!student) throw new NotFoundException('Student not found');
+
+    const att = await this.attendanceRepo.findOne({
+      where: { student_id: student.id, date: dateStr },
+    });
+    if (!att) throw new NotFoundException('Attendance record not found for the given date.');
+
+    await this.attendanceRepo.remove(att);
+    return { message: 'Attendance record deleted successfully.' };
+  }
+
+  async bulkExport(trackType?: string) {
+    const qb = this.userRepo
+      .createQueryBuilder('u')
+      .leftJoinAndSelect('u.student_profile', 'sp')
+      .where('u.role = :role', { role: 'STUDENT' });
+
+    if (trackType === 'LIVE') {
+      qb.andWhere("sp.student_type IN ('LIVE', 'LIVE_CLASS')");
+    } else if (trackType === 'COURSE') {
+      qb.andWhere("(sp.student_type = 'COURSE' OR sp.student_type IS NULL)");
+    }
+
+    const students = await qb.getMany();
+
+    const rows = ['email,first_name,last_name,phone,course_duration,start_date,end_date,status'];
+    for (const s of students) {
+      const p = s.student_profile;
+      rows.push(
+        [
+          s.email,
+          s.first_name,
+          s.last_name,
+          s.phone_number || '',
+          365,
+          p?.enrollment_date || '',
+          p?.expiration_date || '',
+          s.is_active ? 'Active' : 'Inactive',
+        ].join(','),
+      );
+    }
+    return rows.join('\n');
+  }
+
+  async sendWelcomeEmail(user: User, profile: StudentProfile, rawPassword?: string, duration?: string | number) {
+    try {
+      const isLive = profile?.student_type === 'LIVE_CLASS' || profile?.student_type === 'LIVE';
+      const subjectKey = isLive ? 'welcome_email_live_student_subject' : 'welcome_email_student_subject';
+      const bodyKey = isLive ? 'welcome_email_live_student_body' : 'welcome_email_student_body';
+
+      const subjectSetting = await this.settingsRepo.findOne({ where: { key: subjectKey } });
+      const bodySetting = await this.settingsRepo.findOne({ where: { key: bodyKey } });
+
+      const defaultCourseSubject = 'Welcome to Hadescore LMS - Your Student Account Credentials';
+      const defaultCourseBody = `Dear {{full_name}},
+
+Welcome to Hadescore LMS! Your student account has been successfully provisioned.
+
+ACCOUNT CREDENTIALS
+--------------------------------------------------
+Student Name: {{full_name}}
+Registered Email: {{email}}
+Account Role: {{role}}
+Temporary Password: {{password}}
+
+{{login_url}}
+
+Please sign in using the button above and update your temporary password under Profile Settings.
+
+Best regards,
+Hadescore LMS Academic Team`;
+
+      const defaultLiveSubject = 'Welcome to Hadescore LMS - Live Mentoring Account Credentials';
+      const defaultLiveBody = `Dear {{full_name}},
+
+Welcome to Hadescore LMS! Your Live Mentoring Student account has been successfully provisioned.
+
+ACCOUNT CREDENTIALS
+--------------------------------------------------
+Student Name: {{full_name}}
+Registered Email: {{email}}
+Account Role: {{role}}
+Temporary Password: {{password}}
+
+{{login_url}}
+
+Please sign in using the button above to view your scheduled mentoring sessions and update your password.
+
+Best regards,
+Hadescore LMS Academic Team`;
+
+      const rawSubject = (subjectSetting?.value || (isLive ? defaultLiveSubject : defaultCourseSubject)).trim();
+      const rawBody = (bodySetting?.value || (isLive ? defaultLiveBody : defaultCourseBody)).trim();
+
+      const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Student';
+      const baseUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
+      const loginUrl = isLive ? `${baseUrl}/student/live-login` : `${baseUrl}/login`;
+      const pass = rawPassword || 'hadescore123';
+      const roleStr = isLive ? 'Live Student' : 'Course Student';
+      const dur = String(duration || '365');
+      const endDate = profile?.expiration_date || '';
+
+      const finalSubject = rawSubject
+        .replace(/\{\{\s*full_name\s*\}\}/gi, fullName)
+        .replace(/\{\{\s*student_name\s*\}\}/gi, fullName)
+        .replace(/\{\{\s*email\s*\}\}/gi, user.email)
+        .replace(/\{\{\s*role\s*\}\}/gi, roleStr);
+
+      const finalBody = rawBody
+        .replace(/\{\{\s*full_name\s*\}\}/gi, fullName)
+        .replace(/\{\{\s*student_name\s*\}\}/gi, fullName)
+        .replace(/\{\{\s*email\s*\}\}/gi, user.email)
+        .replace(/\{\{\s*role\s*\}\}/gi, roleStr)
+        .replace(/\{\{\s*password\s*\}\}/gi, pass)
+        .replace(/\{\{\s*login_url\s*\}\}/gi, loginUrl)
+        .replace(/\{\{\s*duration\s*\}\}/gi, dur)
+        .replace(/\{\{\s*end_date\s*\}\}/gi, endDate);
+
+      const finalHtml = this.emailService.formatEmailHtml(finalSubject, finalBody);
+      const sent = await this.emailService.sendEmail(user.email, finalSubject, finalBody, finalHtml);
+      if (sent) {
+        this.logger.log(`Welcome email successfully sent to ${user.email}`);
+      } else {
+        this.logger.warn(`Failed to deliver welcome email to ${user.email}`);
+      }
+      return sent;
+    } catch (e: any) {
+      this.logger.error(`sendWelcomeEmail error: ${e.message}`);
+      return false;
+    }
+  }
+
+  async resendCredentials(id: number, currentUser: User, ip?: string) {
+    const student = await this.userRepo.findOne({
+      where: { id, role: 'STUDENT' },
+      relations: { student_profile: true } as any,
+    });
+    if (!student) throw new NotFoundException('Student account not found');
+
+    const tempPassword = `Hadescore@${Math.floor(1000 + Math.random() * 9000)}`;
+    student.password = PasswordUtil.hashPassword(tempPassword);
+    await this.userRepo.save(student);
+
+    const sent = await this.sendWelcomeEmail(student, student.student_profile, tempPassword);
+
+    await this.auditLogRepo.save({
+      user_id: currentUser.id,
+      action: `Resent login credentials to student: ${student.email}`,
+      ip_address: ip,
+    });
+
+    return {
+      success: true,
+      message: sent
+        ? `Account login credentials successfully emailed to ${student.email}!`
+        : `Credentials updated, but email delivery failed. Password: ${tempPassword}`,
+    };
+  }
+
+  async resetPassword(id: number, dto: { password?: string }, currentUser: User, ip?: string) {
+    const student = await this.userRepo.findOne({
+      where: [{ id, role: 'STUDENT' }, { id, role: 'student' as any }],
+      relations: { student_profile: true } as any,
+    });
+    if (!student) throw new NotFoundException('Student account not found');
+    const newPassword = dto?.password?.trim();
+    if (!newPassword || newPassword.length < 6) {
+      throw new BadRequestException('Password must be at least 6 characters long.');
+    }
+    student.password = PasswordUtil.hashPassword(newPassword);
+    await this.userRepo.save(student);
+
+    await this.auditLogRepo.save({
+      user_id: currentUser.id,
+      action: `Reset password manually for student: ${student.email}`,
+      ip_address: ip,
+    });
+
+    return {
+      success: true,
+      message: `Password successfully updated for ${student.email}`,
+    };
+  }
+}

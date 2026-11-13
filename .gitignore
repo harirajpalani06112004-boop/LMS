@@ -77,6 +77,14 @@ backend/uploads/*
 !backend/uploads/.gitkeep
 backend/courses/*
 !backend/courses/.gitkeep
+frontend/public/uploads/*
+!frontend/public/uploads/.gitkeep
+frontend/public/courses/*
+!frontend/public/courses/.gitkeep
+*.mp4
+*.mov
+*.HEIC
+*.heic
 
 # IDEs and editors
 .vscode/
@@ -99,7 +107,7 @@ Thumbs.db
 # AI Agent working files (auto-generated, not part of the project)
 brain/
 .agents/
-frontend.tar
+skills-lock.json
+AGENTS.md
 *.tar
-frontend.tar
-*.tar
+*.tar.gz

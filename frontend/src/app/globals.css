@@ -1,0 +1,921 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Sora:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ══════════════════════════════════════════════════════════════════
+   PREMIUM GLASS DESIGN SYSTEM
+   Clean, Modern, Professional with Subtle Orange Accents
+══════════════════════════════════════════════════════════════════ */
+@layer base {
+  :root {
+    /* Clean Neutral Base */
+    --background:        220 14% 96%;     /* Light gray: #f5f6f8    */
+    --foreground:        220 15% 14%;     /* Dark text: #1e2129     */
+    --card:              0 0% 100%;       /* Pure white cards       */
+    --card-foreground:   220 15% 14%;
+    --popover:           0 0% 100%;
+    --popover-foreground:220 15% 14%;
+    --primary:           24 95% 53%;      /* Orange accent: #f97316 */
+    --primary-foreground:0 0% 100%;
+    --secondary:         220 13% 96%;     /* Light gray: #f1f3f6    */
+    --secondary-foreground:220 15% 30%;
+    --muted:             220 13% 96%;
+    --muted-foreground:  220 9% 52%;
+    --accent:            220 13% 93%;     /* Subtle gray: #eaecf0   */
+    --accent-foreground: 220 15% 14%;
+    --destructive:       0 72% 51%;
+    --destructive-foreground:0 0% 100%;
+    --border:            220 13% 91%;     /* Soft border: #e4e6ea   */
+    --input:             220 13% 91%;
+    --ring:              24 95% 53%;      /* Orange focus ring      */
+    --radius:            0.875rem;
+    --sidebar-w:         256px;
+    --sidebar-w-col:     68px;
+    
+    /* Glass Effects */
+    --glass-bg:          rgba(255, 255, 255, 0.90);
+    --glass-border:      rgba(220, 225, 235, 0.6);
+    --glass-shadow:      0 8px 32px 0 rgba(15, 23, 42, 0.08);
+    
+    /* Subtle Orange Accents (only for highlights) */
+    --orange-accent:     249 115 22;      /* #f97316 */
+    --orange-glow:       0 0 20px rgba(249, 115, 22, 0.15);
+  }
+
+  .dark {
+    --background:        224 71% 4%;
+    --foreground:        210 40% 98%;
+    --card:              224 40% 8%;
+    --card-foreground:   210 40% 98%;
+    --popover:           224 45% 7%;
+    --popover-foreground:210 40% 98%;
+    --primary:           24 95% 53%;
+    --primary-foreground:0 0% 100%;
+    --secondary:         220 20% 13%;
+    --secondary-foreground:210 40% 98%;
+    --muted:             220 20% 13%;
+    --muted-foreground:  215 20% 65%;
+    --accent:            220 25% 15%;
+    --accent-foreground: 210 40% 98%;
+    --destructive:       0 84.2% 60.2%;
+    --destructive-foreground:210 20% 98%;
+    --border:            220 20% 18%;
+    --input:             220 20% 18%;
+    --ring:              24 95% 53%;
+    --radius:            0.875rem;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   BASE STYLES
+══════════════════════════════════════════════════════════════════ */
+@layer base {
+  html { scroll-behavior: smooth; }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv02","cv03","cv04","cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,h2,h3,h4,h5,h6 {
+    @apply font-display tracking-tight text-foreground;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   LAYOUT SHELLS — Clean Premium Background
+══════════════════════════════════════════════════════════════════ */
+
+/* Admin shell (Strictly preserved, 100% untouched) */
+.admin-ambient-bg {
+  background: linear-gradient(to bottom, #f8f9fb 0%, #f5f6f8 100%) !important;
+  color: hsl(var(--foreground)) !important;
+  min-height: 100vh;
+}
+
+/* Staff Live Command Center Shell — Oceanic Emerald & Hadescore Logo Green #009e86
+   Crisp, clean mint frost background with deep pine typography (19:1 contrast ratio)
+   and signature logo green accents. Scoped strictly to Staff Live Mode. Admin remains untouched. */
+.staff-live-ambient-bg {
+  --background:        160 30% 97%;     /* #f2f8f5 Mint Frost Canvas */
+  --foreground:        168 65% 9%;      /* #082822 Deep Pine Charcoal (Ultra-crisp 19:1 contrast) */
+  --card:              0 0% 100%;       /* #ffffff Pure White Cards */
+  --card-foreground:   168 65% 9%;      /* #082822 */
+  --popover:           0 0% 100%;
+  --popover-foreground:168 65% 9%;
+  --primary:           171 100% 31%;    /* #009e86 Exact Logo Green */
+  --primary-foreground:0 0% 100%;       /* Pure White text on Logo Green buttons */
+  --secondary:         168 55% 94%;     /* #e6f7f3 Mint Mist */
+  --secondary-foreground: 171 100% 21%; /* #006b5b Deep Teal */
+  --muted:             165 30% 94%;     /* #e8f3ef Soft Sage */
+  --muted-foreground:  168 35% 32%;     /* #356e62 Sharp Dark Sage - highly readable */
+  --accent:            168 50% 92%;     /* #dcf2ec */
+  --accent-foreground: 168 65% 9%;
+  --destructive:       0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border:            165 28% 88%;     /* #d0e4dd Soft Jade Border */
+  --input:             165 28% 88%;
+  --ring:              171 100% 31%;    /* #009e86 */
+
+  background-color: #f2f8f5 !important;
+  background-image: 
+    radial-gradient(circle at 10% 8%, rgba(255, 255, 255, 0.9) 0%, transparent 45%),
+    radial-gradient(circle at 90% 12%, rgba(209, 250, 229, 0.55) 0%, transparent 40%),
+    radial-gradient(circle at 50% 85%, rgba(230, 247, 244, 0.65) 0%, transparent 50%),
+    linear-gradient(180deg, #f4faf7 0%, #eef6f3 50%, #e8f2ee 100%) !important;
+  background-attachment: fixed !important;
+  color: #082822 !important;
+  min-height: 100vh;
+}
+
+/* Staff Live Scope — Cards, Elevation, and High-Contrast Typography */
+.staff-live-ambient-bg .glass-card,
+.staff-live-ambient-bg .cyber-glass-card,
+.staff-live-ambient-bg .app-card,
+.staff-live-ambient-bg .bg-card {
+  background: #ffffff !important;
+  border-color: #d1fae5 !important;
+  box-shadow: 0 4px 20px -2px rgba(6, 78, 59, 0.05) !important;
+  color: #082822 !important;
+}
+
+.staff-live-ambient-bg .glass-card:hover,
+.staff-live-ambient-bg .cyber-glass-card:hover,
+.staff-live-ambient-bg .app-card:hover {
+  border-color: #009e86 !important;
+  box-shadow: 0 10px 25px -4px rgba(0, 158, 134, 0.12) !important;
+}
+
+.staff-live-ambient-bg main h1,
+.staff-live-ambient-bg main h2,
+.staff-live-ambient-bg main h3,
+.staff-live-ambient-bg main h4 {
+  color: #052520 !important;
+  font-weight: 800;
+}
+
+.staff-live-ambient-bg aside h2 {
+  color: #ffffff !important;
+}
+
+.staff-live-ambient-bg .text-muted-foreground {
+  color: #2c5950 !important;
+}
+
+.staff-live-ambient-bg .bg-muted {
+  background-color: #e8f5f1 !important;
+}
+
+.staff-live-ambient-bg .border-border {
+  border-color: #d1fae5 !important;
+}
+
+/* Student shell - Warm Oatmeal & Cashmere Sand (Minimalist Editorial Aesthetic, Zero Glare) */
+.student-ambient-bg {
+  background-color: #ebe4dc !important;
+  background-image: 
+    radial-gradient(circle at 12% 12%, rgba(255, 255, 255, 0.75) 0%, transparent 45%),
+    radial-gradient(circle at 88% 15%, rgba(234, 225, 214, 0.65) 0%, transparent 50%),
+    radial-gradient(circle at 50% 70%, rgba(254, 250, 246, 0.55) 0%, transparent 55%),
+    radial-gradient(circle at 10% 85%, rgba(232, 222, 210, 0.6) 0%, transparent 45%),
+    linear-gradient(145deg, #f5f0ea 0%, #ece5dc 50%, #e0d7cc 100%) !important;
+  background-attachment: fixed !important;
+  color: #1c1917 !important;
+  min-height: 100vh;
+}
+
+/* Student Scope - Pure Glossy Light Glassmorphic Cards & Panels */
+.student-ambient-bg .cyber-glass-card,
+.student-ambient-bg .glass-card,
+.student-glass-card {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
+  border-radius: 24px !important;
+  box-shadow: 
+    0 10px 25px -4px rgba(120, 105, 90, 0.08),
+    0 2px 6px -1px rgba(120, 105, 90, 0.04),
+    inset 0 1px 2px 0 rgba(255, 255, 255, 1) !important;
+  color: #1c1917 !important;
+  position: relative;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.student-ambient-bg .cyber-glass-card:hover,
+.student-ambient-bg .glass-card:hover,
+.student-glass-card:hover {
+  border-color: rgba(255, 255, 255, 1) !important;
+  box-shadow: 
+    0 16px 32px -4px rgba(120, 105, 90, 0.12),
+    0 4px 8px -2px rgba(120, 105, 90, 0.05),
+    inset 0 1px 2px 0 rgba(255, 255, 255, 1) !important;
+  transform: translateY(-2px);
+}
+
+/* Student Scope - Seamless Light Glass Navbar */
+.student-nav-pill {
+  background: rgba(255, 255, 255, 0.85) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  border: none !important;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   PREMIUM GLASS MORPHISM CARDS
+   Clean white cards with subtle accents, orange only on interaction
+══════════════════════════════════════════════════════════════════ */
+
+/* Primary Glass Card */
+.app-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(220, 225, 235, 0.6);
+  border-radius: 14px;
+  box-shadow: 
+    0 2px 8px rgba(15, 23, 42, 0.04),
+    0 4px 16px rgba(15, 23, 42, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Subtle orange shine on top edge - only on hover */
+.app-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, 
+    transparent 0%, 
+    rgba(249, 115, 22, 0.4) 50%, 
+    transparent 100%
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.app-card:hover {
+  border-color: rgba(249, 115, 22, 0.2);
+  box-shadow: 
+    0 4px 12px rgba(15, 23, 42, 0.06),
+    0 8px 24px rgba(15, 23, 42, 0.04),
+    0 0 0 1px rgba(249, 115, 22, 0.08);
+  transform: translateY(-2px);
+}
+
+.app-card:hover::before {
+  opacity: 1;
+}
+
+/* Glass Panel - Elevated, no orange by default */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(220, 225, 235, 0.7) !important;
+  border-radius: 16px;
+  box-shadow: 
+    0 4px 16px rgba(15, 23, 42, 0.05),
+    0 2px 8px rgba(15, 23, 42, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  color: hsl(var(--foreground)) !important;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Glass Card - Standard */
+.glass-card,
+.cyber-glass-card {
+  background: rgba(255, 255, 255, 0.90) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(220, 225, 235, 0.6) !important;
+  border-radius: 14px;
+  box-shadow: 
+    0 2px 8px rgba(15, 23, 42, 0.04),
+    0 4px 16px rgba(15, 23, 42, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+  color: hsl(var(--foreground)) !important;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card:hover,
+.cyber-glass-card:hover {
+  border-color: rgba(249, 115, 22, 0.15) !important;
+  box-shadow: 
+    0 4px 12px rgba(15, 23, 42, 0.06),
+    0 8px 24px rgba(15, 23, 42, 0.04),
+    0 0 0 1px rgba(249, 115, 22, 0.06) !important;
+  transform: translateY(-1px);
+}
+
+/* Glass Pill/Badge - Neutral by default */
+.cyber-glass-pill {
+  background: rgba(241, 243, 246, 0.9) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(228, 230, 234, 0.8) !important;
+  color: hsl(var(--foreground)) !important;
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.cyber-glass-pill:hover {
+  background: rgba(249, 115, 22, 0.08) !important;
+  border-color: rgba(249, 115, 22, 0.2) !important;
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.15);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ACTIVE NAV — Orange Gradient with Shine
+══════════════════════════════════════════════════════════════════ */
+.nav-active {
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 
+    0 4px 16px rgba(249, 115, 22, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  position: relative;
+  overflow: hidden;
+}
+
+.nav-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s ease;
+}
+
+.nav-active:hover::before {
+  left: 100%;
+}
+
+.nav-active:hover {
+  background: linear-gradient(135deg, #fb923c 0%, #f97316 100%);
+  box-shadow: 
+    0 6px 20px rgba(249, 115, 22, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* Legacy alias */
+.cyber-active-nav {
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  border: none;
+  box-shadow: 
+    0 4px 16px rgba(249, 115, 22, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-radius: 12px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   PREMIUM SCROLLBAR — Subtle with orange on hover
+══════════════════════════════════════════════════════════════════ */
+::-webkit-scrollbar        { width: 6px; height: 6px; }
+::-webkit-scrollbar-track  { 
+  background: rgba(220, 225, 235, 0.3);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb  {
+  background: #cbd5e1;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+::-webkit-scrollbar-thumb:hover { 
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.25);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ANIMATIONS & TRANSITIONS — Premium Orange Effects
+══════════════════════════════════════════════════════════════════ */
+
+/* Page Transitions */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes scaleUp {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(30px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-30px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Orange Glow & Shimmer */
+@keyframes orangePulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(249, 115, 22, 0.3); }
+  50%      { box-shadow: 0 0 40px rgba(249, 115, 22, 0.5); }
+}
+
+@keyframes orangeShimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes glowShine {
+  0%   { opacity: 0; transform: translateX(-100%) skewX(-15deg); }
+  50%  { opacity: 1; }
+  100% { opacity: 0; transform: translateX(100%) skewX(-15deg); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-15px); }
+}
+
+/* Hover Lift */
+@keyframes hoverLift {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-3px); }
+}
+
+/* Animation Classes */
+.animate-fade-in      { animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-scale-up     { animation: scaleUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-slide-right  { animation: slideInRight 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-slide-left   { animation: slideInLeft 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-float        { animation: float 3s ease-in-out infinite; }
+.animate-glow         { animation: orangePulse 2s ease-in-out infinite; }
+.animate-shimmer      { animation: orangeShimmer 2s linear infinite; }
+
+/* Staggered Animation Delays */
+.animate-delay-100    { animation-delay: 0.1s; }
+.animate-delay-200    { animation-delay: 0.2s; }
+.animate-delay-300    { animation-delay: 0.3s; }
+.animate-delay-400    { animation-delay: 0.4s; }
+.animate-delay-500    { animation-delay: 0.5s; }
+
+/* ══════════════════════════════════════════════════════════════════
+   SMOOTH TRANSITIONS — Applied Globally
+══════════════════════════════════════════════════════════════════ */
+
+/* All interactive elements get smooth transitions */
+button, a, input, textarea, select,
+[role="button"], [role="tab"], [role="menuitem"] {
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Cards & Panels */
+.app-card,
+.cyber-glass-card,
+.glass-card,
+.glass-panel {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   PREMIUM HOVER EFFECTS — Subtle with Orange on Interaction
+══════════════════════════════════════════════════════════════════ */
+
+/* Card Hover with subtle orange hint */
+.app-card:hover {
+  border-color: rgba(249, 115, 22, 0.18);
+  box-shadow: 
+    0 8px 24px rgba(15, 23, 42, 0.08),
+    0 4px 12px rgba(15, 23, 42, 0.04),
+    0 0 0 1px rgba(249, 115, 22, 0.08);
+  transform: translateY(-3px);
+}
+
+/* Interactive Card (clickable) */
+.interactive-card {
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.interactive-card:hover {
+  border-color: rgba(249, 115, 22, 0.22);
+  box-shadow: 
+    0 12px 32px rgba(15, 23, 42, 0.1),
+    0 6px 16px rgba(15, 23, 42, 0.06),
+    0 0 0 1px rgba(249, 115, 22, 0.12);
+  transform: translateY(-4px) scale(1.005);
+}
+
+.interactive-card:active {
+  transform: translateY(-1px) scale(0.995);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+/* Button with Orange Highlight */
+.btn-hover-orange {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  transition: all 0.3s ease;
+}
+
+.btn-hover-orange::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+  transition: left 0.6s ease;
+}
+
+.btn-hover-orange:hover::before {
+  left: 100%;
+}
+
+.btn-hover-orange:hover {
+  box-shadow: 0 0 20px rgba(249, 115, 22, 0.3);
+  transform: translateY(-1px);
+}
+
+/* Icon Container - neutral, orange on hover */
+.icon-hover-orange {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  background: rgba(241, 243, 246, 0.6);
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.icon-hover-orange:hover {
+  background: rgba(249, 115, 22, 0.1);
+  box-shadow: 0 0 16px rgba(249, 115, 22, 0.15);
+  transform: scale(1.05);
+}
+
+/* Tab with Orange Underline */
+.tab-hover {
+  position: relative;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  padding-bottom: 8px;
+}
+
+.tab-hover::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #f97316 0%, #fb923c 100%);
+  border-radius: 1px;
+  transform: translateX(-50%);
+  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tab-hover:hover::after {
+  width: 100%;
+}
+
+/* Link with Orange Underline */
+.link-hover-orange {
+  position: relative;
+  text-decoration: none;
+  background-image: linear-gradient(90deg, #f97316 0%, #fb923c 100%);
+  background-size: 0% 2px;
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  transition: background-size 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.link-hover-orange:hover {
+  background-size: 100% 2px;
+}
+
+/* Stat Card with subtle orange glow on hover */
+.stat-card-glow {
+  position: relative;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(220, 225, 235, 0.6);
+  border-radius: 14px;
+  padding: 20px;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.stat-card-glow:hover {
+  transform: translateY(-3px);
+  border-color: rgba(249, 115, 22, 0.2);
+  box-shadow: 
+    0 8px 24px rgba(15, 23, 42, 0.08),
+    0 0 20px rgba(249, 115, 22, 0.12);
+}
+
+/* Glass Shine Effect (subtle shimmer) */
+.glass-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-shine::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  right: -50%;
+  bottom: -50%;
+  left: -50%;
+  background: linear-gradient(
+    to bottom right,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.02) 40%,
+    rgba(249, 115, 22, 0.05) 50%,
+    rgba(255, 255, 255, 0.02) 60%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-100%) translateY(-100%) rotate(45deg);
+  transition: transform 0.7s ease;
+  pointer-events: none;
+}
+
+.glass-shine:hover::after {
+  transform: translateX(100%) translateY(100%) rotate(45deg);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   PAGE TRANSITION WRAPPER
+══════════════════════════════════════════════════════════════════ */
+
+.page-transition-wrapper {
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   FOCUS STATES — Orange Ring with Glow
+══════════════════════════════════════════════════════════════════ */
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible {
+  outline: 3px solid rgba(249, 115, 22, 0.5);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.15);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   LOADING STATES — Orange Spinner
+══════════════════════════════════════════════════════════════════ */
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+/* Orange Loading Spinner with Glow */
+.spinner-orange {
+  border: 3px solid rgba(249, 115, 22, 0.15);
+  border-top-color: #f97316;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  box-shadow: 0 0 15px rgba(249, 115, 22, 0.3);
+}
+
+/* Pulse Loader */
+@keyframes pulse-scale {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.15); opacity: 0.7; }
+}
+
+.pulse-loader {
+  animation: pulse-scale 1.5s ease-in-out infinite;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SKELETON LOADING — Neutral Gray Shimmer
+══════════════════════════════════════════════════════════════════ */
+
+@keyframes skeleton-shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg, 
+    rgba(241, 243, 246, 0.6) 0%, 
+    rgba(228, 230, 234, 0.8) 50%, 
+    rgba(241, 243, 246, 0.6) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SMOOTH SCROLL
+══════════════════════════════════════════════════════════════════ */
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   TOOLTIP — Orange Accent
+══════════════════════════════════════════════════════════════════ */
+
+.tooltip {
+  position: relative;
+}
+
+.tooltip::before {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+  padding: 8px 12px;
+  background: linear-gradient(135deg, #1a1d23 0%, #2a2d33 100%);
+  color: white;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 
+    0 8px 20px rgba(0, 0, 0, 0.2),
+    0 0 0 1px rgba(249, 115, 22, 0.3);
+  z-index: 1000;
+}
+
+.tooltip::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #1a1d23;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  filter: drop-shadow(0 2px 4px rgba(249, 115, 22, 0.2));
+}
+
+.tooltip:hover::before,
+.tooltip:hover::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(-10px);
+}
+
+.tooltip:hover::after {
+  transform: translateX(-50%) translateY(-5px);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SIDEBAR NAV SCROLLBAR — always hidden
+══════════════════════════════════════════════════════════════════ */
+.admin-glass-sidebar nav,
+.cyber-glass-sidebar nav {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.admin-glass-sidebar nav::-webkit-scrollbar,
+.cyber-glass-sidebar nav::-webkit-scrollbar { display:none !important; }
+
+/* ══════════════════════════════════════════════════════════════════
+   STUDENT CONTENT PROTECTION
+══════════════════════════════════════════════════════════════════ */
+.student-protected-content {
+  -webkit-user-select: none !important;
+  -moz-user-select:    none !important;
+  -ms-user-select:     none !important;
+  user-select:         none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
+}
+.student-protected-content input,
+.student-protected-content textarea,
+.student-protected-content [contenteditable="true"] {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+.student-protected-content img,
+.student-protected-content video {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SHIMMER BADGE — Subtle Gray with Orange Accent
+══════════════════════════════════════════════════════════════════ */
+.shimmer-badge {
+  background: linear-gradient(
+    90deg, 
+    rgba(241, 243, 246, 0.9) 0%, 
+    rgba(228, 230, 234, 1) 50%, 
+    rgba(241, 243, 246, 0.9) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSlide 2.5s ease-in-out infinite;
+  border: 1px solid rgba(220, 225, 235, 0.8);
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  color: hsl(var(--foreground));
+}
+
+@keyframes shimmerSlide {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+
+/* Premium Badge with Orange - only when needed */
+.premium-badge {
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  color: white;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  box-shadow: 
+    0 3px 12px rgba(249, 115, 22, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  transition: all 0.3s ease;
+}
+
+.premium-badge:hover {
+  box-shadow: 
+    0 4px 16px rgba(249, 115, 22, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transform: translateY(-1px);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   UTILITY CLASSES — Orange Accents (use sparingly)
+══════════════════════════════════════════════════════════════════ */
+
+.orange-glow {
+  box-shadow: 0 0 20px rgba(249, 115, 22, 0.2);
+}
+
+.orange-glow-strong {
+  box-shadow: 0 0 30px rgba(249, 115, 22, 0.35);
+}
+
+/* Orange gradient text - for important headings only */
+.orange-gradient-text {
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-weight: 700;
+}
+
+.orange-gradient-bg {
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+}
+
+.glass-border-orange {
+  border: 1px solid rgba(249, 115, 22, 0.15);
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(16px);
+}
+
+/* Number Display with subtle orange highlight */
+.number-highlight {
+  font-size: 2.25rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 2px 4px rgba(249, 115, 22, 0.15));
+}

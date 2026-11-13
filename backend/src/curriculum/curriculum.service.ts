@@ -1,0 +1,418 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In } from 'typeorm';
+import { StorageService } from '../common/storage.service';
+import {
+  Module as CourseModule,
+  Lesson,
+  LessonProgress,
+  LessonBookmark,
+  LessonNote,
+  Course,
+  AuditLog,
+  User,
+} from '../entities';
+
+@Injectable()
+export class CurriculumService {
+  constructor(
+    @InjectRepository(CourseModule)
+    private moduleRepo: Repository<CourseModule>,
+    @InjectRepository(Lesson)
+    private lessonRepo: Repository<Lesson>,
+    @InjectRepository(LessonProgress)
+    private progressRepo: Repository<LessonProgress>,
+    @InjectRepository(LessonBookmark)
+    private bookmarkRepo: Repository<LessonBookmark>,
+    @InjectRepository(LessonNote)
+    private noteRepo: Repository<LessonNote>,
+    @InjectRepository(Course)
+    private courseRepo: Repository<Course>,
+    @InjectRepository(AuditLog)
+    private auditLogRepo: Repository<AuditLog>,
+    private storageService: StorageService,
+  ) {}
+
+  // ── Modules ──────────────────────────────────────────────────
+  async listModules(courseId?: number) {
+    const qb = this.moduleRepo
+      .createQueryBuilder('m')
+      .leftJoinAndSelect('m.lessons', 'l')
+      .leftJoinAndSelect('m.course', 'c');
+
+    if (courseId) {
+      qb.where('m.course_id = :courseId', { courseId });
+    }
+
+    const modules = await qb.orderBy('m.order', 'ASC').addOrderBy('l.order', 'ASC').getMany();
+
+    return modules.map((m) => ({
+      id: m.id,
+      title: m.title,
+      description: m.description,
+      course: m.course_id,
+      course_title: m.course?.title,
+      order: m.order,
+      is_active: m.is_active,
+      lessons: m.lessons?.map((l) => ({
+        id: l.id,
+        title: l.title,
+        order: l.order,
+        duration: l.duration,
+        is_preview: l.is_preview,
+        video_url: l.video_url,
+      })) || [],
+    }));
+  }
+
+  async getModule(id: number) {
+    const module = await this.moduleRepo.findOne({
+      where: { id },
+      relations: {lessons:true,course:true} as any,
+    });
+    if (!module) throw new NotFoundException('Module not found');
+    return module;
+  }
+
+  async createModule(dto: any, user: User, ip?: string) {
+    const module = this.moduleRepo.create({
+      title: dto.title,
+      description: dto.description || '',
+      course_id: dto.course || dto.course_id,
+      order: dto.order || 0,
+      is_active: dto.is_active !== undefined ? dto.is_active : true,
+    });
+    await this.moduleRepo.save(module);
+
+    await this.auditLogRepo.save({
+      user_id: user.id,
+      action: `Created Module: ${module.title}`,
+      ip_address: ip,
+    });
+
+    return module;
+  }
+
+  async updateModule(id: number, dto: any, user: User, ip?: string) {
+    const module = await this.getModule(id);
+    if (dto.title !== undefined) module.title = dto.title;
+    if (dto.description !== undefined) module.description = dto.description;
+    if (dto.order !== undefined) module.order = dto.order;
+    if (dto.is_active !== undefined) module.is_active = dto.is_active;
+    await this.moduleRepo.save(module);
+
+    await this.auditLogRepo.save({
+      user_id: user.id,
+      action: `Updated Module: ${module.title}`,
+      ip_address: ip,
+    });
+
+    return module;
+  }
+
+  async deleteModule(id: number, user: User, ip?: string) {
+    const module = await this.getModule(id);
+    const title = module.title;
+
+    // Purge all Cloudflare files associated with this module's lessons
+    const lessons = await this.lessonRepo.find({ where: { module_id: id } });
+    const mediaToDelete: string[] = [];
+    for (const l of lessons) {
+      if (l.video_url) mediaToDelete.push(l.video_url);
+      if (l.pdf_ppt_url) mediaToDelete.push(l.pdf_ppt_url);
+      if (l.zip_source_url) mediaToDelete.push(l.zip_source_url);
+      if ((l as any).thumbnail) mediaToDelete.push((l as any).thumbnail);
+    }
+    if (mediaToDelete.length > 0) {
+      await this.storageService.deleteMultipleMedia(mediaToDelete);
+    }
+
+    if (lessons.length > 0) {
+      await this.lessonRepo.remove(lessons);
+    }
+
+    await this.moduleRepo.remove(module);
+
+    await this.auditLogRepo.save({
+      user_id: user.id,
+      action: `Deleted Module: ${title}`,
+      ip_address: ip,
+    });
+
+    return { message: 'Module deleted successfully' };
+  }
+
+  // ── Lessons ──────────────────────────────────────────────────
+  async listLessons(user: User, query: any) {
+    const qb = this.lessonRepo
+      .createQueryBuilder('l')
+      .leftJoinAndSelect('l.module', 'm')
+      .leftJoinAndSelect('m.course', 'c');
+
+    if (query.module) {
+      qb.andWhere('l.module_id = :moduleId', { moduleId: query.module });
+    }
+    if (query.course) {
+      qb.andWhere('m.course_id = :courseId', { courseId: query.course });
+    }
+
+    const lessons = await qb.orderBy('l.order', 'ASC').getMany();
+
+    const lessonIds = lessons.map((l) => l.id);
+    let progressMap = new Map<number, boolean>();
+
+    if (user.role?.toUpperCase() === 'STUDENT' && lessonIds.length > 0) {
+      const progresses = await this.progressRepo.find({
+        where: { student_id: user.id, lesson_id: In(lessonIds) },
+      });
+      progresses.forEach((p) => progressMap.set(p.lesson_id, p.completed));
+    }
+
+    return lessons.map((l) => ({
+      id: l.id,
+      module: l.module_id,
+      module_title: l.module?.title,
+      course_id: l.module?.course_id,
+      title: l.title,
+      content: l.content,
+      video_url: l.video_url,
+      cf_stream_id: l.video_url,
+      pdf_ppt_url: l.pdf_ppt_url,
+      zip_source_url: l.zip_source_url,
+      duration: l.duration,
+      order: l.order,
+      is_preview: l.is_preview,
+      is_active: l.is_active,
+      completed: progressMap.get(l.id) || false,
+    }));
+  }
+
+  async getLesson(id: number, user: User) {
+    const lesson = await this.lessonRepo.findOne({
+      where: { id },
+      relations: {module:{course:true}} as any,
+    });
+    if (!lesson) throw new NotFoundException('Lesson not found');
+
+    let completed = false;
+    let watchTime = 0;
+    if (user.role?.toUpperCase() === 'STUDENT') {
+      const prog = await this.progressRepo.findOne({
+        where: { student_id: user.id, lesson_id: id },
+      });
+      if (prog) {
+        completed = prog.completed;
+        watchTime = prog.watch_time;
+      }
+    }
+
+    return {
+      id: lesson.id,
+      module: lesson.module_id,
+      module_title: lesson.module?.title,
+      course_id: lesson.module?.course_id,
+      title: lesson.title,
+      content: lesson.content,
+      video_url: lesson.video_url,
+      cf_stream_id: lesson.video_url,
+      pdf_ppt_url: lesson.pdf_ppt_url,
+      zip_source_url: lesson.zip_source_url,
+      duration: lesson.duration,
+      order: lesson.order,
+      is_preview: lesson.is_preview,
+      is_active: lesson.is_active,
+      completed,
+      watch_time: watchTime,
+    };
+  }
+
+  async createLesson(dto: any, user: User, ip?: string) {
+    const lesson = this.lessonRepo.create({
+      title: dto.title,
+      module_id: dto.module || dto.module_id,
+      content: dto.content || '',
+      video_url: dto.video_url || dto.cf_stream_id || dto.video || '',
+      pdf_ppt_url: dto.pdf_ppt_url || dto.pdf || '',
+      zip_source_url: dto.zip_source_url || dto.zip || '',
+      duration: dto.duration || 0,
+      order: dto.order || 0,
+      is_preview: dto.is_preview || false,
+      is_active: dto.is_active !== undefined ? dto.is_active : true,
+    });
+    await this.lessonRepo.save(lesson);
+
+    await this.auditLogRepo.save({
+      user_id: user.id,
+      action: `Created Lesson: ${lesson.title}`,
+      ip_address: ip,
+    });
+
+    return this.getLesson(lesson.id, user);
+  }
+
+  async updateLesson(id: number, dto: any, user: User, ip?: string) {
+    const lesson = await this.lessonRepo.findOne({ where: { id } });
+    if (!lesson) throw new NotFoundException('Lesson not found');
+
+    if (dto.title !== undefined) lesson.title = dto.title;
+    if (dto.content !== undefined) lesson.content = dto.content;
+    const vid = dto.video_url !== undefined ? dto.video_url : dto.cf_stream_id;
+    if (vid !== undefined) lesson.video_url = vid;
+    const pdf = dto.pdf_ppt_url !== undefined ? dto.pdf_ppt_url : dto.pdf;
+    if (pdf !== undefined) lesson.pdf_ppt_url = pdf;
+    const zip = dto.zip_source_url !== undefined ? dto.zip_source_url : dto.zip;
+    if (zip !== undefined) lesson.zip_source_url = zip;
+    if (dto.duration !== undefined) lesson.duration = dto.duration;
+    if (dto.order !== undefined) lesson.order = dto.order;
+    if (dto.is_preview !== undefined) lesson.is_preview = dto.is_preview;
+    if (dto.is_active !== undefined) lesson.is_active = dto.is_active;
+    await this.lessonRepo.save(lesson);
+
+    await this.auditLogRepo.save({
+      user_id: user.id,
+      action: `Updated Lesson: ${lesson.title}`,
+      ip_address: ip,
+    });
+
+    return this.getLesson(id, user);
+  }
+
+  async deleteLesson(id: number, user: User, ip?: string) {
+    const lesson = await this.lessonRepo.findOne({ where: { id } });
+    if (!lesson) throw new NotFoundException('Lesson not found');
+
+    const title = lesson.title;
+
+    // Purge lesson media from Cloudflare R2, Stream, and disk
+    const mediaToDelete = [
+      lesson.video_url,
+      lesson.pdf_ppt_url,
+      lesson.zip_source_url,
+      (lesson as any).thumbnail,
+    ];
+    await this.storageService.deleteMultipleMedia(mediaToDelete);
+
+    await this.lessonRepo.remove(lesson);
+
+    await this.auditLogRepo.save({
+      user_id: user.id,
+      action: `Deleted Lesson: ${title}`,
+      ip_address: ip,
+    });
+
+    return { message: 'Lesson deleted successfully' };
+  }
+
+  async logProgress(lessonId: number, dto: any, user: User) {
+    const completed = dto.completed === true || dto.completed === 'true';
+    const watchTime = parseInt(dto.watch_time || dto.resume_time || '0', 10);
+
+    let progress = await this.progressRepo.findOne({
+      where: { lesson_id: lessonId, student_id: user.id },
+    });
+
+    if (!progress) {
+      progress = this.progressRepo.create({
+        lesson_id: lessonId,
+        student_id: user.id,
+        completed,
+        watch_time: watchTime,
+      });
+    } else {
+      progress.completed = progress.completed || completed;
+      progress.watch_time = Math.max(progress.watch_time, watchTime);
+    }
+    await this.progressRepo.save(progress);
+
+    if (completed) {
+      try {
+        const lesson = await this.lessonRepo.findOne({ where: { id: lessonId } });
+        const studentName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email;
+        await this.auditLogRepo.save({
+          user_id: user.id,
+          action: `Student Completed Lesson: ${studentName} completed "${lesson?.title || 'Lesson #' + lessonId}"`,
+          target_model: 'Lesson',
+          target_id: String(lessonId),
+        });
+      } catch {
+        // non-blocking
+      }
+    }
+
+    return {
+      message: 'Lesson progress updated successfully',
+      completed: progress.completed,
+      watch_time: progress.watch_time,
+    };
+  }
+
+  // ── Bookmarks & Notes ────────────────────────────────────────
+  async listBookmarks(user: User) {
+    try {
+      const bookmarks = await this.bookmarkRepo.find({
+        where: { student_id: user.id },
+        relations: {lesson:true} as any,
+        order: { created_at: 'DESC' },
+      });
+      return bookmarks.map((b) => ({
+        id: b.id,
+        lesson: b.lesson_id,
+        lesson_title: b.lesson?.title,
+        created_at: b.created_at,
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  async toggleBookmark(lessonId: number, user: User) {
+    try {
+      const existing = await this.bookmarkRepo.findOne({
+        where: { lesson_id: lessonId, student_id: user.id },
+      });
+      if (existing) {
+        await this.bookmarkRepo.remove(existing);
+        return { bookmarked: false };
+      } else {
+        await this.bookmarkRepo.save({ lesson_id: lessonId, student_id: user.id });
+        return { bookmarked: true };
+      }
+    } catch {
+      return { bookmarked: false };
+    }
+  }
+
+  async listNotes(user: User, lessonId?: number) {
+    try {
+      const where: any = { student_id: user.id };
+      if (lessonId) where.lesson_id = lessonId;
+
+      const notes = await this.noteRepo.find({
+        where,
+        relations: {lesson:true} as any,
+        order: { created_at: 'DESC' },
+      });
+
+      return notes.map((n) => ({
+        id: n.id,
+        lesson: n.lesson_id,
+        lesson_title: n.lesson?.title,
+        content: n.content,
+        created_at: n.created_at,
+        updated_at: n.updated_at,
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  async saveNote(dto: any, user: User) {
+    const note = this.noteRepo.create({
+      lesson_id: dto.lesson || dto.lesson_id,
+      student_id: user.id,
+      content: dto.content,
+    });
+    await this.noteRepo.save(note);
+    return note;
+  }
+}
