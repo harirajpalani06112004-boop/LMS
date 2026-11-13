@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store';
@@ -11,7 +11,7 @@ import {
   Film, Plus, Calendar, Clock, Users, Play,
   Trash2, Edit3, Send, CheckCircle2, Eye,
   AlertCircle, Loader2, Search, X, FileText,
-  ShieldCheck, ArrowUpRight, CheckSquare, Square
+  ShieldCheck, ArrowUpRight, CheckSquare, Square, User
 } from 'lucide-react';
 import { formatDisplayDate } from '../../../utils/dateTimeUtils';
 import { DateTimePickerWithAmPm } from '../../../components/shared/DateTimePickerWithAmPm';
@@ -52,6 +52,8 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
   // Search & filter
   const [search, setSearch] = useState('');
   const [selectedStudentFilter, setSelectedStudentFilter] = useState<string>('ALL');
+  const [selectedMentorFilter, setSelectedMentorFilter] = useState<string>('ALL');
+  const [viewingStudents, setViewingStudents] = useState<{ id: number; name: string; email: string }[] | null>(null);
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
@@ -99,11 +101,31 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
     refetchInterval: 10000,
   });
 
+  // Extract unique staff mentors who have uploaded recordings
+  const uniqueMentors = useMemo(() => {
+    const set = new Set<string>();
+    rawSessions.forEach((s) => {
+      const name = s.created_by_name?.trim();
+      if (name) set.add(name);
+    });
+    return Array.from(set).sort();
+  }, [rawSessions]);
+
   // Filter sessions for display
   const sessions = rawSessions.filter((s) => {
     const query = search.toLowerCase();
-    const matchesQuery = s.title.toLowerCase().includes(query) || (s.description || '').toLowerCase().includes(query);
+    const mentorName = (s.created_by_name || '').toLowerCase();
+    const matchesQuery =
+      s.title.toLowerCase().includes(query) ||
+      (s.description || '').toLowerCase().includes(query) ||
+      mentorName.includes(query);
     if (!matchesQuery) return false;
+
+    if (isAdmin && selectedMentorFilter !== 'ALL') {
+      if (s.created_by_name !== selectedMentorFilter) {
+        return false;
+      }
+    }
 
     if (selectedStudentFilter !== 'ALL') {
       const stId = Number(selectedStudentFilter);
@@ -275,17 +297,26 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
             </span>
           </div>
           <p className="text-slate-600 dark:text-muted-foreground text-xs mt-1 font-medium">
-            Upload session recordings with date stamping and dispatch directly to your assigned students.
+            {isAdmin
+              ? 'Audit and oversee live session recordings uploaded by staff mentors across the platform.'
+              : 'Upload session recordings with date stamping and dispatch directly to your assigned students.'}
           </p>
         </div>
 
-        <button
-          onClick={openCreateModal}
-          className="flex items-center gap-2 px-4 py-2.5 bg-[#009e86] hover:bg-[#008773] active:scale-95 text-white font-bold rounded-xl shadow-md shadow-emerald-600/10 transition-all cursor-pointer shrink-0"
-        >
-          <Plus size={16} />
-          <span>Upload & Send Recording</span>
-        </button>
+        {isAdmin ? (
+          <div className="flex items-center gap-2 px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 text-[#009e86] rounded-xl border border-emerald-200/60 dark:border-emerald-800 text-xs font-bold shrink-0">
+            <ShieldCheck size={16} />
+            <span>Staff Recordings Oversight</span>
+          </div>
+        ) : (
+          <button
+            onClick={openCreateModal}
+            className="flex items-center gap-2 px-4 py-2.5 bg-[#009e86] hover:bg-[#008773] active:scale-95 text-white font-bold rounded-xl shadow-md shadow-emerald-600/10 transition-all cursor-pointer shrink-0"
+          >
+            <Plus size={16} />
+            <span>Upload & Send Recording</span>
+          </button>
+        )}
       </div>
 
       {/* ── METRICS SUMMARY BAR ── */}
@@ -295,18 +326,26 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
             <Film size={20} />
           </div>
           <div>
-            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Sessions Dispatched</p>
+            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              {isAdmin ? 'Total Staff Recordings' : 'Total Sessions Dispatched'}
+            </p>
             <p className="text-xl font-black text-slate-900 dark:text-foreground">{rawSessions.length}</p>
           </div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-card border border-emerald-100 dark:border-border shadow-xs flex items-center gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 flex items-center justify-center font-black">
-            <Users size={20} />
+            {isAdmin ? <User size={20} /> : <Users size={20} />}
           </div>
           <div>
-            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Assigned Mentees</p>
-            <p className="text-xl font-black text-slate-900 dark:text-foreground">{students.length} Students</p>
+            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              {isAdmin ? 'Active Staff Mentors' : 'Assigned Mentees'}
+            </p>
+            <p className="text-xl font-black text-slate-900 dark:text-foreground">
+              {isAdmin
+                ? `${uniqueMentors.length} Mentors Uploaded`
+                : `${students.length} Students`}
+            </p>
           </div>
         </div>
 
@@ -329,28 +368,49 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by session title or topic..."
+            placeholder={isAdmin ? "Search by session, topic, or staff mentor name..." : "Search by session title or topic..."}
             className="w-full h-10 pl-9 pr-4 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border text-xs text-slate-900 dark:text-foreground outline-none focus:border-[#009e86]"
           />
         </div>
 
-        {students.length > 0 && (
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <span className="text-slate-500 text-xs font-semibold shrink-0">Filter by Student:</span>
-            <select
-              value={selectedStudentFilter}
-              onChange={(e) => setSelectedStudentFilter(e.target.value)}
-              className="h-10 px-3 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border text-xs text-slate-900 dark:text-foreground outline-none focus:border-[#009e86] cursor-pointer"
-            >
-              <option value="ALL">All Mentees ({students.length})</option>
-              {students.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.name} ({st.email})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          {/* Admin Staff Mentor Filter */}
+          {isAdmin && uniqueMentors.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-slate-500 text-xs font-semibold shrink-0">Staff Mentor:</span>
+              <select
+                value={selectedMentorFilter}
+                onChange={(e) => setSelectedMentorFilter(e.target.value)}
+                className="h-10 px-3 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border text-xs text-slate-900 dark:text-foreground outline-none focus:border-[#009e86] cursor-pointer"
+              >
+                <option value="ALL">All Staff Mentors ({uniqueMentors.length})</option>
+                {uniqueMentors.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {students.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-slate-500 text-xs font-semibold shrink-0">Filter by Student:</span>
+              <select
+                value={selectedStudentFilter}
+                onChange={(e) => setSelectedStudentFilter(e.target.value)}
+                className="h-10 px-3 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border text-xs text-slate-900 dark:text-foreground outline-none focus:border-[#009e86] cursor-pointer"
+              >
+                <option value="ALL">All Mentees ({students.length})</option>
+                {students.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name} ({st.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ── SESSIONS LIST (CHRONOLOGICAL TIMELINE) ── */}
@@ -364,17 +424,23 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
           <div className="w-12 h-12 rounded-full bg-emerald-50 text-[#009e86] mx-auto flex items-center justify-center">
             <Film size={24} />
           </div>
-          <h3 className="font-extrabold text-base text-slate-900 dark:text-foreground">No Recorded Sessions Yet</h3>
+          <h3 className="font-extrabold text-base text-slate-900 dark:text-foreground">
+            {isAdmin ? 'No Recorded Sessions Found' : 'No Recorded Sessions Yet'}
+          </h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto font-medium">
-            Upload your live class recordings, set the session date, and send directly to your assigned students.
+            {isAdmin
+              ? 'Staff mentors have not uploaded any session recordings yet. Once mentors dispatch live sessions to their students, they will appear here.'
+              : 'Upload your live class recordings, set the session date, and send directly to your assigned students.'}
           </p>
-          <button
-            onClick={openCreateModal}
-            className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-[#009e86] text-white font-bold rounded-xl cursor-pointer"
-          >
-            <Plus size={14} />
-            <span>Upload First Recording</span>
-          </button>
+          {!isAdmin && (
+            <button
+              onClick={openCreateModal}
+              className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-[#009e86] text-white font-bold rounded-xl cursor-pointer"
+            >
+              <Plus size={14} />
+              <span>Upload First Recording</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -391,7 +457,7 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                 className="bg-white dark:bg-card border border-slate-200/90 dark:border-border rounded-2xl p-5 hover:border-emerald-300 dark:hover:border-emerald-800 transition-all shadow-2xs space-y-4"
               >
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 pb-3 border-b border-slate-100 dark:border-border">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {/* Session Date Badge (PROMINENT DATE STAMP) */}
                     <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[#009e86] border border-emerald-200/70 dark:border-emerald-800 font-black text-xs">
                       <Calendar size={13} />
@@ -402,6 +468,12 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                       <Clock size={11} />
                       <span>{new Date(session.scheduled_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </span>
+
+                    {/* PROMINENT STAFF MENTOR BADGE */}
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-[#009e86] border border-teal-200/70 dark:border-teal-800/80 font-black text-xs shadow-2xs">
+                      <User size={12} className="text-[#009e86]" />
+                      <span>Staff Mentor: <strong>{session.created_by_name || 'Staff Mentor'}</strong></span>
+                    </div>
                   </div>
 
                   {/* Actions */}
@@ -425,13 +497,15 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                       <Send size={14} />
                     </button>
 
-                    <button
-                      onClick={() => openEditModal(session)}
-                      className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                      title="Edit Session"
-                    >
-                      <Edit3 size={14} />
-                    </button>
+                    {!isAdmin && (
+                      <button
+                        onClick={() => openEditModal(session)}
+                        className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                        title="Edit Session"
+                      >
+                        <Edit3 size={14} />
+                      </button>
+                    )}
 
                     <button
                       onClick={() => {
@@ -462,16 +536,27 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                 {/* Footer Details: Recipients & Notes */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[11px] text-slate-500">
                   <div className="flex items-center gap-3">
-                    <span className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
+                    <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
                       <Users size={13} className="text-[#009e86]" />
                       <span>
                         Sent to:{' '}
                         <strong>
-                          {recipientCount === 0 || recipientCount === students.length
+                          {session.students_details && session.students_details.length > 0
+                            ? `${session.students_details.length} Students`
+                            : recipientCount === 0 || recipientCount === students.length
                             ? `All Mentees (${students.length})`
                             : `${recipientCount} Specific ${recipientCount === 1 ? 'Student' : 'Students'}`}
                         </strong>
                       </span>
+                      {session.students_details && session.students_details.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setViewingStudents(session.students_details!)}
+                          className="ml-1 text-[10px] text-[#009e86] font-bold hover:underline cursor-pointer"
+                        >
+                          (View List)
+                        </button>
+                      )}
                     </span>
 
                     {notesLink && (
@@ -488,8 +573,8 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                     )}
                   </div>
 
-                  <span className="text-slate-400 font-mono text-[10px]">
-                    Mentor: {session.created_by_name || 'Staff Mentor'}
+                  <span className="text-slate-500 font-mono text-[10px]">
+                    Created by Staff: <strong className="text-slate-800 dark:text-slate-200">{session.created_by_name || 'Staff Mentor'}</strong>
                   </span>
                 </div>
               </div>
@@ -751,6 +836,49 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
               </div>
               <div className="rounded-2xl overflow-hidden bg-black aspect-video flex items-center justify-center">
                 <UniversalVideoPlayer src={previewRecording.url} title={previewRecording.title} />
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── VIEW RECIPIENTS MODAL ── */}
+      <AnimatePresence>
+        {viewingStudents && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-3xl w-full max-w-md max-h-[80vh] flex flex-col shadow-2xl overflow-hidden"
+            >
+              <div className="px-5 py-4 border-b border-slate-100 dark:border-border flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Users className="text-[#009e86]" size={18} />
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-foreground">
+                    Assigned Student Recipients ({viewingStudents.length})
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setViewingStudents(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-4 overflow-y-auto divide-y divide-slate-100 dark:divide-border space-y-1">
+                {viewingStudents.map((st) => (
+                  <div key={st.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div>
+                      <p className="font-bold text-slate-900 dark:text-foreground">{st.name}</p>
+                      <p className="text-[11px] text-slate-500">{st.email}</p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/50 text-[#009e86] border border-emerald-200 dark:border-emerald-800">
+                      Dispatched
+                    </span>
+                  </div>
+                ))}
               </div>
             </motion.div>
           </div>
