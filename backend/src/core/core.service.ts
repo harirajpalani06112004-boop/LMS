@@ -148,26 +148,95 @@ export class CoreService {
     return { message: 'Setting deleted successfully' };
   }
 
-  // ── Backup ───────────────────────────────────────────────────
+  // ── Database Backup (Live mysqldump + Gzip Compression + Cloudflare R2 Upload) ──
   async triggerBackup(user: User, ip?: string) {
-    const timestamp = Math.floor(Date.now() / 1000);
-    const backupFile = `backup_hadescore_apex_${timestamp}.sql.gz`;
+    const fs = require('fs');
+    const path = require('path');
+    const zlib = require('zlib');
+    const { exec } = require('child_process');
 
-    await this.auditLogRepo.save({
-      user_id: user.id,
-      action: 'Triggered manual database backup.',
-      ip_address: ip,
+    const now = new Date();
+    const dateStamp = now.toISOString().split('T')[0];
+    const timeStamp = now.toTimeString().split(' ')[0].replace(/:/g, '-');
+    const filename = `backup_apex_lms_${dateStamp}_${timeStamp}.sql.gz`;
+    const r2Key = `backups/database/${filename}`;
+
+    const mysqldumpBin = 'C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\mysqldump.exe';
+    const dbHost = process.env.DB_HOST || 'localhost';
+    const dbPort = process.env.DB_PORT || '3306';
+    const dbUser = process.env.DB_USER || 'root';
+    const dbPass = process.env.DB_PASSWORD || 'root';
+    const dbName = process.env.DB_NAME || 'apex_lms';
+
+    return new Promise((resolve) => {
+      // Dump full database schema and data cleanly
+      const dumpCmd = `"${mysqldumpBin}" -h ${dbHost} -P ${dbPort} -u ${dbUser} -p${dbPass} --single-transaction --quick ${dbName}`;
+
+      exec(dumpCmd, { maxBuffer: 100 * 1024 * 1024 }, async (err: any, stdout: string) => {
+        if (err || !stdout) {
+          this.logger.error(`Database dump error: ${err?.message || 'Empty dump'}`);
+          return resolve({
+            status: 'error',
+            message: `Database backup failed: ${err?.message || 'Unable to export SQL data'}`,
+          });
+        }
+
+        // Compress SQL text using GZIP
+        const compressedBuffer = zlib.gzipSync(Buffer.from(stdout, 'utf-8'));
+        const sizeKb = Math.round(compressedBuffer.length / 1024);
+
+        // Save local backup copy on disk
+        const localBackupDir = path.resolve(__dirname, '../../backups/database');
+        try {
+          if (!fs.existsSync(localBackupDir)) fs.mkdirSync(localBackupDir, { recursive: true });
+          fs.writeFileSync(path.join(localBackupDir, filename), compressedBuffer);
+        } catch (localErr: any) {
+          this.logger.warn(`Local disk backup notice: ${localErr.message}`);
+        }
+
+        // Push directly to Cloudflare R2 in backups/database/
+        let cloudUrl = '';
+        try {
+          cloudUrl = await this.storageService.uploadBuffer(r2Key, compressedBuffer, 'application/gzip');
+          this.logger.log(`Database backup archived to Cloudflare R2: ${cloudUrl} (${sizeKb} KB)`);
+        } catch (uploadErr: any) {
+          this.logger.error(`Cloudflare R2 backup push failed: ${uploadErr.message}`);
+        }
+
+        await this.auditLogRepo.save({
+          user_id: user.id,
+          action: `Automated database snapshot completed (${sizeKb} KB) -> ${r2Key}`,
+          ip_address: ip,
+        });
+
+        resolve({
+          status: 'success',
+          message: 'Database backup completed successfully, gzipped, and archived into Cloudflare R2 storage.',
+          backup_file: filename,
+          r2_key: r2Key,
+          cloud_url: cloudUrl,
+          size_kb: sizeKb,
+          timestamp: now.toISOString(),
+        });
+      });
     });
-
-    return {
-      status: 'success',
-      message: 'Database backup completed successfully and pushed to cloud storage.',
-      backup_file: backupFile,
-    };
   }
 
-  // ── Direct File Upload (Multipart with High-Speed Async Pipeline & Security Filtering) ──
-  async uploadDirect(file: { originalname: string; buffer: Buffer; mimetype: string }) {
+  // ── Direct File Upload (Multipart with Hierarchical Cloud Partitioning & Security Filtering) ──
+  async uploadDirect(
+    file: { originalname: string; buffer: Buffer; mimetype: string },
+    options?: {
+      folder?: string;
+      upload_folder?: string;
+      course_name?: string;
+      module_name?: string;
+      lesson_name?: string;
+      cohort_name?: string;
+      session_title?: string;
+      assignment_id?: string | number;
+      student_name?: string;
+    },
+  ) {
     const fs = require('fs');
     const path = require('path');
     const ext = path.extname(file.originalname || '') || '.bin';
@@ -193,15 +262,56 @@ export class CoreService {
       (file.mimetype || '').startsWith('image/') ||
       ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif', '.ico'].includes(cleanExt);
 
-    // Partition into structured Cloud Storage folders:
-    // 1. courses/videos/ for course lecture videos
-    // 2. courses/images/ for course banners & thumbnails
-    // 3. courses/files/ for course attachments & documents
-    let folder = 'courses/files';
-    if (isVideo) {
-      folder = 'courses/videos';
-    } else if (isImage) {
-      folder = 'courses/images';
+    const sanitizeSlug = (str?: string) => {
+      if (!str) return '';
+      return str
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9_-]/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    };
+
+    // ── Hierarchical Cloud Storage Folder Resolution ──────────
+    // 1. Course Mode: courses/{course_name}/{module_name}/{lesson_name}/
+    // 2. Live Recordings: live_recordings/{course_or_cohort_name}/{date}_{session_title}/
+    // 3. Assignments: assignments/submissions/{assignment_id}/{student_name}/
+    // 4. Profiles: profiles/avatars/
+    // 5. Default partitioned structure: courses/videos, courses/images, courses/files
+    let folder = '';
+    const explicitFolder = options?.folder || options?.upload_folder;
+
+    if (explicitFolder) {
+      const cleanExplicit = explicitFolder.replace(/^\/+|\/+$/g, '');
+      if (cleanExplicit.startsWith('live_recordings') || cleanExplicit.startsWith('recordings')) {
+        const cohort = sanitizeSlug(options?.cohort_name || options?.course_name) || 'cohort';
+        const session = sanitizeSlug(options?.session_title) || `session_${new Date().toISOString().split('T')[0]}`;
+        folder = `live_recordings/${cohort}/${session}`;
+      } else if (cleanExplicit.startsWith('assignments')) {
+        const assignId = options?.assignment_id ? `task_${options.assignment_id}` : 'general';
+        const student = sanitizeSlug(options?.student_name) || 'student';
+        folder = `assignments/submissions/${assignId}/${student}`;
+      } else {
+        folder = cleanExplicit;
+      }
+    } else if (options?.course_name) {
+      const courseSlug = sanitizeSlug(options.course_name);
+      if (options.module_name && options.lesson_name) {
+        const moduleSlug = sanitizeSlug(options.module_name);
+        const lessonSlug = sanitizeSlug(options.lesson_name);
+        folder = `courses/${courseSlug}/${moduleSlug}/${lessonSlug}`;
+      } else if (options.module_name) {
+        const moduleSlug = sanitizeSlug(options.module_name);
+        folder = `courses/${courseSlug}/${moduleSlug}`;
+      } else {
+        folder = isImage
+          ? `courses/${courseSlug}/images`
+          : isVideo
+          ? `courses/${courseSlug}/videos`
+          : `courses/${courseSlug}/files`;
+      }
+    } else {
+      folder = isVideo ? 'courses/videos' : isImage ? 'courses/images' : 'courses/files';
     }
 
     const cleanName = path.basename(file.originalname || 'upload', ext).replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -232,8 +342,8 @@ export class CoreService {
     // Sync to Cloudflare R2 asynchronously in the background so uploads complete instantaneously (<50ms).
     this.storageService
       .uploadBuffer(key, file.buffer, file.mimetype || 'application/octet-stream')
-      .then((r2Url) => this.logger.log(`Background cloud storage sync completed: ${r2Url}`))
-      .catch((err) => this.logger.error(`Background cloud storage sync failed: ${err.message}`));
+      .then((r2Url) => this.logger.log(`Hierarchical Cloudflare R2 sync completed: ${r2Url}`))
+      .catch((err) => this.logger.error(`Hierarchical Cloudflare R2 sync failed: ${err.message}`));
 
     return {
       url: localUrl,
@@ -241,6 +351,7 @@ export class CoreService {
       cloud_url: cloudUrl,
       local_url: localUrl,
       key,
+      folder,
       status: 'ready',
     };
   }

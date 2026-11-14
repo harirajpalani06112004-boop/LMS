@@ -119,7 +119,7 @@ export class CoreController {
     @Body() body?: any,
   ) {
     if (file) {
-      return this.coreService.uploadDirect(file);
+      return this.coreService.uploadDirect(file, body);
     }
     const key = body?.key || body?.filename || `uploads/${Date.now()}`;
     const contentType = body?.content_type || 'application/octet-stream';

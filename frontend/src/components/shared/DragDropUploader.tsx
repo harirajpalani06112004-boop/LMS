@@ -14,6 +14,14 @@ export interface DragDropUploaderProps {
   disabled?: boolean;
   className?: string;
   showPreview?: boolean;
+  folder?: string;
+  courseName?: string;
+  moduleName?: string;
+  lessonName?: string;
+  cohortName?: string;
+  sessionTitle?: string;
+  assignmentId?: string | number;
+  studentName?: string;
 }
 
 export const DragDropUploader: React.FC<DragDropUploaderProps> = ({
@@ -27,6 +35,14 @@ export const DragDropUploader: React.FC<DragDropUploaderProps> = ({
   disabled = false,
   className = '',
   showPreview = true,
+  folder,
+  courseName,
+  moduleName,
+  lessonName,
+  cohortName,
+  sessionTitle,
+  assignmentId,
+  studentName,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -56,6 +72,14 @@ export const DragDropUploader: React.FC<DragDropUploaderProps> = ({
 
     const formData = new FormData();
     formData.append('file', file);
+    if (folder) formData.append('folder', folder);
+    if (courseName) formData.append('course_name', courseName);
+    if (moduleName) formData.append('module_name', moduleName);
+    if (lessonName) formData.append('lesson_name', lessonName);
+    if (cohortName) formData.append('cohort_name', cohortName);
+    if (sessionTitle) formData.append('session_title', sessionTitle);
+    if (assignmentId) formData.append('assignment_id', String(assignmentId));
+    if (studentName) formData.append('student_name', studentName);
 
     try {
       const res = await api.post('core/upload/', formData, {
