@@ -34,7 +34,11 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
   const studentInitials = getInitials(cleanDisplayName(user), 'ST');
 
   return (
-    <header className="sticky top-0 z-40 w-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 select-none flex items-center justify-between gap-4 bg-[#f5f0ea]/90 sm:bg-[#f5f0ea]/85 backdrop-blur-xl border-b border-stone-200/60 shadow-[0_4px_20px_-4px_rgba(120,105,90,0.06)] transition-all">
+    <header className={`sticky top-0 z-40 w-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 select-none flex items-center justify-between gap-4 backdrop-blur-xl border-b transition-all ${
+      isStudentLive
+        ? 'bg-[#fff9f2]/90 sm:bg-[#fff9f2]/85 border-orange-200/60 shadow-[0_4px_20px_-4px_rgba(234,88,12,0.06)]'
+        : 'bg-[#f5f0ea]/90 sm:bg-[#f5f0ea]/85 border-stone-200/60 shadow-[0_4px_20px_-4px_rgba(120,105,90,0.06)]'
+    }`}>
       
       {/* ── LEFT: Mobile Toggle & Brand Emblem ── */}
       <div className="flex items-center gap-3 sm:gap-4">
@@ -66,7 +70,11 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
               <span className="text-stone-900 font-black text-xs sm:text-base tracking-wider uppercase leading-none">
                 {branding.title || 'HADESCORE'}
               </span>
-              <span className="text-[8px] sm:text-[9px] text-amber-950 font-black px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-100/90 border border-amber-300/80 leading-none shadow-xs">
+              <span className={`text-[8px] sm:text-[9px] font-black px-1.5 sm:px-2 py-0.5 rounded-full leading-none shadow-xs ${
+                isStudentLive
+                  ? 'text-orange-950 bg-orange-100/90 border border-orange-300/80'
+                  : 'text-amber-950 bg-amber-100/90 border border-amber-300/80'
+              }`}>
                 STUDENT
               </span>
             </div>
@@ -84,13 +92,13 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
         <div
           className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold border tracking-wide uppercase backdrop-blur-md ${
             isStudentLive
-              ? 'bg-rose-50/90 border-rose-200 text-rose-800 shadow-xs'
+              ? 'bg-orange-50/90 border-orange-200 text-orange-800 shadow-xs'
               : 'bg-white/70 border-white/80 text-stone-800 shadow-xs'
           }`}
         >
           {isStudentLive ? (
             <>
-              <Wifi size={11} className="text-rose-600 animate-pulse" />
+              <Wifi size={11} className="text-orange-600 animate-pulse" />
               <span>Live Track</span>
             </>
           ) : (

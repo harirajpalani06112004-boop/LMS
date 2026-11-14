@@ -150,11 +150,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-orange-500/10 text-orange-600 border border-orange-500/20 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
                 Live Mentoring Track
               </span>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-violet-500/10 text-violet-600 border border-violet-500/20 flex items-center gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 border border-amber-500/20 flex items-center gap-1">
                 <Layers size={10} />
                 {studentDomain}
               </span>
@@ -167,27 +167,27 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-xl border border-white/90 shadow-xs text-xs font-semibold text-stone-700">
-            <Sparkles size={13} className="text-amber-600" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-xl border border-orange-100/90 shadow-xs text-xs font-semibold text-stone-700">
+            <Sparkles size={13} className="text-orange-600" />
             <span>Interactive Cohort Learning</span>
           </div>
         </div>
 
         {/* ── ASSIGNED MENTOR SPOTLIGHT HERO BANNER ── */}
-        <div className="rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-white/90 via-violet-50/30 to-indigo-50/40 backdrop-blur-2xl border-[1.5px] border-white/95 shadow-[0_12px_28px_-6px_rgba(120,105,90,0.08),inset_0_1px_1px_rgba(255,255,255,1)] flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-white/95 via-orange-50/40 to-amber-50/50 backdrop-blur-2xl border-[1.5px] border-orange-100/90 shadow-[0_12px_28px_-6px_rgba(234,88,12,0.07),inset_0_1px_1px_rgba(255,255,255,1)] flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-violet-600 text-white flex items-center justify-center font-black text-lg shadow-md shadow-violet-500/20 shrink-0">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white flex items-center justify-center font-black text-lg shadow-md shadow-orange-500/25 shrink-0">
               {assignedMentor?.name
                 ? assignedMentor.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()
                 : 'ME'}
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200 flex items-center gap-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-orange-100/90 text-orange-800 border border-orange-200/90 flex items-center gap-1">
                   <UserCheck size={11} />
                   Your Assigned Mentor
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   Active 1:1 Mentorship
                 </span>
@@ -204,9 +204,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
           <div className="flex items-center gap-2.5 w-full md:w-auto">
             <button
               onClick={() => onNavigate('forum')}
-              className="flex-1 md:flex-initial px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-800 font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+              className="flex-1 md:flex-initial px-4 py-2.5 rounded-xl bg-white hover:bg-orange-50/50 border border-orange-200/80 text-stone-800 font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
             >
-              <MessageSquare size={13} className="text-violet-600" />
+              <MessageSquare size={13} className="text-orange-600" />
               <span>Ask Mentor in Q&A</span>
             </button>
 
@@ -215,7 +215,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
                 href={`/meet/room/${activeMeet.secure_room_id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 md:flex-initial px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-50 font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-sm hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                className="flex-1 md:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-sm shadow-orange-500/20 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
               >
                 <Video size={13} />
                 <span>Join Live Room</span>
@@ -229,10 +229,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           
           {/* Card 1: Assigned Mentor */}
-          <div className="rounded-3xl p-4 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-white transition-all group">
+          <div className="rounded-3xl p-4 bg-white/85 backdrop-blur-2xl border-[1.5px] border-orange-100/90 shadow-[0_8px_20px_-4px_rgba(234,88,12,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-orange-200 transition-all group">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Dedicated Mentor</span>
-              <div className="w-8 h-8 rounded-xl bg-violet-50 border border-violet-200/60 flex items-center justify-center text-violet-700">
+              <div className="w-8 h-8 rounded-xl bg-orange-50 border border-orange-200/60 flex items-center justify-center text-orange-600">
                 <UserCheck size={14} />
               </div>
             </div>
@@ -244,11 +244,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
           {/* Card 2: Live Classes */}
           <div 
             onClick={() => onNavigate('meetings')}
-            className="rounded-3xl p-4 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-emerald-200 hover:scale-[1.01] transition-all group cursor-pointer"
+            className="rounded-3xl p-4 bg-white/85 backdrop-blur-2xl border-[1.5px] border-orange-100/90 shadow-[0_8px_20px_-4px_rgba(234,88,12,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-amber-300 hover:scale-[1.01] transition-all group cursor-pointer"
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Live Classes</span>
-              <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center text-emerald-700">
+              <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-600">
                 <Video size={14} />
               </div>
             </div>
@@ -260,11 +260,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
           {/* Card 3: Mentor Recorded Sessions */}
           <div 
             onClick={() => onNavigate('courses')}
-            className="rounded-3xl p-4 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-amber-200 hover:scale-[1.01] transition-all group cursor-pointer"
+            className="rounded-3xl p-4 bg-white/85 backdrop-blur-2xl border-[1.5px] border-orange-100/90 shadow-[0_8px_20px_-4px_rgba(234,88,12,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-orange-300 hover:scale-[1.01] transition-all group cursor-pointer"
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Recorded Sessions</span>
-              <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-700">
+              <div className="w-8 h-8 rounded-xl bg-orange-100/80 border border-orange-200/70 flex items-center justify-center text-orange-700">
                 <Film size={14} />
               </div>
             </div>
@@ -276,11 +276,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
           {/* Card 4: Mentor Tasks & Submissions */}
           <div 
             onClick={() => onNavigate('assignments')}
-            className="rounded-3xl p-4 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-blue-200 hover:scale-[1.01] transition-all group cursor-pointer"
+            className="rounded-3xl p-4 bg-white/85 backdrop-blur-2xl border-[1.5px] border-orange-100/90 shadow-[0_8px_20px_-4px_rgba(234,88,12,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-amber-300 hover:scale-[1.01] transition-all group cursor-pointer"
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Assignments</span>
-              <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200/60 flex items-center justify-center text-blue-700">
+              <div className="w-8 h-8 rounded-xl bg-amber-100/80 border border-amber-200/70 flex items-center justify-center text-amber-700">
                 <FileCheck size={14} />
               </div>
             </div>
@@ -295,13 +295,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           
           {/* Active / Scheduled Live Class Hero */}
-          <div className="lg:col-span-8 rounded-3xl p-5 sm:p-6 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_12px_28px_-6px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] flex flex-col justify-between space-y-4">
+          <div className="lg:col-span-8 rounded-3xl p-5 sm:p-6 bg-white/85 backdrop-blur-2xl border-[1.5px] border-orange-100/90 shadow-[0_12px_28px_-6px_rgba(234,88,12,0.06),inset_0_1px_1px_rgba(255,255,255,1)] flex flex-col justify-between space-y-4">
             
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200/60 flex items-center justify-center text-rose-700">
-                    <Radio size={14} className="text-rose-600 animate-pulse" />
+                  <div className="w-8 h-8 rounded-xl bg-orange-50 border border-orange-200/60 flex items-center justify-center text-orange-600">
+                    <Radio size={14} className="text-orange-600 animate-pulse" />
                   </div>
                   <div>
                     <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wide">Live Class Schedule</h3>
@@ -310,25 +310,25 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
                 </div>
 
                 {activeMeet?.is_live && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold shadow-xs">
-                    <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-900 text-xs font-extrabold shadow-xs border border-orange-200">
+                    <span className="w-2 h-2 rounded-full bg-orange-600 animate-ping" />
                     LIVE SESSION IN PROGRESS
                   </span>
                 )}
               </div>
 
               {activeMeet ? (
-                <div className="p-4 rounded-2xl bg-stone-50/80 border border-stone-200/60 space-y-2.5">
+                <div className="p-4 rounded-2xl bg-orange-50/40 border border-orange-100/80 space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <span className="text-[9px] font-bold uppercase tracking-wider text-stone-400 block mb-0.5">
+                      <span className="text-[9px] font-bold uppercase tracking-wider text-orange-700 block mb-0.5">
                         {activeMeet.is_live ? 'Currently Active' : 'Upcoming Next Session'}
                       </span>
                       <h4 className="text-base sm:text-lg font-black text-stone-900">
                         {activeMeet.title || 'Interactive Live Mentorship Room'}
                       </h4>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200 shrink-0">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 border border-orange-200 shrink-0">
                       Host: {activeMeet.host_name || assignedMentor?.name || 'Mentor'}
                     </span>
                   </div>
@@ -337,7 +337,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
                     {activeMeet.description || 'Join this live session to review project checkpoints, solve doubts in real-time, and get direct mentor feedback.'}
                   </p>
 
-                  <div className="flex items-center gap-3 text-xs text-stone-500 font-medium pt-1 border-t border-stone-200/60">
+                  <div className="flex items-center gap-3 text-xs text-stone-500 font-medium pt-1 border-t border-orange-100/80">
                     <span className="flex items-center gap-1.5">
                       <Clock size={12} className="text-stone-400" />
                       {activeMeet.scheduled_start_at ? formatDisplayDateTime(activeMeet.scheduled_start_at) : 'Scheduled for today'}
@@ -351,7 +351,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
                 </div>
               ) : (
                 <div className="p-6 rounded-2xl bg-stone-50/50 border border-stone-200/60 text-center space-y-2">
-                  <div className="w-10 h-10 rounded-2xl bg-stone-100 text-stone-500 flex items-center justify-center mx-auto">
+                  <div className="w-10 h-10 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center mx-auto border border-orange-100">
                     <Video size={18} />
                   </div>
                   <h4 className="text-sm font-bold text-stone-800">No active live class right now</h4>
@@ -369,7 +369,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
                   href={`/meet/room/${activeMeet.secure_room_id}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold text-xs shadow-md shadow-orange-500/20 transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <Video size={13} />
                   <span>Join Live Class Now</span>
@@ -378,7 +378,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
               ) : (
                 <button
                   onClick={() => onNavigate('meetings')}
-                  className="px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-50 font-bold text-xs shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold text-xs shadow-sm shadow-orange-500/20 transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <Video size={13} />
                   <span>View Full Live Class Schedule</span>
@@ -387,7 +387,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
 
               <button
                 onClick={() => onNavigate('forum')}
-                className="px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-800 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                className="px-4 py-2.5 rounded-xl bg-white hover:bg-orange-50/50 border border-orange-200/80 text-stone-800 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
                 <span>Doubt Questions Forum</span>
                 <ChevronRight size={13} />
@@ -397,12 +397,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
           </div>
 
           {/* Active Tasks & Submissions (4 cols) */}
-          <div className="lg:col-span-4 rounded-3xl p-5 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_12px_28px_-6px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] flex flex-col justify-between space-y-3">
+          <div className="lg:col-span-4 rounded-3xl p-5 bg-white/85 backdrop-blur-2xl border-[1.5px] border-orange-100/90 shadow-[0_12px_28px_-6px_rgba(234,88,12,0.06),inset_0_1px_1px_rgba(255,255,255,1)] flex flex-col justify-between space-y-3">
             
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200/60 flex items-center justify-center text-blue-700">
+                  <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-700">
                     <FileCheck size={14} />
                   </div>
                   <div>
@@ -412,7 +412,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
                 </div>
                 <button
                   onClick={() => onNavigate('assignments')}
-                  className="text-[10px] font-bold text-violet-700 hover:underline cursor-pointer"
+                  className="text-[10px] font-bold text-orange-700 hover:underline cursor-pointer"
                 >
                   View All ›
                 </button>
@@ -424,14 +424,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
                   <div
                     key={a.id}
                     onClick={() => onNavigate('assignments')}
-                    className="p-3 rounded-2xl bg-stone-50/80 hover:bg-violet-50/50 border border-stone-200/60 transition-all cursor-pointer space-y-1"
+                    className="p-3 rounded-2xl bg-stone-50/80 hover:bg-orange-50/40 border border-stone-200/60 hover:border-orange-200 transition-all cursor-pointer space-y-1"
                   >
                     <div className="flex justify-between items-center gap-2">
                       <h5 className="font-bold text-xs text-stone-900 truncate">{a.title}</h5>
                       <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
                         a.my_submission
                           ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-amber-100 text-amber-800'
+                          : 'bg-orange-100 text-orange-800'
                       }`}>
                         {a.my_submission ? 'Submitted' : 'Pending'}
                       </span>
@@ -455,7 +455,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
 
             <button
               onClick={() => onNavigate('assignments')}
-              className="w-full py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-50 font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-orange-500/20"
             >
               <span>Submit Assignment</span>
               <ArrowRight size={13} />

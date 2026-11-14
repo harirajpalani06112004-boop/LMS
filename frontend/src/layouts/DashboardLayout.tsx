@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Outlet, Navigate } from 'react-router-dom';
+import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../store';
 import Sidebar from '../components/shared/Sidebar';
@@ -13,9 +13,21 @@ import { Menu, Bell } from 'lucide-react';
 import { studentTheme as theme } from '../views/student/theme';
 
 const DashboardLayout: React.FC = () => {
+  const location = useLocation();
   const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
   const isStudent = user?.role === 'STUDENT';
   const isStaff = user?.role === 'STAFF';
+
+  const isLiveRoute = location.pathname.startsWith('/live-student') || location.pathname.startsWith('/live');
+  const studentType = (user as any)?.student_type || (user as any)?.student_profile?.student_type;
+  const isLiveStudent = isStudent && (
+    studentType === 'LIVE' || 
+    studentType === 'LIVE_CLASS' || 
+    Boolean((user as any)?.enrolled_categories?.length) ||
+    Boolean((user as any)?.student_profile?.enrolled_categories?.length) ||
+    (typeof window !== 'undefined' && localStorage.getItem('studentLiveMode') === 'true') ||
+    isLiveRoute
+  );
 
   // Security: Disable right-click & developer shortcut keys for Students ONLY
   useStudentSecurity(isStudent);
@@ -51,11 +63,13 @@ const DashboardLayout: React.FC = () => {
 
   return (
     <div className={`min-h-screen overflow-x-clip relative ${
-      isStudent 
-        ? 'student-ambient-bg' 
-        : isStaff 
-          ? 'staff-live-ambient-bg' 
-          : 'admin-ambient-bg'
+      isLiveStudent
+        ? 'student-live-sunrise-bg'
+        : isStudent 
+          ? 'student-ambient-bg' 
+          : isStaff 
+            ? 'staff-live-ambient-bg' 
+            : 'admin-ambient-bg'
     }`}>
 
       {/* Staff & Admin Modern Floating 4-Corner Curved Glass Sidebar */}
