@@ -26,6 +26,7 @@ export class StorageService {
       this.s3Client = new S3Client({
         region: 'auto',
         endpoint,
+        forcePathStyle: true,
         credentials: {
           accessKeyId,
           secretAccessKey,
@@ -77,6 +78,7 @@ export class StorageService {
         params: {
           Bucket: this.bucket,
           Key: key,
+          ContentType: contentType,
         },
         queueSize: 6, // 6 concurrent part uploads for maximum throughput
         partSize: 5 * 1024 * 1024, // 5MB part size for optimal speed

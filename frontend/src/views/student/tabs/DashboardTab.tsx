@@ -568,11 +568,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
             {primaryCourse ? (
               <div className="flex flex-col sm:flex-row gap-4 items-start">
                 {primaryCourse.thumbnail && (
-                  <div className="w-full sm:w-44 aspect-video sm:aspect-[4/3] rounded-2xl overflow-hidden bg-stone-900/5 shrink-0 border border-stone-200/60 shadow-inner flex items-center justify-center p-1.5">
+                  <div className="shrink-0 rounded-2xl overflow-hidden border border-stone-200/80 shadow-xs bg-stone-100 flex items-center justify-center">
                     <img
                       src={primaryCourse.thumbnail}
                       alt={primaryCourse.title}
-                      className="w-full h-full object-contain rounded-xl"
+                      className="h-28 sm:h-32 w-auto max-w-[220px] min-w-[100px] object-cover block"
                     />
                   </div>
                 )}

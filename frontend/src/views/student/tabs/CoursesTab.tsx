@@ -267,12 +267,12 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ onOpenCourse }) => {
                 className="relative rounded-3xl p-4 sm:p-5 bg-white/80 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-white hover:shadow-[0_12px_28px_-6px_rgba(120,105,90,0.12)] hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between group overflow-hidden"
               >
                 {/* Course Banner Image / Thumbnail */}
-                <div className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-stone-900/5 mb-3.5 border border-stone-200/60 shadow-inner group/thumb flex items-center justify-center p-1.5">
+                <div className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-stone-100 mb-3.5 border border-stone-200/60 shadow-inner group/thumb flex items-center justify-center">
                   {thumbUrl ? (
                     <img
                       src={thumbUrl}
                       alt={course.title}
-                      className="w-full h-full object-contain rounded-xl group-hover:scale-105 transition-transform duration-500"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       loading="lazy"
                     />
                   ) : (

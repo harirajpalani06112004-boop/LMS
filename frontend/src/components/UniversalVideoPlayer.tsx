@@ -487,24 +487,12 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
   const handleLoadedMetadataInternal = (e: React.SyntheticEvent<HTMLVideoElement, Event>) => {
     const el = videoElement.current;
     if (el) {
-      let vidDuration = isFinite(el.duration) ? (el.duration || 0) : 0;
-      if (!isFinite(el.duration) || isNaN(el.duration)) {
-        // Chromium WebM Infinity duration workaround: probe end to extract true duration
-        const calculateDuration = () => {
-          el.currentTime = 1e101;
-          const onTimeUpdateWorkaround = () => {
-            el.removeEventListener('timeupdate', onTimeUpdateWorkaround);
-            const realDuration = el.currentTime;
-            el.currentTime = 0;
-            if (isFinite(realDuration) && realDuration > 0) {
-              setDuration(realDuration);
-            }
-          };
-          el.addEventListener('timeupdate', onTimeUpdateWorkaround);
-        };
-        calculateDuration();
-      } else {
+      const vidDuration = isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+      if (vidDuration > 0) {
         setDuration(vidDuration);
+      } else if (el.seekable && el.seekable.length > 0) {
+        const sEnd = el.seekable.end(el.seekable.length - 1);
+        if (isFinite(sEnd) && sEnd > 0) setDuration(sEnd);
       }
       
       // Auto-resume from saved bookmark if available
@@ -512,7 +500,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         const savedBookmark = localStorage.getItem(`v_bookmark_${parsed.url}`);
         if (savedBookmark && (!initialResumeTime || initialResumeTime < 2)) {
           const time = parseFloat(savedBookmark);
-          if (time > 5 && time < vidDuration - 10) {
+          if (time > 5 && (vidDuration === 0 || time < vidDuration - 10)) {
             el.currentTime = time;
             if (disableForwardSeeking) {
               maxWatchedRef.current = Math.max(maxWatchedRef.current, time);
@@ -523,7 +511,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
       }
 
       if (initialResumeTime > 0) {
-        if (initialResumeTime >= vidDuration - 2) {
+        if (vidDuration > 0 && initialResumeTime >= vidDuration - 2) {
           el.currentTime = 0;
           setCurrentTime(0);
         } else {
@@ -536,6 +524,13 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
       el.playbackRate = currentSpeed;
     }
     if (onLoadedMetadata) onLoadedMetadata(e);
+  };
+
+  const handleDurationChange = () => {
+    const el = videoElement.current;
+    if (el && isFinite(el.duration) && el.duration > 0) {
+      setDuration(el.duration);
+    }
   };
 
   if (parsed.type === 'empty' || !parsed.url) {
@@ -678,6 +673,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
         onDragStart={(e) => { e.preventDefault(); return false; }}
         onTimeUpdate={handleTimeUpdateInternal}
+        onDurationChange={handleDurationChange}
         onLoadedMetadata={handleLoadedMetadataInternal}
         onEnded={() => {
           setIsPlaying(false);
