@@ -42,14 +42,14 @@ export const StudentVerticalDock: React.FC = () => {
 
   return (
     <aside 
-      className="fixed bottom-3 inset-x-3 sm:bottom-auto sm:inset-x-auto sm:left-4 lg:left-6 sm:top-1/2 sm:-translate-y-1/2 shrink-0 select-none z-40 transition-all duration-300"
+      className="fixed bottom-3 sm:bottom-auto inset-x-3 sm:inset-x-auto sm:left-4 lg:left-6 sm:top-1/2 sm:-translate-y-1/2 max-w-md sm:max-w-none mx-auto sm:mx-0 left-0 right-0 sm:right-auto shrink-0 select-none z-40 pb-[env(safe-area-inset-bottom,0px)] transition-all duration-300"
       aria-label="Student Navigation Dock"
     >
       <nav 
-        className={`flex flex-row sm:flex-col justify-around sm:justify-center items-center gap-2 sm:gap-4.5 p-2 sm:p-2.5 py-2 sm:py-5 backdrop-blur-2xl rounded-2xl sm:rounded-3xl transition-all ${
+        className={`flex flex-row sm:flex-col justify-around sm:justify-center items-center gap-1.5 sm:gap-4.5 p-2 sm:p-2.5 py-2 sm:py-5 backdrop-blur-2xl rounded-2xl sm:rounded-3xl transition-all ${
           isStudentLive
-            ? 'bg-white/90 sm:bg-white/85 border border-orange-100/90 shadow-[0_12px_40px_rgba(234,88,12,0.08)]'
-            : 'bg-white/95 sm:bg-white/80 border border-white/90 shadow-[0_12px_40px_rgba(120,105,90,0.1)]'
+            ? 'bg-white/95 sm:bg-white/85 border border-orange-100/90 shadow-[0_12px_40px_rgba(234,88,12,0.12)]'
+            : 'bg-white/95 sm:bg-white/85 border border-stone-200/80 sm:border-white/90 shadow-[0_12px_40px_rgba(120,105,90,0.12)]'
         }`}
       >
         {navItems.map((item) => {
@@ -59,22 +59,33 @@ export const StudentVerticalDock: React.FC = () => {
             : location.pathname.startsWith(item.path);
 
           return (
-            <div key={item.path} className="relative group flex items-center justify-center">
+            <div key={item.path} className="relative group flex flex-col items-center justify-center">
               <NavLink
                 to={item.path}
-                className={`w-9.5 h-9.5 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl sm:rounded-2xl transition-all duration-200 cursor-pointer ${
+                className={`relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-2xl transition-all duration-200 cursor-pointer ${
                   isActive
                     ? isStudentLive
-                      ? 'bg-gradient-to-br from-orange-500 to-amber-600 text-white shadow-md shadow-orange-500/25 scale-105'
-                      : 'bg-stone-900 text-amber-50 shadow-md scale-105'
+                      ? 'bg-orange-500/15 text-orange-600 border border-orange-500/35 shadow-xs scale-105'
+                      : 'bg-amber-500/15 text-amber-900 border border-amber-500/35 shadow-xs scale-105'
                     : isStudentLive
-                      ? 'text-stone-600 hover:text-orange-950 hover:bg-orange-50/80 active:scale-95'
-                      : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100/90 active:scale-95'
+                      ? 'text-stone-500 hover:text-orange-950 hover:bg-orange-50/80 active:scale-95 border border-transparent'
+                      : 'text-stone-500 hover:text-stone-950 hover:bg-stone-100/80 active:scale-95 border border-transparent'
                 }`}
                 aria-label={item.label}
               >
-                <Icon size={18} strokeWidth={isActive ? 2.2 : 1.8} />
+                <Icon size={20} strokeWidth={isActive ? 2.4 : 1.7} />
               </NavLink>
+
+              {/* Active Indicator (Mobile: bottom glowing pill, Desktop: left glowing bar) */}
+              {isActive && (
+                <span 
+                  className={`absolute -bottom-1 sm:bottom-auto sm:-left-2 sm:top-1/2 sm:-translate-y-1/2 transition-all ${
+                    isStudentLive
+                      ? 'w-4 h-1 sm:w-1 sm:h-5 rounded-full bg-gradient-to-r sm:bg-gradient-to-b from-orange-500 to-amber-500 shadow-[0_0_8px_rgba(249,115,22,0.6)]'
+                      : 'w-4 h-1 sm:w-1 sm:h-5 rounded-full bg-gradient-to-r sm:bg-gradient-to-b from-amber-600 to-orange-600 shadow-[0_0_8px_rgba(217,119,6,0.6)]'
+                  }`} 
+                />
+              )}
 
               {/* Right-Floating Tooltip on Hover (Desktop Only) */}
               <div 

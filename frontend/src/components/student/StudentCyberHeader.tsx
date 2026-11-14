@@ -86,7 +86,7 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
         
         {/* Track Badge */}
         <div
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold border tracking-wide uppercase backdrop-blur-md ${
+          className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-extrabold border tracking-wide uppercase backdrop-blur-md shrink-0 ${
             isStudentLive
               ? 'bg-orange-50/90 border-orange-200 text-orange-800 shadow-xs'
               : 'bg-white/70 border-white/80 text-stone-800 shadow-xs'
@@ -95,12 +95,14 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
           {isStudentLive ? (
             <>
               <Wifi size={11} className="text-orange-600 animate-pulse" />
-              <span>Live Track</span>
+              <span className="hidden xs:inline">Live</span>
+              <span className="hidden sm:inline">Track</span>
             </>
           ) : (
             <>
               <BookOpen size={11} className="text-stone-700" />
-              <span>Course Track</span>
+              <span className="hidden xs:inline">Course</span>
+              <span className="hidden sm:inline">Track</span>
             </>
           )}
         </div>
