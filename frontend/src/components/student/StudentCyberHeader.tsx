@@ -34,11 +34,7 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
   const studentInitials = getInitials(cleanDisplayName(user), 'ST');
 
   return (
-    <header className={`sticky top-0 z-40 w-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 select-none flex items-center justify-between gap-4 backdrop-blur-xl border-b transition-all ${
-      isStudentLive
-        ? 'bg-[#fff9f2]/90 sm:bg-[#fff9f2]/85 border-orange-200/60 shadow-[0_4px_20px_-4px_rgba(234,88,12,0.06)]'
-        : 'bg-[#f5f0ea]/90 sm:bg-[#f5f0ea]/85 border-stone-200/60 shadow-[0_4px_20px_-4px_rgba(120,105,90,0.06)]'
-    }`}>
+    <header className="sticky top-0 z-40 w-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 select-none flex items-center justify-between gap-4 bg-transparent border-none shadow-none transition-all">
       
       {/* ── LEFT: Mobile Toggle & Brand Emblem ── */}
       <div className="flex items-center gap-3 sm:gap-4">
