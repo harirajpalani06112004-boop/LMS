@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import api from '../../../services/api';
@@ -13,7 +13,6 @@ import {
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store';
 import { formatDisplayDateTime } from '../../../utils/dateTimeUtils';
-import { LiveReplayModal } from '../../../components/student/LiveReplayModal';
 
 interface MentorInfo {
   id: number;
@@ -54,7 +53,6 @@ interface DashboardTabProps {
 export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCourse }) => {
   const location = useLocation();
   const { user, accessToken } = useSelector((state: RootState) => state.auth);
-  const [selectedReplay, setSelectedReplay] = useState<CourseItem | null>(null);
 
   // Strict Track Separation: Course Student stays Course Student, Live Student stays Live Student
   const isLiveRoute = location.pathname.startsWith('/live-student') || location.pathname.startsWith('/live');
@@ -244,7 +242,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
           </div>
 
           {/* Card 2: Live Classes */}
-          <div className="rounded-3xl p-4 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-white transition-all group">
+          <div 
+            onClick={() => onNavigate('meetings')}
+            className="rounded-3xl p-4 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-emerald-200 hover:scale-[1.01] transition-all group cursor-pointer"
+          >
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Live Classes</span>
               <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center text-emerald-700">
@@ -257,7 +258,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
           </div>
 
           {/* Card 3: Mentor Recorded Sessions */}
-          <div className="rounded-3xl p-4 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-white transition-all group">
+          <div 
+            onClick={() => onNavigate('courses')}
+            className="rounded-3xl p-4 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-amber-200 hover:scale-[1.01] transition-all group cursor-pointer"
+          >
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Recorded Sessions</span>
               <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-700">
@@ -270,7 +274,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
           </div>
 
           {/* Card 4: Mentor Tasks & Submissions */}
-          <div className="rounded-3xl p-4 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-white transition-all group">
+          <div 
+            onClick={() => onNavigate('assignments')}
+            className="rounded-3xl p-4 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] hover:border-blue-200 hover:scale-[1.01] transition-all group cursor-pointer"
+          >
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Assignments</span>
               <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200/60 flex items-center justify-center text-blue-700">
@@ -457,106 +464,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
           </div>
 
         </div>
-
-        {/* ── ROW 3: RECORDED SESSIONS PLAYBACKS FROM MENTOR ── */}
-        <div className="rounded-3xl p-5 sm:p-6 bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_12px_28px_-6px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] space-y-4">
-          
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-700">
-                <Film size={15} />
-              </div>
-              <div>
-                <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wide">
-                  Mentor Recorded Sessions
-                </h3>
-                <p className="text-[10px] text-stone-500 font-medium">
-                  Watch class replays and recorded playbacks uploaded specifically by your mentor
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={() => onNavigate('videos')}
-              className="text-xs font-bold text-amber-800 hover:underline flex items-center gap-1 self-start sm:self-auto cursor-pointer"
-            >
-              <span>All Recorded Sessions</span>
-              <ChevronRight size={13} />
-            </button>
-          </div>
-
-          {courses.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-              {courses.slice(0, 3).map((c) => (
-                <div
-                  key={c.id}
-                  onClick={() => setSelectedReplay(c)}
-                  className="rounded-2xl p-3 bg-stone-50/80 hover:bg-amber-50/40 border border-stone-200/70 hover:border-amber-300/80 transition-all cursor-pointer group flex flex-col justify-between space-y-3"
-                >
-                  <div className="space-y-2">
-                    <div className="aspect-video w-full rounded-xl bg-stone-200/80 overflow-hidden relative shadow-inner">
-                      {c.thumbnail ? (
-                        <img src={c.thumbnail} alt={c.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-stone-400">
-                          <Film size={28} />
-                        </div>
-                      )}
-                      <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors flex items-center justify-center">
-                        <div className="w-9 h-9 rounded-full bg-stone-900/90 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
-                          <Play size={13} className="fill-white ml-0.5" />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 border border-stone-200/80 inline-block mb-1">
-                        {c.category_name || studentDomain}
-                      </span>
-                      <h4 className="text-xs font-bold text-stone-900 line-clamp-1 group-hover:text-amber-900 transition-colors">
-                        {c.title}
-                      </h4>
-                      <p className="text-[11px] text-stone-500 line-clamp-2 mt-0.5 font-normal">
-                        {c.description || 'Full interactive lecture playback with code checkpoint walkthroughs.'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[10px] text-stone-500 pt-2 border-t border-stone-200/60 font-medium">
-                    <span>{c.total_lessons || 1} Parts</span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedReplay(c);
-                      }}
-                      className="text-amber-800 font-bold flex items-center gap-1 hover:underline cursor-pointer"
-                    >
-                      <span>Watch Replay</span>
-                      <ChevronRight size={11} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="p-8 rounded-2xl bg-stone-50/50 border border-stone-200/60 text-center space-y-2">
-              <Film size={24} className="text-stone-400 mx-auto" />
-              <h4 className="text-sm font-bold text-stone-800">No recorded sessions uploaded yet</h4>
-              <p className="text-xs text-stone-500 max-w-sm mx-auto">
-                Class recordings will appear here after your mentor hosts and uploads the recorded playback.
-              </p>
-            </div>
-          )}
-
-        </div>
-
-        {/* 1-Click Modal Video Replay Player */}
-        <LiveReplayModal
-          isOpen={Boolean(selectedReplay)}
-          session={selectedReplay}
-          onClose={() => setSelectedReplay(null)}
-        />
 
       </div>
     );
