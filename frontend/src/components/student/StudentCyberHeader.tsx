@@ -34,7 +34,13 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
   const studentInitials = getInitials(cleanDisplayName(user), 'ST');
 
   return (
-    <header className="sticky top-0 z-40 w-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 select-none flex items-center justify-between gap-4 bg-transparent border-none shadow-none transition-all">
+    <header 
+      className={`sticky top-0 z-40 w-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 select-none flex items-center justify-between gap-4 transition-all duration-200 ${
+        isStudentLive
+          ? 'bg-[#FFF9F2]/95 backdrop-blur-xl border-b border-orange-100/90 shadow-[0_4px_20px_-4px_rgba(234,88,12,0.04)]'
+          : 'bg-[#FAF7F2]/95 backdrop-blur-xl border-b border-stone-200/80 shadow-[0_4px_20px_-4px_rgba(120,105,90,0.04)]'
+      }`}
+    >
       
       {/* ── LEFT: Mobile Toggle & Brand Emblem ── */}
       <div className="flex items-center gap-3 sm:gap-4">
@@ -86,23 +92,21 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
         
         {/* Track Badge */}
         <div
-          className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-extrabold border tracking-wide uppercase backdrop-blur-md shrink-0 ${
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black border tracking-wider uppercase backdrop-blur-md shrink-0 shadow-xs ${
             isStudentLive
-              ? 'bg-orange-50/90 border-orange-200 text-orange-800 shadow-xs'
-              : 'bg-white/70 border-white/80 text-stone-800 shadow-xs'
+              ? 'bg-orange-50/90 border-orange-200 text-orange-800'
+              : 'bg-white/90 border-stone-200/90 text-stone-800'
           }`}
         >
           {isStudentLive ? (
             <>
               <Wifi size={11} className="text-orange-600 animate-pulse" />
-              <span className="hidden xs:inline">Live</span>
-              <span className="hidden sm:inline">Track</span>
+              <span>LIVE TRACK</span>
             </>
           ) : (
             <>
               <BookOpen size={11} className="text-stone-700" />
-              <span className="hidden xs:inline">Course</span>
-              <span className="hidden sm:inline">Track</span>
+              <span>COURSE TRACK</span>
             </>
           )}
         </div>
