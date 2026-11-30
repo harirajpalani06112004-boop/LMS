@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
     proxyTimeout: 300000, // 5 minutes timeout for large video/file uploads via proxy
   },
   async rewrites() {
-    const backendUrl = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
+    const backendUrl = process.env.BACKEND_URL || 'https://lms-c508.onrender.com';
     return [
       {
         source: '/api/:path*',
