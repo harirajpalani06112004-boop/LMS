@@ -137,7 +137,7 @@ export class AIService {
 
   /**
    * 1. AUTO-QUIZ / MCQ GENERATOR
-   * Strictly grounded in course title, module name, and lesson topics
+   * Strictly grounded in user-specified custom topic, presentation slides, or syllabus
    */
   async generateQuiz(params: {
     courseTitle: string;
@@ -150,37 +150,87 @@ export class AIService {
   }): Promise<QuizGenerationResponse> {
     const qCount = Math.min(Math.max(params.count || 5, 1), 50);
     const difficulty = (params.difficulty || 'Intermediate').toUpperCase();
+    const hasCustomTopic = Boolean(params.customTopic && params.customTopic.trim());
+    const primaryTopic = hasCustomTopic ? params.customTopic!.trim() : params.moduleTitle;
+
     const lessonsText = params.lessonTitles && params.lessonTitles.length > 0
       ? params.lessonTitles.map((t, i) => `${i + 1}. ${t}`).join('\n')
       : 'Core module concepts and practical implementations';
 
-    const systemInstruction = `You are an expert curriculum examiner and technical quiz author for Hadescore LMS.
-Your task is to generate exactly ${qCount} high-quality, practical multiple-choice quiz questions based strictly on the provided module topics.
+    // Rigorous difficulty rubric
+    const difficultyGuide = difficulty === 'BEGINNER'
+      ? `DIFFICULTY LEVEL: BEGINNER (Foundational & Concepts)
+- Target: Students who are newly learning this topic.
+- Questions MUST focus on fundamental definitions, core terminology, basic syntax, foundational mechanics, and direct conceptual comprehension.
+- All question prompts must be direct, clear, and approachable.
+- Options must be concise and straightforward without overly deceptive or confusing tricks.
+- Avoid deep internal architecture, tricky edge cases, or multi-layered optimizations.`
+      : difficulty === 'ADVANCED'
+      ? `DIFFICULTY LEVEL: ADVANCED (Senior Engineering, Internals & Edge Cases)
+- Target: Senior developers and experienced engineers.
+- Questions MUST test deep technical internals, tricky edge cases, performance & memory optimizations, asynchronous/concurrency pitfalls, subtle bugs, and architectural design trade-offs.
+- Require multi-step analytical reasoning.
+- Distractor options must be sophisticated and highly plausible to test mastery.`
+      : `DIFFICULTY LEVEL: INTERMEDIATE (Applied & Practical Problem Solving)
+- Target: Practitioners and working developers.
+- Questions MUST focus on real-world practical implementations, realistic code scenarios, combining standard functions/patterns, common developer mistakes, and industry best practices.
+- Balance applied code/scenario questions with conceptual understanding.`;
+
+    const systemInstruction = `You are an expert technical curriculum examiner and quiz author for Hadescore LMS.
+Your task is to generate exactly ${qCount} high-quality, practical multiple-choice quiz questions.
+
+${hasCustomTopic ? `CRITICAL PRIMARY TOPIC REQUIREMENT:
+The instructor has explicitly specified the subject topic: "${primaryTopic}".
+EVERY SINGLE QUESTION without exception MUST directly, rigorously, and exclusively test concepts, syntax, operations, behavior, or use cases of "${primaryTopic}". DO NOT ignore this topic and DO NOT substitute it with generic course questions.` : `PRIMARY TOPIC REQUIREMENT:
+Module: "${primaryTopic}".
+Generate questions testing core concepts and practical implementations of this module.`}
+
+${difficultyGuide}
 
 CRITICAL ACCURACY GUIDELINES:
-1. Every question MUST directly test knowledge related to the Module '${params.moduleTitle}' and its lessons. DO NOT invent off-topic questions.
-2. Formulate realistic, scenario-based or conceptual technical questions.
+1. Every question MUST directly test knowledge of '${primaryTopic}'.
+2. Formulate questions strictly calibrated to the ${difficulty} difficulty level.
 3. Provide exactly 4 options per question. All options must be concise, unique, and plausible.
 4. 'correct_answer' must EXACTLY match one of the 4 options.
-5. Provide a clear, educational 'explanation' for why the correct answer is right.
+5. Provide a clear, educational 'explanation' explaining why the correct answer is right and why others are incorrect.
 6. Set each question points to 1.
-7. Return ONLY a valid JSON object matching the requested schema. No conversational filler or markdown fences.`;
+7. Return ONLY a valid JSON object matching the requested schema. No conversational text or markdown fences.`;
 
-    const userPrompt = `Generate a ${difficulty} level quiz with exactly ${qCount} questions for:
+    const userPrompt = hasCustomTopic
+      ? `Generate a ${difficulty} level quiz with exactly ${qCount} questions specifically testing:
+Topic: ${primaryTopic}
+Context Domain / Track: ${params.courseTitle || 'Engineering Track'}
+Module Reference: ${params.moduleTitle}
+
+Required JSON Output Format:
+{
+  "quiz_title": "${primaryTopic} - Knowledge Checkpoint",
+  "description": "${difficulty} evaluation testing key concepts and practical applications of ${primaryTopic}.",
+  "questions": [
+    {
+      "question_text": "Question prompt testing ${primaryTopic} at ${difficulty} level?",
+      "question_type": "multiple_choice",
+      "options": ["Option A text", "Option B text", "Option C text", "Option D text"],
+      "correct_answer": "Option A text",
+      "explanation": "Clear educational explanation why Option A is correct for ${primaryTopic}.",
+      "points": 1
+    }
+  ]
+}`
+      : `Generate a ${difficulty} level quiz with exactly ${qCount} questions for:
 Course: ${params.courseTitle || 'Technical Specialization'}
 Module: ${params.moduleTitle}
 Module Overview: ${params.moduleDescription || 'Comprehensive module curriculum'}
-${params.customTopic ? `Specific Focus / Topic: ${params.customTopic}` : ''}
 Lessons Included in this Module:
 ${lessonsText}
 
 Required JSON Output Format:
 {
   "quiz_title": "${params.moduleTitle} - Knowledge Checkpoint",
-  "description": "Comprehensive evaluation covering ${params.moduleTitle} key concepts.",
+  "description": "${difficulty} evaluation covering ${params.moduleTitle} concepts.",
   "questions": [
     {
-      "question_text": "Practical question prompt?",
+      "question_text": "Practical question prompt at ${difficulty} level?",
       "question_type": "multiple_choice",
       "options": ["Option A text", "Option B text", "Option C text", "Option D text"],
       "correct_answer": "Option A text",
@@ -213,22 +263,22 @@ Required JSON Output Format:
           question_type: 'multiple_choice',
           options,
           correct_answer: correct,
-          explanation: (q.explanation || 'Verified correct answer based on module curriculum.').trim(),
+          explanation: (q.explanation || `Verified correct answer for ${primaryTopic}.`).trim(),
           points: q.points || 1,
         });
       }
 
       if (sanitizedQuestions.length > 0) {
         return {
-          quiz_title: parsed.quiz_title || `${params.moduleTitle} - Knowledge Checkpoint`,
-          description: parsed.description || `Assessment covering ${params.moduleTitle} concepts.`,
+          quiz_title: parsed.quiz_title || `${primaryTopic} - Knowledge Checkpoint`,
+          description: parsed.description || `Assessment testing ${primaryTopic} at ${difficulty} level.`,
           questions: sanitizedQuestions,
         };
       }
     }
 
     // Graceful Fallback if external AI is temporarily offline
-    this.logger.warn(`AI Quiz generation fallback used for module: ${params.moduleTitle}`);
+    this.logger.warn(`AI Quiz generation fallback used for topic: ${primaryTopic}`);
     return this.generateFallbackQuiz(params, qCount);
   }
 
@@ -243,9 +293,28 @@ Required JSON Output Format:
   }): Promise<QuizGenerationResponse> {
     const qCount = Math.min(Math.max(params.count || 5, 1), 50);
     const difficulty = (params.difficulty || 'Intermediate').toUpperCase();
+    const hasCustomTopic = Boolean(params.customTopic && params.customTopic.trim());
+    const primaryTopic = hasCustomTopic ? params.customTopic!.trim() : params.moduleTitle || 'Presentation';
+
+    const difficultyGuide = difficulty === 'BEGINNER'
+      ? `DIFFICULTY LEVEL: BEGINNER (Foundational)
+- Questions MUST focus on direct definitions, key terms, main takeaways, and basic concepts explicitly stated in the slides.
+- Straightforward prompts suitable for beginners.`
+      : difficulty === 'ADVANCED'
+      ? `DIFFICULTY LEVEL: ADVANCED (Deep & Analytical)
+- Questions MUST test edge cases, architectural patterns, technical nuances, code snippets, and implementation trade-offs found in the presentation.
+- Require analytical reasoning to select the correct answer.`
+      : `DIFFICULTY LEVEL: INTERMEDIATE (Applied Understanding)
+- Questions MUST test practical understanding, realistic applications, and procedural steps discussed in the slides.`;
 
     const systemInstruction = `You are an expert academic evaluator and technical question author for Hadescore LMS.
 Your task is to thoroughly analyze the provided slide / document content ('${params.documentName}') and generate exactly ${qCount} high-quality, practical multiple-choice questions grounded directly in the presentation slides.
+
+${hasCustomTopic ? `PRIMARY TOPIC FOCUS:
+The user has specified to focus specifically on the topic: "${primaryTopic}".
+Generate questions from the slides that specifically assess "${primaryTopic}".` : ''}
+
+${difficultyGuide}
 
 CRITICAL ACCURACY GUIDELINES:
 1. Every question MUST be directly derived from facts, code examples, concepts, definitions, or steps discussed in the provided slide content.
@@ -260,7 +329,7 @@ CRITICAL ACCURACY GUIDELINES:
 Presentation Title / File: ${params.documentName}
 Module: ${params.moduleTitle || 'Course Curriculum'}
 Course: ${params.courseTitle || 'Specialization Track'}
-${params.customTopic ? `Specific Focus / Emphasis: ${params.customTopic}` : ''}
+${hasCustomTopic ? `Specific Topic Focus: ${primaryTopic}` : ''}
 
 SLIDE / DOCUMENT CONTENT:
 """
@@ -269,11 +338,11 @@ ${params.documentContent}
 
 Required JSON Output Format:
 {
-  "quiz_title": "${params.moduleTitle || 'Document Checkpoint'} - Presentation Quiz",
-  "description": "Comprehensive evaluation based on '${params.documentName}' presentation slides.",
+  "quiz_title": "${hasCustomTopic ? primaryTopic : (params.moduleTitle || params.documentName.replace(/\.[^/.]+$/, ''))} - Presentation Checkpoint",
+  "description": "${difficulty} evaluation based on '${params.documentName}' slides.",
   "questions": [
     {
-      "question_text": "Question derived directly from slide content?",
+      "question_text": "Question derived directly from slide content at ${difficulty} level?",
       "question_type": "multiple_choice",
       "options": ["Option A text", "Option B text", "Option C text", "Option D text"],
       "correct_answer": "Option A text",
@@ -309,7 +378,7 @@ Required JSON Output Format:
 
       if (sanitizedQuestions.length > 0) {
         return {
-          quiz_title: parsed.quiz_title || `${params.moduleTitle || 'Document'} - Presentation Checkpoint`,
+          quiz_title: parsed.quiz_title || `${hasCustomTopic ? primaryTopic : (params.moduleTitle || 'Document')} - Presentation Checkpoint`,
           description: parsed.description || `Assessment covering '${params.documentName}' slides.`,
           questions: sanitizedQuestions,
         };
@@ -318,7 +387,8 @@ Required JSON Output Format:
 
     return this.generateFallbackQuiz({
       courseTitle: params.courseTitle || 'Presentation Track',
-      moduleTitle: params.moduleTitle || 'Presentation Evaluation',
+      moduleTitle: primaryTopic,
+      customTopic: params.customTopic,
       moduleDescription: params.documentContent.slice(0, 300),
       count: qCount,
       difficulty: params.difficulty,
@@ -327,28 +397,29 @@ Required JSON Output Format:
 
   private generateFallbackQuiz(params: any, count: number): QuizGenerationResponse {
     const questions: GeneratedQuestion[] = [];
+    const targetTopic = (params.customTopic && params.customTopic.trim()) || params.moduleTitle || 'Core Engineering';
     const lessonList = params.lessonTitles || ['Core Architecture', 'Best Practices', 'Implementation'];
 
     for (let i = 0; i < count; i++) {
-      const topic = lessonList[i % lessonList.length] || params.moduleTitle;
+      const subtopic = lessonList[i % lessonList.length] || targetTopic;
       questions.push({
-        question_text: `In the context of '${topic}', what is the primary architectural objective?`,
+        question_text: `In the context of '${targetTopic} (${subtopic})', what is the primary technical objective?`,
         question_type: 'multiple_choice',
         options: [
-          `To ensure modular, testable, and maintainable implementation of ${topic}`,
+          `To ensure modular, testable, and maintainable implementation of ${targetTopic}`,
           `To minimize execution speed by coupling modules together`,
-          `To avoid documentation and bypass automated unit tests`,
-          `To restrict accessibility across different client environments`,
+          `To bypass automated test validation and type safety`,
+          `To restrict accessibility across different runtime environments`,
         ],
-        correct_answer: `To ensure modular, testable, and maintainable implementation of ${topic}`,
-        explanation: `Modular and maintainable design is standard industry best practice for ${topic}.`,
+        correct_answer: `To ensure modular, testable, and maintainable implementation of ${targetTopic}`,
+        explanation: `Modular and maintainable design is standard industry best practice for ${targetTopic}.`,
         points: 1,
       });
     }
 
     return {
-      quiz_title: `${params.moduleTitle} - Knowledge Checkpoint`,
-      description: `Evaluation assessment designed for ${params.moduleTitle}.`,
+      quiz_title: `${targetTopic} - Knowledge Checkpoint`,
+      description: `Evaluation assessment designed for ${targetTopic}.`,
       questions,
     };
   }

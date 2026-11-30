@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { MeetSession, MeetInvitationJob, Notification, User, PlatformSetting } from '../../entities';
 import { EmailService } from '../../common/email.service';
 
@@ -17,6 +17,8 @@ export class MeetEmailService implements OnModuleInit, OnModuleDestroy {
     private notifRepo: Repository<Notification>,
     @InjectRepository(MeetSession)
     private sessionRepo: Repository<MeetSession>,
+    @InjectRepository(User)
+    private userRepo: Repository<User>,
     @InjectRepository(PlatformSetting)
     private settingRepo: Repository<PlatformSetting>,
     private emailService: EmailService,
@@ -57,7 +59,7 @@ export class MeetEmailService implements OnModuleInit, OnModuleDestroy {
       minute: '2-digit',
     });
 
-    const subject = `Hadescore Meet Invitation: ${session.title} [ID: ${session.meeting_id}]`;
+    const subject = `Live Session Invitation: ${session.title}`;
 
     for (const job of jobs) {
       job.delivery_status = 'PROCESSING';
@@ -65,23 +67,23 @@ export class MeetEmailService implements OnModuleInit, OnModuleDestroy {
       job.last_attempt_at = new Date();
       await this.jobRepo.save(job);
 
-      const textBody = `Hello ${job.recipient_name},
+      const textBody = `Hi ${job.recipient_name},
 
-You have been invited to a video meeting on Hadescore Meet.
+You are invited to an upcoming live mentoring session on Hadescore LMS.
 
-MEETING DETAILS
---------------------------------------------------
-Title: ${session.title}
-Meeting ID: ${session.meeting_id}
-Type: ${session.meeting_type.replace(/_/g, ' ')}
-Scheduled Date & Time: ${startFormatted} - ${endFormatted}
-${session.description ? `Agenda: ${session.description}\n` : ''}
-Join URL: ${joinUrl}
---------------------------------------------------
+Session Details:
+• Topic: ${session.title}
+• Meeting ID: ${session.meeting_id}
+• Track: ${session.meeting_type.replace(/_/g, ' ')}
+• Scheduled Time: ${startFormatted} - ${endFormatted}
+${session.description ? `• Agenda: ${session.description}\n` : ''}
+Join the session directly using this link:
+${joinUrl}
 
-Access is strictly restricted to your authorized student account. Please ensure you are logged in to Hadescore LMS before clicking the link.
+Please join on time with your microphone and camera ready.
 
-Hadescore Academic & Mentoring Team`;
+Best regards,
+Hadescore Team`;
 
       const htmlBody = this.emailService.formatEmailHtml(subject, textBody);
 
@@ -111,18 +113,32 @@ Hadescore Academic & Mentoring Team`;
   }
 
   /**
-   * Dispatches in-app notifications for participants
+   * Dispatches in-app notifications for participants (Staff and Students only, never Admin)
    */
   async dispatchInAppNotifications(session: MeetSession, participants: { user_id: number }[]) {
+    if (!participants || participants.length === 0) return;
+
+    const userIds = participants.map((p) => p.user_id).filter(Boolean);
+    const users = await this.userRepo.find({
+      where: { id: In(userIds) },
+    });
+
+    // Exclude admins so meeting notifications are only sent to staff and students
+    const validUserIds = users
+      .filter((u) => u.role !== 'SUPER_ADMIN' && (u.role as any) !== 'ADMIN')
+      .map((u) => u.id);
+
+    if (validUserIds.length === 0) return;
+
     const startFormatted = new Date(session.scheduled_start_at).toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
     });
 
-    const notifs = participants.map((p) =>
+    const notifs = validUserIds.map((uid) =>
       this.notifRepo.create({
-        user_id: p.user_id,
-        recipient_id: p.user_id,
+        user_id: uid,
+        recipient_id: uid,
         title: `Hadescore Meet: ${session.title}`,
         message: `You are scheduled for a video session at ${startFormatted}. Meeting ID: ${session.meeting_id}`,
         type: 'meeting',
@@ -213,8 +229,20 @@ Hadescore Academic & Mentoring Team`;
 
           const studentName = `${part.user.first_name || ''} ${part.user.last_name || ''}`.trim() || part.user.email;
 
-          let subject = customSubjectSetting?.value || '[Reminder] Starting in 5 Mins: {{session_title}} with {{mentor_name}} on Hadescore Meet';
-          let bodyText = customBodySetting?.value || `Dear {{student_name}},\n\nYour scheduled live mentoring session is starting in 5 minutes!\n\nSESSION DETAILS\n--------------------------------------------------\nSession Topic: {{session_title}}\nInstructor / Mentor: {{mentor_name}}\nScheduled Time: {{scheduled_time}}\nMeeting ID: {{meeting_id}}\n\nDIRECT ROOM ACCESS\n--------------------------------------------------\nClick the link below to enter the live meeting room directly:\n{{meeting_link}}\n\nPlease be on time!\n\nHadescore Mentoring Team`;
+          let subject = customSubjectSetting?.value || 'Starting in 5 Minutes: {{session_title}} with {{mentor_name}}';
+          let bodyText = customBodySetting?.value || `Hi {{student_name}},
+
+This is a quick reminder that your live session "{{session_title}}" with {{mentor_name}} is starting in 5 minutes (at {{scheduled_time}}).
+
+Join the class room here:
+{{meeting_link}}
+
+Meeting ID: {{meeting_id}}
+
+Please make sure your camera and microphone are ready. See you in the session!
+
+Best regards,
+Hadescore Team`;
 
           subject = subject
             .replace(/\{\{\s*student_name\s*\}\}/gi, studentName)
@@ -237,16 +265,18 @@ Hadescore Academic & Mentoring Team`;
           // Fire-and-forget email
           this.emailService.sendEmailAsync(part.user.email, subject, bodyText, htmlBody);
 
-          // In-App Notification
-          this.notifRepo.save({
-            user_id: part.user.id,
-            recipient_id: part.user.id,
-            title: `Live Class Starting in 5 Mins!`,
-            message: `"${session.title}" with ${mentorName} is starting now. Click to join room.`,
-            type: 'meeting',
-            link: `/meet/room/${session.secure_room_id}`,
-            is_read: false,
-          }).catch(() => {});
+          // In-App Notification (Strictly for Staff and Students only - Never for Admin)
+          if (part.user && part.user.role !== 'SUPER_ADMIN' && (part.user.role as any) !== 'ADMIN') {
+            this.notifRepo.save({
+              user_id: part.user.id,
+              recipient_id: part.user.id,
+              title: `Live Class Starting in 5 Mins!`,
+              message: `"${session.title}" with ${mentorName} is starting now. Click to join room.`,
+              type: 'meeting',
+              link: `/meet/room/${session.secure_room_id}`,
+              is_read: false,
+            }).catch(() => {});
+          }
 
           this.logger.log(`Dispatched 5-minute reminder to ${part.user.email} for session ${session.meeting_id}`);
         }

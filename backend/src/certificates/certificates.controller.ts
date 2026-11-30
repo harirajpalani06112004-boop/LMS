@@ -24,8 +24,20 @@ export class CertificatesController {
 
   @UseGuards(JwtAuthGuard)
   @Get(['', '/'])
-  async list(@CurrentUser() user: User, @Query('student') studentId?: string) {
-    return this.certificatesService.list(user, studentId);
+  async list(
+    @CurrentUser() user: User,
+    @Query('student') studentId?: string,
+    @Query('mode') mode?: string,
+    @Query('live_mode') liveMode?: string,
+  ) {
+    const targetMode = mode
+      ? mode.toUpperCase()
+      : liveMode === 'true'
+      ? 'LIVE'
+      : liveMode === 'false'
+      ? 'COURSE'
+      : undefined;
+    return this.certificatesService.list(user, studentId, targetMode);
   }
 
   @Public()

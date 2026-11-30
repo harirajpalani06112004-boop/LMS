@@ -20,15 +20,34 @@ export class NotificationsService {
         take: 40,
       });
 
-      return (notifs || []).map((n) => ({
-        id: n.id,
-        title: n.title,
-        message: n.message,
-        type: n.type,
-        is_read: n.is_read,
-        link: n.link,
-        created_at: n.created_at,
-      }));
+      const isAdmin = user.role === 'SUPER_ADMIN' || (user.role as any) === 'ADMIN';
+      const liveTypes = ['meeting', 'live', 'live_class', 'live_session', 'mentoring'];
+
+      return (notifs || [])
+        .filter((n) => {
+          if (isAdmin) {
+            const t = (n.type || '').toLowerCase();
+            const text = `${n.title || ''} ${n.message || ''}`.toLowerCase();
+            const isLive =
+              liveTypes.includes(t) ||
+              text.includes('live class') ||
+              text.includes('meeting') ||
+              text.includes('live session') ||
+              text.includes('doubt session') ||
+              text.includes('hadescore meet');
+            return !isLive;
+          }
+          return true;
+        })
+        .map((n) => ({
+          id: n.id,
+          title: n.title,
+          message: n.message,
+          type: n.type,
+          is_read: n.is_read,
+          link: n.link,
+          created_at: n.created_at,
+        }));
     } catch (err) {
       console.error('Error fetching notifications in list():', err);
       return [];
@@ -85,6 +104,34 @@ export class NotificationsService {
       is_read: false,
     });
     return this.notificationRepo.save(notif);
+  }
+
+  async notifyAdmins(title: string, message: string, type: string = 'info', link?: string) {
+    try {
+      const admins = await this.userRepo.find({
+        where: [
+          { role: 'SUPER_ADMIN', is_active: true },
+          { role: 'ADMIN', is_active: true },
+          { role: 'ROOT', is_active: true },
+        ],
+      });
+      const notifs = admins.map((u) =>
+        this.notificationRepo.create({
+          user_id: u.id,
+          recipient_id: u.id,
+          title,
+          message,
+          type,
+          link,
+          is_read: false,
+        }),
+      );
+      if (notifs.length > 0) {
+        await this.notificationRepo.save(notifs);
+      }
+    } catch (err) {
+      console.error('Failed to notify admins:', err);
+    }
   }
 
   async notifyAdminsAndStaff(title: string, message: string, type: string = 'info', link?: string) {

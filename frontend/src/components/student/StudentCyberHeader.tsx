@@ -20,67 +20,57 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
   const { branding } = useBranding();
 
   // Strict Track Separation: Course Student stays Course Student, Live Student stays Live Student.
+  const isLiveRoute = location.pathname.startsWith('/live-student') || location.pathname.startsWith('/live');
+  const studentType = (user as any)?.student_type || (user as any)?.student_profile?.student_type;
+
   const isStudentLive = 
-    (user as any)?.student_type === 'LIVE_CLASS' || 
-    (user as any)?.student_type === 'LIVE' || 
-    (user as any)?.student_profile?.student_type === 'LIVE_CLASS' ||
-    (user as any)?.student_profile?.student_type === 'LIVE' ||
+    studentType === 'LIVE_CLASS' || 
+    studentType === 'LIVE' || 
     localStorage.getItem('studentLiveMode') === 'true' ||
-    Boolean((user as any)?.enrolled_categories?.length) ||
-    Boolean((user as any)?.student_profile?.enrolled_categories?.length) ||
-    location.pathname.startsWith('/live-student') ||
-    location.pathname.startsWith('/live');
+    isLiveRoute;
 
   const studentInitials = getInitials(cleanDisplayName(user), 'ST');
 
   return (
     <header 
-      className={`sticky top-0 z-40 w-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 select-none flex items-center justify-between gap-4 transition-all duration-200 ${
-        isStudentLive
-          ? 'bg-[#FFF9F2]/95 backdrop-blur-xl border-b border-orange-100/90 shadow-[0_4px_20px_-4px_rgba(234,88,12,0.04)]'
-          : 'bg-[#FAF7F2]/95 backdrop-blur-xl border-b border-stone-200/80 shadow-[0_4px_20px_-4px_rgba(120,105,90,0.04)]'
-      }`}
+      className="fixed top-0 left-0 right-0 z-40 w-full h-16 sm:h-[72px] px-3 sm:px-6 lg:px-8 select-none flex items-center justify-between gap-2 sm:gap-4 transition-all duration-200 bg-[#f0f6fc]/90 backdrop-blur-xl border-b border-blue-100/70 shadow-[0_4px_20px_-4px_rgba(20,60,140,0.04)]"
     >
       
       {/* ── LEFT: Mobile Toggle & Brand Emblem ── */}
-      <div className="flex items-center gap-3 sm:gap-4">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         {onToggleSidebar && (
           <button
             onClick={onToggleSidebar}
-            className="md:hidden p-2 rounded-xl bg-white/70 hover:bg-white/90 border border-white/80 text-stone-700 transition-colors cursor-pointer"
+            className="md:hidden p-1.5 rounded-xl bg-white/70 hover:bg-white/90 border border-white/80 text-slate-700 transition-colors cursor-pointer"
             title="Open Menu"
           >
-            <Menu size={18} />
+            <Menu size={17} />
           </button>
         )}
 
         {/* Brand Name & Big Logo */}
         <div 
           onClick={() => navigate(isStudentLive ? '/live-student' : '/student')}
-          className="flex items-center gap-2.5 cursor-pointer group hover:opacity-90 transition-all shrink-0"
+          className="flex items-center gap-2 cursor-pointer group hover:opacity-90 transition-all shrink min-w-0"
         >
-          <div className="relative">
+          <div className="relative shrink-0">
             <img 
               src={branding.logo_url || '/logo.png?v=4'} 
               alt={branding.title || 'Brand Logo'} 
-              className="h-9 sm:h-10 w-auto object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
+              className="h-8 sm:h-10 w-auto object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
               onError={(e) => { (e.target as HTMLImageElement).src = '/logo.png'; }}
             />
           </div>
-          <div className="flex flex-col justify-center">
-            <div className="flex items-center gap-2">
-              <span className="text-stone-900 font-black text-xs sm:text-base tracking-wider uppercase leading-none">
+          <div className="flex flex-col justify-center min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <span className="text-slate-900 font-black text-xs sm:text-base tracking-wider uppercase leading-none truncate">
                 {branding.title || 'HADESCORE'}
               </span>
-              <span className={`text-[8px] sm:text-[9px] font-black px-1.5 sm:px-2 py-0.5 rounded-full leading-none shadow-xs ${
-                isStudentLive
-                  ? 'text-orange-950 bg-orange-100/90 border border-orange-300/80'
-                  : 'text-amber-950 bg-amber-100/90 border border-amber-300/80'
-              }`}>
+              <span className="text-[7.5px] sm:text-[9px] font-black px-1.5 sm:px-2 py-0.5 rounded-full leading-none shadow-xs text-blue-700 bg-blue-100/90 border border-blue-200 shrink-0">
                 STUDENT
               </span>
             </div>
-            <span className="hidden sm:block text-[9px] sm:text-[10px] text-stone-500 font-semibold tracking-tight mt-0.5">
+            <span className="hidden sm:block text-[9px] sm:text-[10px] text-slate-500 font-semibold tracking-tight mt-0.5 truncate">
               {branding.subtitle || 'Learn • Build • Grow'}
             </span>
           </div>
@@ -88,25 +78,21 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
       </div>
 
       {/* ── RIGHT: Static Track Badge, Notifications & User Avatar ── */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         
         {/* Track Badge */}
-        <div
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black border tracking-wider uppercase backdrop-blur-md shrink-0 shadow-xs ${
-            isStudentLive
-              ? 'bg-orange-50/90 border-orange-200 text-orange-800'
-              : 'bg-white/90 border-stone-200/90 text-stone-800'
-          }`}
-        >
+        <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-black border tracking-wider uppercase backdrop-blur-md shrink-0 bg-white/95 border-blue-100 text-slate-800 shadow-2xs">
           {isStudentLive ? (
             <>
-              <Wifi size={11} className="text-orange-600 animate-pulse" />
-              <span>LIVE TRACK</span>
+              <Wifi size={11} className="text-[#0052FF] animate-pulse shrink-0" />
+              <span className="font-extrabold text-[#0052FF] hidden sm:inline">LIVE TRACK</span>
+              <span className="font-extrabold text-[#0052FF] sm:hidden">LIVE</span>
             </>
           ) : (
             <>
-              <BookOpen size={11} className="text-stone-700" />
-              <span>COURSE TRACK</span>
+              <BookOpen size={11} className="text-[#0052FF] shrink-0" />
+              <span className="font-extrabold text-slate-900 hidden sm:inline">COURSE TRACK</span>
+              <span className="font-extrabold text-slate-900 sm:hidden">COURSE</span>
             </>
           )}
         </div>
@@ -118,12 +104,12 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
             customTrigger={(unreadCount, toggleOpen) => (
               <button
                 onClick={toggleOpen}
-                className="relative w-8 h-8 rounded-full bg-white/70 border border-white/80 flex items-center justify-center text-stone-700 hover:text-stone-900 hover:bg-white/90 transition-all cursor-pointer shadow-xs backdrop-blur-md"
+                className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/90 border border-white flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-white transition-all cursor-pointer shadow-2xs backdrop-blur-md"
                 title="Notifications"
               >
-                <Bell size={14} />
+                <Bell size={13} />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-4.5 px-1 rounded-full bg-slate-900 text-white text-[9px] font-black flex items-center justify-center shadow-xs border-2 border-white">
+                  <span className="absolute -top-1 -right-1 min-w-[15px] h-3.5 px-0.5 rounded-full bg-[#0052FF] text-white text-[8px] font-black flex items-center justify-center shadow-xs border border-white">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
@@ -135,13 +121,13 @@ export const StudentCyberHeader: React.FC<StudentCyberHeaderProps> = ({ onToggle
         {/* Student Avatar Initials */}
         <div
           onClick={() => navigate(isStudentLive ? '/live-student/profile' : '/student/profile')}
-          className="relative cursor-pointer group"
+          className="relative cursor-pointer group shrink-0"
           title="My Profile & Settings"
         >
-          <div className="w-8 h-8 rounded-full bg-stone-900 text-amber-50 font-black text-xs flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform ring-2 ring-white">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-900 text-white font-black text-xs flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform ring-2 ring-white">
             {studentInitials}
           </div>
-          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-amber-600 ring-2 ring-white" />
+          <span className="absolute bottom-0 right-0 w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
         </div>
 
       </div>

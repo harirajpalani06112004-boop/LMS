@@ -95,10 +95,10 @@ const FormattedMessage: React.FC<{ text: string }> = ({ text }) => {
                   </h4>
                 );
               }
-              if (line.startsWith('#### ') || line.startsWith('🔹') || line.startsWith('🔸')) {
+              if (line.startsWith('#### ')) {
                 return (
                   <h5 key={lIdx} className="font-bold text-[11px] text-foreground mt-1.5 mb-0.5">
-                    {renderInlineText(line.replace(/^(####|🔹|🔸)\s*/, ''))}
+                    {renderInlineText(line.replace(/^####\s*/, ''))}
                   </h5>
                 );
               }
@@ -172,7 +172,7 @@ export const HadescoreAITutorCore: React.FC<HadescoreAITutorCoreProps> = ({
       setMessages(prev => [...prev, {
         id: Math.random().toString(36).substring(2),
         sender: 'ai',
-        text: `⚠️ **System Notice**: ${errMsg}`,
+        text: `**System Notice**: ${errMsg}`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }]);
     }

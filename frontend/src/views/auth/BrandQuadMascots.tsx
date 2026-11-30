@@ -76,7 +76,7 @@ export const BrandQuadMascots: React.FC<BrandQuadMascotsProps> = ({ reaction }) 
   return (
     <div
       ref={containerRef}
-      className="relative w-[340px] sm:w-[370px] h-[135px] sm:h-[145px] flex items-end justify-center select-none pointer-events-none"
+      className="relative w-[280px] sm:w-[340px] md:w-[370px] h-[115px] sm:h-[135px] md:h-[145px] flex items-end justify-center select-none pointer-events-none scale-90 sm:scale-100 origin-bottom"
     >
       {/* ── Success Sparkles / Confetti Burst ── */}
       <AnimatePresence>

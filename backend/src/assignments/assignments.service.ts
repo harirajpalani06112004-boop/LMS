@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as fs from 'fs';
@@ -211,7 +211,11 @@ export class AssignmentsService {
     if (dto.due_date !== undefined) assignment.due_date = dto.due_date ? new Date(dto.due_date) : undefined;
     if (dto.max_score !== undefined) assignment.max_score = dto.max_score;
     if (dto.file_attachment !== undefined || dto.attachment !== undefined) {
-      assignment.file_attachment = dto.file_attachment || dto.attachment || '';
+      const newAtt = dto.file_attachment || dto.attachment || '';
+      if (assignment.file_attachment && assignment.file_attachment !== newAtt) {
+        await this.storageService.deleteMedia(assignment.file_attachment).catch(() => {});
+      }
+      assignment.file_attachment = newAtt;
     }
     if (dto.is_active !== undefined) assignment.is_active = dto.is_active;
     await this.assignmentRepo.save(assignment);
@@ -456,7 +460,11 @@ export class AssignmentsService {
     });
 
     if (sub) {
-      sub.file_submission = dto.file_submission || dto.file_url || sub.file_submission;
+      const newFile = dto.file_submission || dto.file_url;
+      if (newFile && sub.file_submission && newFile !== sub.file_submission) {
+        await this.storageService.deleteMedia(sub.file_submission).catch(() => {});
+      }
+      sub.file_submission = newFile || sub.file_submission;
       sub.content = (dto.content || dto.notes || sub.content || '').trim();
       sub.submitted_at = new Date();
     } else {
@@ -483,7 +491,7 @@ export class AssignmentsService {
       // non-blocking
     }
 
-    // 1. Immediately notify Assigned Staff Mentor AND Admins (in-app only - no email spam per system rule)
+    // 1. Immediately notify Assigned Staff Mentor OR Admins (in-app only - no email spam per system rule)
     try {
       const userWithProfile = await this.userRepo.findOne({
         where: { id: user.id },
@@ -496,75 +504,55 @@ export class AssignmentsService {
         ? `${mentor.first_name || ''} ${mentor.last_name || ''}`.trim() || mentor.email
         : 'Unassigned Mentor';
 
-      // 1a. In-App Notification to Assigned Mentor
-      if (mentorId) {
-        await this.notificationsService.createNotification(
-          mentorId,
-          'New Mentee Assignment Submission',
-          `Your mentee ${studentName} (${user.email}) submitted coursework for "${assignment.title}". Queued for review.`,
+      // Check whether this assignment belongs to Live Mode or Course Mode
+      const assignmentWithTrack = await this.assignmentRepo.findOne({
+        where: { id: assignment.id },
+        relations: { course: true, module: { course: true } } as any,
+      });
+      const parentCourse = assignmentWithTrack?.course || (assignmentWithTrack?.module as any)?.course;
+      const isLiveAssignment = !assignmentWithTrack?.course_id || parentCourse?.is_mentoring_track === true;
+
+      if (isLiveAssignment) {
+        // Live Mode Assignment: Assigned Staff / Mentor must evaluate manually
+        if (mentorId) {
+          await this.notificationsService.createNotification(
+            mentorId,
+            'New Live Assignment Deliverable',
+            `Your mentee ${studentName} (${user.email}) submitted coursework for live task "${assignment.title}". Please review and evaluate manually.`,
+            'assignment',
+          );
+        } else {
+          await this.notificationsService.notifyAdminsAndStaff(
+            'New Live Assignment Deliverable',
+            `Student ${studentName} (${user.email}) submitted coursework for live task "${assignment.title}". Pending Staff manual evaluation.`,
+            'assignment',
+          );
+        }
+      } else {
+        // Course Mode Assignment: Admin must evaluate manually
+        await this.notificationsService.notifyAdmins(
+          'New Course Assignment Submission',
+          `Student ${studentName} (${user.email}) submitted coursework for "${assignment.title}". Pending Admin manual evaluation.`,
           'assignment',
         );
       }
 
-      // 1b. In-App Notification to Admin
-      await this.notificationsService.notifyAdminsAndStaff(
-        'New Assignment Submission',
-        `Student ${studentName} (${user.email}) submitted coursework for "${assignment.title}". Assigned Mentor: ${mentorName}.`,
-        'assignment',
-      );
-
-      // 1c. Student in-app confirmation
+      // Student in-app confirmation
       await this.notificationsService.createNotification(
         user.id,
         `Submission Received: ${assignment.title}`,
-        `Your deliverable has been securely logged and is undergoing review. Official scores and feedback will be published soon.`,
+        `Your deliverable has been securely logged and is pending manual review. Official scores and feedback will be published once graded.`,
         'assignment',
       );
     } catch (notifErr) {
       this.logger.error('Failed to dispatch initial in-app notifications', notifErr);
     }
 
-    // 2. Automated AI Evaluation (Calculated and saved to DB for admin visibility)
-    try {
-      const resolvedContent = this.resolveSubmissionContent(savedSub.content, savedSub.file_submission);
-      const evaluation = await this.aiService.gradeAssignment({
-        assignmentTitle: assignment.title,
-        assignmentDescription: assignment.description,
-        maxScore: assignment.max_score || 100,
-        studentName,
-        submissionContent: resolvedContent,
-        fileSubmissionUrl: savedSub.file_submission || '',
-      });
-
-      savedSub.score = evaluation.score;
-      savedSub.feedback = evaluation.feedback;
-      savedSub.graded_at = new Date();
-      await this.submissionRepo.save(savedSub);
-
-      // 4. Schedule delayed result delivery (1 hour after submission)
-      const ONE_HOUR_MS = 60 * 60 * 1000;
-      setTimeout(async () => {
-        try {
-          const freshSub = await this.submissionRepo.findOne({
-            where: { id: savedSub.id },
-            relations: { student: true, assignment: true } as any,
-          });
-          if (!freshSub || freshSub.score === null) return;
-
-          await this.notificationsService.createNotification(
-            user.id,
-            `Assignment Results Published: ${assignment.title}`,
-            `Your score (${freshSub.score}/${assignment.max_score || 100}) and mentor feedback are now available.`,
-            'assignment',
-          );
-        } catch (delayedErr) {
-          this.logger.error('Delayed student assignment notification error', delayedErr);
-        }
-      }, ONE_HOUR_MS);
-
-    } catch (aiErr: any) {
-      this.logger.error(`Automated AI evaluation error: ${aiErr.message}`);
-    }
+    // Per system requirement:
+    // 1. Course Mode assignments are evaluated manually by Admin (NO AI).
+    // 2. Live Mode assignments are evaluated manually by Staff (NO AI).
+    // 3. Only Quizzes are evaluated automatically.
+    // Therefore, no automated AI grading is executed here.
 
     return {
       id: savedSub.id,
@@ -618,62 +606,32 @@ export class AssignmentsService {
   }
 
   async aiGradeSubmission(id: number, currentUser: User) {
-    const sub = await this.submissionRepo.findOne({
-      where: { id },
-      relations: { student: true, assignment: true } as any,
-    });
-    if (!sub) throw new NotFoundException('Submission not found');
-
-    const assignment = sub.assignment;
-    const student = sub.student;
-    const studentName = student
-      ? `${student.first_name || ''} ${student.last_name || ''}`.trim() || student.email
-      : 'Student';
-
-    const resolvedContent = this.resolveSubmissionContent(sub.content, sub.file_submission);
-    const evaluation = await this.aiService.gradeAssignment({
-      assignmentTitle: assignment?.title || 'Assignment',
-      assignmentDescription: assignment?.description || '',
-      maxScore: assignment?.max_score || 100,
-      studentName,
-      submissionContent: resolvedContent,
-      fileSubmissionUrl: sub.file_submission || '',
-    });
-
-    sub.score = evaluation.score;
-    sub.feedback = evaluation.feedback;
-    sub.graded_at = new Date();
-    await this.submissionRepo.save(sub);
-
-    try {
-      const graderName = `${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim() || currentUser.email;
-      await this.auditLogRepo.save({
-        user_id: currentUser.id,
-        action: `Staff Graded Assignment: ${graderName} triggered AI evaluation on submission #${sub.id} (Score: ${sub.score})`,
-        target_model: 'Assignment',
-        target_id: String(sub.id),
-      });
-    } catch {
-      // non-blocking
-    }
-
-    // Assignment emails disabled per system requirement
-
-    return {
-      message: 'Submission evaluated successfully by AI Auto-Grader',
-      id: sub.id,
-      score: sub.score,
-      feedback: sub.feedback,
-      rubric: evaluation.rubric_summary,
-    };
+    throw new ForbiddenException(
+      'Automated AI assignment evaluation is disabled per system policy. Course mode assignments must be evaluated manually by Admin, and Live mode assignments must be evaluated manually by Staff.',
+    );
   }
 
   async gradeSubmission(id: number, dto: any, user: User) {
     const sub = await this.submissionRepo.findOne({
       where: { id },
-      relations: {student:true,assignment:true} as any,
+      relations: {
+        student: true,
+        assignment: {
+          course: true,
+          module: { course: true },
+        },
+      } as any,
     });
     if (!sub) throw new NotFoundException('Submission not found');
+
+    const userRole = (user.role || '').toUpperCase();
+    const parentCourse = sub.assignment?.course || (sub.assignment?.module as any)?.course;
+    const isLiveAssignment = !sub.assignment?.course_id || parentCourse?.is_mentoring_track === true;
+
+    // Enforcement: Staff can only grade Live Mode assignments; Course Mode assignments must be graded by Admin
+    if (userRole === 'STAFF' && !isLiveAssignment) {
+      throw new ForbiddenException('Course mode assignments can only be evaluated manually by an Admin.');
+    }
 
     sub.score = dto.grade !== undefined ? dto.grade : dto.score;
     sub.feedback = dto.feedback || '';
@@ -683,17 +641,26 @@ export class AssignmentsService {
 
     try {
       const graderName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email;
+      const graderRoleLabel = userRole === 'STAFF' ? 'Staff' : 'Admin';
       await this.auditLogRepo.save({
         user_id: user.id,
-        action: `Staff Graded Assignment: ${graderName} manually graded submission #${sub.id} (Score: ${sub.score})`,
+        action: `${graderRoleLabel} Graded Assignment: ${graderName} manually graded submission #${sub.id} (Score: ${sub.score})`,
         target_model: 'Assignment',
         target_id: String(sub.id),
       });
+
+      // Instantly notify student of manual grade and feedback
+      if (sub.student_id) {
+        await this.notificationsService.createNotification(
+          sub.student_id,
+          `Assignment Graded: ${sub.assignment?.title || 'Coursework'}`,
+          `Your assignment has been manually reviewed by ${graderRoleLabel} (${graderName}). Score: ${sub.score}/${sub.assignment?.max_score || 100}. Feedback: ${sub.feedback || 'Completed.'}`,
+          'assignment',
+        );
+      }
     } catch {
       // non-blocking
     }
-
-    // Assignment emails disabled per system requirement
 
     return {
       message: 'Submission graded successfully',

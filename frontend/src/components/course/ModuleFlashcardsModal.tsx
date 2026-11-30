@@ -101,7 +101,7 @@ export const ModuleFlashcardsModal: React.FC<ModuleFlashcardsModalProps> = ({
       toast.success('Marked for more practice');
     } else {
       setMasteredIds([...masteredIds, currentCard.id]);
-      toast.success('Marked as Mastered! ⭐');
+      toast.success('Marked as Mastered!');
     }
   };
 

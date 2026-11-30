@@ -8,7 +8,7 @@ import {
   LayoutDashboard, BookOpen, Radio, 
   FileText, MessageSquare, Award,
   Settings, LogOut, Search, Plus, Star,
-  Sun, Moon, X, Sparkles, Terminal
+  Sun, Moon, X, Sparkles, Terminal, Briefcase
 } from 'lucide-react';
 import { logout } from '../../features/authSlice';
 import { useBranding } from '../../hooks/useBranding';
@@ -27,12 +27,14 @@ export const StudentCyberSidebar: React.FC<StudentCyberSidebarProps> = ({ isOpen
   const { branding } = useBranding();
 
   // Strict track separation: Course students only have course data, live students have live data
+  const isLiveRoute = location.pathname.startsWith('/live-student') || location.pathname.startsWith('/live');
+  const studentType = (user as any)?.student_type || (user as any)?.student_profile?.student_type;
+
   const isStudentLive = 
-    (user as any)?.student_type === 'LIVE_CLASS' || 
-    (user as any)?.student_type === 'LIVE' || 
+    studentType === 'LIVE_CLASS' || 
+    studentType === 'LIVE' || 
     localStorage.getItem('studentLiveMode') === 'true' ||
-    Boolean((user as any)?.enrolled_categories?.length) ||
-    location.pathname.startsWith('/live-student');
+    isLiveRoute;
 
   const handleLogout = () => {
     dispatch(logout());
@@ -63,6 +65,8 @@ export const StudentCyberSidebar: React.FC<StudentCyberSidebarProps> = ({ isOpen
         { label: 'Recorded Sessions', path: '/live-student/courses', icon: BookOpen },
         { label: 'Live Classes', path: '/live-student/meetings', icon: Radio },
         { label: 'Assignments', path: '/live-student/assignments', icon: FileText },
+        { label: 'Projects & Internship', path: '/live-student/projects', icon: Briefcase },
+        { label: 'Certificates', path: '/live-student/certificates', icon: Award },
         { label: 'Code Sandbox', path: '/live-student/sandbox', icon: Terminal },
         { label: 'Discussions & Q&A', path: '/live-student/forum', icon: MessageSquare },
       ]
@@ -70,6 +74,7 @@ export const StudentCyberSidebar: React.FC<StudentCyberSidebarProps> = ({ isOpen
         { label: 'Overview', path: '/student', icon: LayoutDashboard, exact: true },
         { label: 'Courses', path: '/student/courses', icon: BookOpen },
         { label: 'Doubt Sessions', path: '/student/meetings', icon: Radio },
+        { label: 'Projects & Internship', path: '/student/projects', icon: Briefcase },
         { label: 'Certificates', path: '/student/certificates', icon: Award },
         { label: 'Code Sandbox', path: '/student/sandbox', icon: Terminal },
         { label: 'Q&A Forum', path: '/student/forum', icon: MessageSquare },

@@ -78,6 +78,18 @@ export class MeetController {
     return this.meetService.getMeetingAttendance(+sessionId);
   }
 
+  @Get(['admin/live-logs', 'admin/live-logs/'])
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  async getAdminLiveLogs(
+    @Query('mode') mode: string = 'COURSE',
+    @Query('search') search?: string,
+  ) {
+    return this.meetService.getAdminLiveLogs(
+      (mode || 'COURSE').toUpperCase() as 'COURSE' | 'LIVE',
+      search,
+    );
+  }
+
   @Get(['admin/email-delivery', 'admin/email-delivery/'])
   @Roles('SUPER_ADMIN')
   async listEmailDelivery(@Query('sessionId') sessionId?: string) {
@@ -160,8 +172,8 @@ export class MeetController {
   // ═══════════════════════════════════════════════════════════════════════════
   @Get(['student/meetings', 'student/meetings/'])
   @Roles('STUDENT', 'STAFF', 'SUPER_ADMIN')
-  async listStudentMeetings(@CurrentUser() user: User) {
-    return this.meetService.listStudentMeetings(user);
+  async listStudentMeetings(@CurrentUser() user: User, @Query('mode') mode?: string) {
+    return this.meetService.listStudentMeetings(user, mode);
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -232,8 +244,8 @@ export class MeetController {
 
   @Get(['admin/recordings', 'admin/recordings/'])
   @Roles('SUPER_ADMIN')
-  async getAdminRecordings(@Query('search') search?: string) {
-    return this.meetService.getMeetingRecordings(search);
+  async getAdminRecordings(@Query('search') search?: string, @Query('mode') mode?: string) {
+    return this.meetService.getMeetingRecordings(search, mode);
   }
 
   @Delete(['admin/recordings/:id', 'admin/recordings/:id/'])

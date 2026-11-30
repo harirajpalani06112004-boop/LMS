@@ -121,7 +121,7 @@ export const TimestampedNotesPanel: React.FC<TimestampedNotesPanelProps> = ({
       `Exported: ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}`,
       `=============================================================\n`,
       ...notes.map((n, idx) => {
-        let block = `[#${idx + 1}] ⏱️ [${n.formattedTime}] ${n.title.toUpperCase()}\n`;
+        let block = `[#${idx + 1}] [${n.formattedTime}] ${n.title.toUpperCase()}\n`;
         block += `-------------------------------------------------------------\n`;
         block += `${n.text}\n`;
         if (n.codeSnippet) {

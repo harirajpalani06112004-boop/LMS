@@ -12,7 +12,7 @@ import {
   LogOut, UserCheck, Film, Crown, Settings,
   X, Home, FileText, MessageSquare, Menu,
   HelpCircle, BarChart2, Mail, Calendar, FileEdit,
-  MoreVertical, User, ChevronRight, Terminal, ShieldCheck,
+  MoreVertical, User, ChevronRight, Terminal, ShieldCheck, Briefcase,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -22,7 +22,10 @@ interface SidebarProps {
   setIsCollapsed?: (collapsed: boolean | ((prev: boolean) => boolean)) => void;
 }
 
-const ROOT_EMAIL = 'hadescore.apex.technologies@gmail.com';
+const ROOT_EMAILS = [
+  'hadescore.apex.technologies@gmail.com',
+  'harirajhadescoretech@gmail.com',
+];
 
 /* ─── Default admin colour tokens (Strictly preserved for Admin, 100% untouched) ─── */
 const DEFAULT_C = {
@@ -77,7 +80,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const isRoot = user?.role === 'SUPER_ADMIN' &&
-    user?.email?.toLowerCase().trim() === ROOT_EMAIL;
+    ROOT_EMAILS.includes(user?.email?.toLowerCase().trim() || '');
 
 
 
@@ -161,6 +164,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       { label: 'Live Classes',             path: '/staff/meet',            icon: Video       },
       { label: 'Recorded Sessions',        path: '/staff/recordings',      icon: Film        },
       { label: 'Assignments',              path: '/staff/live-assignments',icon: FileEdit   },
+      { label: 'Projects & Internship',    path: '/staff/projects',        icon: Briefcase   },
       { label: 'Discussions & Q&A',        path: '/staff/forum',           icon: MessageSquare },
     ];
 
@@ -173,6 +177,8 @@ const Sidebar: React.FC<SidebarProps> = ({
       { label: 'Live Classes',             path: '/admin/live/meet',             icon: Video       },
       { label: 'Recorded Sessions',        path: '/admin/live/recordings',       icon: Film        },
       { label: 'Assignments',              path: '/admin/live/assignments',      icon: FileEdit    },
+      { label: 'Projects & Internship',    path: '/admin/live/projects',         icon: Briefcase   },
+      { label: 'Certificates',             path: '/admin/live/certificates',     icon: Award       },
       { label: 'Discussions & Q&A',        path: '/admin/live/forum',            icon: MessageSquare },
     ];
 
@@ -184,6 +190,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       { label: 'Doubt Clearing Sessions',  path: '/admin/course/meet',           icon: Video       },
       { label: 'Quizzes',                  path: '/admin/course/quizzes',        icon: HelpCircle  },
       { label: 'Assignments',              path: '/admin/course/assignments',    icon: FileCheck   },
+      { label: 'Projects & Internship',    path: '/admin/course/projects',       icon: Briefcase   },
       { label: 'Certificates',             path: '/admin/course/certificates',   icon: Award       },
       { label: 'Discussions & Q&A',        path: '/admin/course/forum',          icon: MessageSquare },
       { label: 'Analytics & Reports',      path: '/admin/course/reports',        icon: BarChart2   },
@@ -237,7 +244,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         className={`
           fixed top-0 bottom-0 left-0 z-40 flex flex-col select-none
           transition-all duration-300 ease-in-out
-          ${isCollapsed ? 'w-[64px]' : 'w-[248px]'}
+          ${isCollapsed ? 'w-[280px] md:w-[64px]' : 'w-[280px] md:w-[248px]'}
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}
         style={{
@@ -253,19 +260,43 @@ const Sidebar: React.FC<SidebarProps> = ({
           {/* Collapse toggle / Logo */}
           <div className="flex items-center gap-3 min-w-0 flex-1">
             {isCollapsed ? (
-              /* Clickable Logo button when collapsed */
-              <button
-                onClick={toggleCollapse}
-                className="h-10 w-10 rounded-xl flex items-center justify-center cursor-pointer transition-all hover:scale-105 active:scale-95 mx-auto"
-                title="HADESCORE - Expand sidebar"
-              >
-                <img
-                  src={branding.logo_url || '/logo.png?v=4'}
-                  alt="HADESCORE"
-                  className="h-8 w-8 object-contain"
-                  onError={(e) => { (e.target as HTMLImageElement).src = '/logo.png?v=4'; }}
-                />
-              </button>
+              <>
+                {/* Desktop Collapsed Logo button */}
+                <button
+                  onClick={toggleCollapse}
+                  className="hidden md:flex h-10 w-10 rounded-xl items-center justify-center cursor-pointer transition-all hover:scale-105 active:scale-95 mx-auto"
+                  title="HADESCORE - Expand sidebar"
+                >
+                  <img
+                    src={branding.logo_url || '/logo.png?v=4'}
+                    alt="HADESCORE"
+                    className="h-8 w-8 object-contain"
+                    onError={(e) => { (e.target as HTMLImageElement).src = '/logo.png?v=4'; }}
+                  />
+                </button>
+                {/* Mobile Drawer Full Header (always visible on mobile even if desktop is collapsed) */}
+                <div className="flex md:hidden items-center gap-3 min-w-0">
+                  <div className="h-11 w-11 flex items-center justify-center shrink-0">
+                    <img
+                      src={branding.logo_url || '/logo.png?v=4'}
+                      alt={branding.title || 'Brand'}
+                      className="h-11 w-11 object-contain drop-shadow-sm"
+                      onError={(e) => { (e.target as HTMLImageElement).src = '/logo.png?v=4'; }}
+                    />
+                  </div>
+                  <div className="min-w-0 flex flex-col justify-center">
+                    <h2
+                      className="font-display font-black text-lg tracking-wider uppercase truncate leading-tight"
+                      style={{ color: isStaff ? '#ffffff' : '#0f172a' }}
+                    >
+                      {branding.title || 'HADESCORE'}
+                    </h2>
+                    <p className="text-[11px] font-bold truncate mt-0.5" style={{ color: isStaff ? '#34d399' : '#009e86' }}>
+                      {branding.subtitle || 'Learn • Build • Grow'}
+                    </p>
+                  </div>
+                </div>
+              </>
             ) : (
               /* Logo & Brand Name when expanded */
               <div className="flex items-center gap-3 min-w-0">
@@ -317,7 +348,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* ── NAV ITEMS ── */}
-        <nav className="flex-1 px-2 py-3 overflow-y-auto space-y-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+        <nav className={`flex-1 px-2 py-3 space-y-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${isCollapsed ? 'overflow-y-auto md:overflow-visible' : 'overflow-y-auto'}`}>
           {allMenuItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
@@ -326,12 +357,13 @@ const Sidebar: React.FC<SidebarProps> = ({
                 key={item.label}
                 to={item.path}
                 onClick={() => { if (window.innerWidth < 768) setSidebarOpen(false); }}
-                title={isCollapsed ? item.label : undefined}
-                className="relative flex items-center gap-3 px-2.5 py-2 rounded-[10px] text-[13px] font-medium transition-all duration-150 group"
+                title={item.label}
+                className={`relative flex items-center gap-3 px-2.5 py-2 rounded-[10px] text-[13px] font-medium transition-all duration-150 group z-10 hover:z-50 ${
+                  isCollapsed ? 'md:justify-center' : ''
+                }`}
                 style={{
                   background:   active ? C.activeBg  : 'transparent',
                   color:        active ? C.activeText : C.textMuted,
-                  justifyContent: isCollapsed ? 'center' : undefined,
                 }}
                 onMouseEnter={e => {
                   if (!active) (e.currentTarget as HTMLElement).style.background = C.hoverBg;
@@ -345,17 +377,17 @@ const Sidebar: React.FC<SidebarProps> = ({
                   strokeWidth={active ? 2.5 : 1.8}
                   style={{ color: active ? C.activeText : C.textMuted, flexShrink: 0 }}
                 />
-                {!isCollapsed && (
-                  <span className="truncate">{item.label}</span>
-                )}
+                <span className={`truncate ${isCollapsed ? 'md:hidden' : 'inline'}`}>{item.label}</span>
 
-                {/* Collapsed tooltip */}
+                {/* Collapsed tooltip on desktop only */}
                 {isCollapsed && (
                   <span
-                    className="absolute left-full ml-3 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50"
-                    style={{ background: C.activeBg, color: '#fff' }}
+                    className="hidden md:flex absolute left-full ml-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shadow-xl opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 pointer-events-none z-50 items-center gap-1.5"
+                    style={{ background: isStaff ? '#06322b' : '#0f172a', color: '#fff', border: '1px solid rgba(255,255,255,0.1)' }}
                   >
-                    {item.label}
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${active ? 'bg-emerald-400' : 'bg-slate-400'}`} />
+                    <span>{item.label}</span>
+                    <div className="absolute right-full top-1/2 -translate-y-1/2 border-solid border-r-[6px] border-y-transparent border-y-[5px] border-l-0" style={{ borderRightColor: isStaff ? '#06322b' : '#0f172a' }} />
                   </span>
                 )}
               </Link>
@@ -404,24 +436,52 @@ const Sidebar: React.FC<SidebarProps> = ({
           {/* ── USER PROFILE ── */}
           <div className="relative" ref={profileMenuRef}>
             {isCollapsed ? (
-              <button
-                onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                className="relative flex items-center justify-center w-full py-2 rounded-[10px] transition-all cursor-pointer group"
-                style={{ color: C.textMuted }}
-                onMouseEnter={e => (e.currentTarget.style.background = C.hoverBg)}
-                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-              >
-                <div
-                  className="h-7 w-7 rounded-full flex items-center justify-center text-white text-[10px] font-black"
-                  style={{ background: C.brandTeal }}
+              <>
+                {/* Desktop Collapsed Profile Icon */}
+                <button
+                  onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
+                  className="hidden md:flex relative items-center justify-center w-full py-2 rounded-[10px] transition-all cursor-pointer group"
+                  style={{ color: C.textMuted }}
+                  onMouseEnter={e => (e.currentTarget.style.background = C.hoverBg)}
+                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                 >
-                  {getInitials(userName, 'HM')}
-                </div>
-                <span className="absolute left-full ml-3 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50"
-                  style={{ background: C.activeBg, color: '#fff' }}>
-                  {userName}
-                </span>
-              </button>
+                  <div
+                    className="h-7 w-7 rounded-full flex items-center justify-center text-white text-[10px] font-black"
+                    style={{ background: C.brandTeal }}
+                  >
+                    {getInitials(userName, 'HM')}
+                  </div>
+                  <span className="absolute left-full ml-3 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50"
+                    style={{ background: C.activeBg, color: '#fff' }}>
+                    {userName}
+                  </span>
+                </button>
+
+                {/* Mobile Drawer Full Profile (always shows full details on mobile) */}
+                <button
+                  onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
+                  className="flex md:hidden w-full items-center gap-2.5 px-2.5 py-2 rounded-[10px] transition-all cursor-pointer text-left"
+                  style={{ color: C.textMuted }}
+                  onMouseEnter={e => (e.currentTarget.style.background = C.hoverBg)}
+                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                >
+                  <div
+                    className="h-7 w-7 rounded-full flex items-center justify-center text-white text-[10px] font-black shrink-0"
+                    style={{ background: C.brandTeal }}
+                  >
+                    {getInitials(userName, 'HM')}
+                  </div>
+                  <div className="flex-1 min-w-0 text-left">
+                    <p className="text-[12px] font-semibold truncate leading-tight" style={{ color: C.textPrimary }}>
+                      {userName}
+                    </p>
+                    <p className="text-[10px] truncate mt-0.5" style={{ color: C.textFaint }}>
+                      {userRoleDisplay}
+                    </p>
+                  </div>
+                  <MoreVertical size={14} style={{ color: C.textFaint, flexShrink: 0 }} />
+                </button>
+              </>
             ) : (
               <button
                 onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
@@ -452,7 +512,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             {profileDropdownOpen && (
               <div
                 className={`absolute z-[100] rounded-2xl p-2 animate-scale-up shadow-2xl
-                  ${isCollapsed ? 'left-full bottom-0 ml-2 w-52' : 'bottom-full mb-2 left-0 right-0'}`}
+                  ${isCollapsed ? 'bottom-full mb-2 left-0 right-0 md:bottom-0 md:left-full md:ml-2 md:w-52' : 'bottom-full mb-2 left-0 right-0'}`}
                 style={{
                   background: isStaff ? '#06322b' : '#fff',
                   border: isStaff ? '1px solid rgba(255,255,255,0.14)' : `1px solid ${C.border}`,

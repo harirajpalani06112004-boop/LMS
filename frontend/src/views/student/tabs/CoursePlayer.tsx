@@ -8,7 +8,7 @@ import {
   HelpCircle, Upload, Download, Trash2, 
   FileText, Award, BookOpen, Bookmark, Edit3,
   ClipboardList, Loader2, X, AlertCircle, Layers, CheckCircle2,
-  Bot, Lightbulb, Lock, Play, Clock, Star, Sparkles, RotateCcw, Trophy
+  Bot, Lightbulb, Lock, Play, Clock, Star, Sparkles, RotateCcw, Trophy, Paperclip, ArrowRight
 } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import { HadescoreAITutorCore } from '../../../components/HadescoreAITutorCore';
@@ -118,7 +118,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
   const [notes, setNotes] = useState('');
   const [submittingFile, setSubmittingFile] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<'content' | 'attachments' | 'study-notes' | 'bookmarks'>('content');
+  const [activeTab, setActiveTab] = useState<'content' | 'study-notes' | 'bookmarks'>('content');
   const [rightPanelTab, setRightPanelTab] = useState<'playlist' | 'ai-tutor'>('playlist');
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
 
@@ -346,13 +346,31 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
     return { moduleLockStatus: modLockMap, lessonLockStatus: lesLockMap, quizLockStatus: quizLockMap, assignmentLockStatus: assignLockMap };
   }, [modules, lessons, courseQuizzes, assignments, quizAttempts, submissions, isLiveStudent]);
 
-  // Auto-select first uncompleted unlocked lesson
+  // Auto-select resume lesson from saved progress or first uncompleted unlocked lesson
   useEffect(() => {
     if (lessons.length > 0 && !activeLesson && !activeQuiz && !activeAssignment) {
+      try {
+        const stored = localStorage.getItem('hadescore_last_watched');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed && Number(parsed.course_id) === Number(course.id) && parsed.lesson_id) {
+            const resumeLes = lessons.find(l => Number(l.id) === Number(parsed.lesson_id));
+            if (resumeLes && !lessonLockStatus[resumeLes.id]?.isLocked) {
+              const withResume = { 
+                ...resumeLes, 
+                resume_time: parsed.current_time && parsed.current_time > 0 ? parsed.current_time : (resumeLes.resume_time || 0) 
+              };
+              setActiveLesson(withResume);
+              return;
+            }
+          }
+        }
+      } catch (e) {}
+
       const nextUnlocked = lessons.find(l => !l.completed && !lessonLockStatus[l.id]?.isLocked);
       setActiveLesson(nextUnlocked || lessons[0]);
     }
-  }, [lessons, lessonLockStatus, activeLesson, activeQuiz, activeAssignment]);
+  }, [lessons, lessonLockStatus, activeLesson, activeQuiz, activeAssignment, course.id]);
 
   // Quiz timer count down
   useEffect(() => {
@@ -408,10 +426,26 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
     if (duration > 1) {
       setVideoDuration(duration);
     }
+
+    // Persist real-time progress for Instant Resume Playback on Dashboard
+    if (Math.floor(currentTime) % 4 === 0) {
+      try {
+        localStorage.setItem('hadescore_last_watched', JSON.stringify({
+          course_id: course.id,
+          course_title: course.title,
+          lesson_id: activeLesson.id,
+          lesson_title: activeLesson.title,
+          current_time: currentTime,
+          duration: duration,
+          completed: Boolean(activeLesson.completed),
+          updated_at: Date.now()
+        }));
+      } catch {}
+    }
     
     // Auto-mark complete when reaching near the end (>= 90% or remaining <= 3s) (Only for Course Mode Students)
     if (!isLiveStudent && duration > 4 && (pct >= 90 || duration - currentTime <= 3) && !activeLesson.completed) {
-      toast.success('Marked as completed! 🎉 Next lesson unlocked!', { id: `lesson-complete-${activeLesson.id}` });
+      toast.success('Marked as completed! Next lesson unlocked!', { id: `lesson-complete-${activeLesson.id}` });
       setActiveLesson(prev => prev ? { ...prev, completed: true } : null);
       queryClient.setQueryData(['lessons', course.id], (old: any) => 
         (old || []).map((l: any) => l.id === activeLesson?.id ? { ...l, completed: true } : l)
@@ -492,7 +526,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
         }
       }, 500);
     } else {
-      toast.success('Congratulations! You completed all lessons in this course! 🏆');
+      toast.success('Congratulations! You completed all lessons in this course!');
       setShowCompletionModal(true);
     }
   };
@@ -535,7 +569,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
   const handleVideoEnded = () => {
     if (!activeLesson) return;
     if (!isLiveStudent && !activeLesson.completed) {
-      toast.success('Marked as completed! 🎉 Next lesson unlocked!', { id: `lesson-complete-${activeLesson.id}` });
+      toast.success('Marked as completed! Next lesson unlocked!', { id: `lesson-complete-${activeLesson.id}` });
       setActiveLesson(prev => prev ? { ...prev, completed: true } : null);
       queryClient.setQueryData(['lessons', course.id], (old: any) => 
         (old || []).map((l: any) => l.id === activeLesson?.id ? { ...l, completed: true } : l)
@@ -593,7 +627,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
   const handleSelectLesson = (lesson: Lesson) => {
     const lockInfo = lessonLockStatus[lesson.id];
     if (!isLiveStudent && (lockInfo?.isLocked || lesson.locked)) {
-      toast.error(lockInfo?.lockReason || '🔒 This lesson is currently locked. Complete previous lessons first to unlock!', {
+      toast.error(lockInfo?.lockReason || 'This lesson is currently locked. Complete previous lessons first to unlock!', {
         id: `locked-lesson-${lesson.id}`
       });
       return;
@@ -676,7 +710,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
       setAiMessages(prev => [...prev, {
         id: Math.random().toString(36).substring(2),
         sender: 'ai',
-        text: `⚠️ **Error:** ${errMsg}`,
+        text: `**Error:** ${errMsg}`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }]);
     }
@@ -765,7 +799,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
       queryClient.invalidateQueries({ queryKey: ['courses-list'] });
 
       if (isPassed) {
-        toast.success(`🎉 Checkpoint Cleared! Score: ${finalScore}% (Target: ${targetScore}%)`);
+        toast.success(`Checkpoint Cleared! Score: ${finalScore}% (Target: ${targetScore}%)`);
       } else {
         toast.error(`Checkpoint score: ${finalScore}% (Pass Target: ${targetScore}%). Please review your answers.`);
       }
@@ -812,6 +846,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
     if (!file) return;
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('folder', `courses/${course.title}/submissions`);
     setSubmittingFile(true);
     try {
       const res = await api.post('core/upload/', formData, {
@@ -919,9 +954,10 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
                         setActiveQuiz(null);
                         if (lessons.length > 0) setActiveLesson(activeLesson || lessons[0]);
                       }} 
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-600 hover:text-slate-900 font-bold hover:bg-slate-100 transition-all cursor-pointer flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-600 hover:text-slate-900 font-bold hover:bg-slate-100 transition-all cursor-pointer flex items-center gap-1.5"
                     >
-                      {isLiveStudent ? 'Back to Session ▶' : 'Back to Lesson ▶'}
+                      <Play size={11} className="shrink-0 text-slate-500" />
+                      <span>{isLiveStudent ? 'Back to Session' : 'Back to Lesson'}</span>
                     </button>
                   </div>
 
@@ -1048,9 +1084,10 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
                           setActiveQuiz(null);
                           if (lessons.length > 0) setActiveLesson(activeLesson || lessons[0]);
                         }}
-                        className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-100 transition-all cursor-pointer"
+                        className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-100 transition-all cursor-pointer flex items-center gap-1.5"
                       >
-                        {isLiveStudent ? 'Back to Session ▶' : 'Back to Lesson ▶'}
+                        <Play size={11} className="shrink-0 text-slate-500" />
+                        <span>{isLiveStudent ? 'Back to Session' : 'Back to Lesson'}</span>
                       </button>
                       {isPassed && (
                         <button 
@@ -1059,9 +1096,10 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
                             setActiveQuiz(null);
                             handleNextItem();
                           }} 
-                          className="px-5 py-2.5 bg-emerald-600 text-white font-bold rounded-xl text-xs hover:bg-emerald-700 shadow-sm transition-all cursor-pointer flex items-center gap-1"
+                          className="px-5 py-2.5 bg-emerald-600 text-white font-bold rounded-xl text-xs hover:bg-emerald-700 shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
                         >
-                          <span>{isLiveStudent ? 'Next Session ▶' : 'Next Lesson ▶'}</span>
+                          <span>{isLiveStudent ? 'Next Session' : 'Next Lesson'}</span>
+                          <ArrowRight size={13} className="shrink-0" />
                         </button>
                       )}
                     </div>
@@ -1338,6 +1376,9 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
                     }}
                     playbackSpeed={playbackSpeed}
                     onSpeedChange={setPlaybackSpeed}
+                    onNextLesson={autoPlayNextItem ? handleNextItem : undefined}
+                    hasNextLesson={Boolean(autoPlayNextItem)}
+                    nextLessonTitle={autoPlayNextItem?.title}
                   />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground gap-4">
@@ -1421,14 +1462,54 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
                 </div>
               </div>
 
+              {/* Prominent Slides & Guides Bar (Directly Below Video Action Bar) */}
+              {(activeLesson.pdf_ppt_url || activeLesson.zip_source_url) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 px-4 rounded-2xl bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-sky-500/10 border border-blue-500/20 shadow-xs">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-blue-500/15 text-primary flex items-center justify-center shrink-0">
+                      <FileText size={16} />
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold text-foreground">Slides & Lesson Guides</span>
+                      <p className="text-[10px] text-muted-foreground">Download lecture presentation slides and project resources</p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeLesson.pdf_ppt_url && (
+                      <button
+                        type="button"
+                        onClick={() => downloadFileDirectly(activeLesson.pdf_ppt_url!, `${activeLesson.title || 'Lesson'}_Slides.pdf`)}
+                        className="px-3 py-1.5 rounded-xl bg-card hover:bg-primary text-foreground hover:text-primary-foreground border border-border hover:border-primary text-xs font-bold transition-all flex items-center gap-2 cursor-pointer active:scale-95 group shadow-2xs"
+                      >
+                        <FileText size={13} className="text-primary group-hover:text-primary-foreground transition-colors" />
+                        <span>Presentation Slides</span>
+                        <Download size={12} className="text-muted-foreground group-hover:text-primary-foreground ml-0.5" />
+                      </button>
+                    )}
+
+                    {activeLesson.zip_source_url && (
+                      <button
+                        type="button"
+                        onClick={() => downloadFileDirectly(activeLesson.zip_source_url!, `${activeLesson.title || 'Lesson'}_SourceCode.zip`)}
+                        className="px-3 py-1.5 rounded-xl bg-card hover:bg-indigo-600 text-foreground hover:text-white border border-border hover:border-indigo-600 text-xs font-bold transition-all flex items-center gap-2 cursor-pointer active:scale-95 group shadow-2xs"
+                      >
+                        <Paperclip size={13} className="text-indigo-500 group-hover:text-white transition-colors" />
+                        <span>Practice Code (.zip)</span>
+                        <Download size={12} className="text-muted-foreground group-hover:text-white ml-0.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Lesson Info Tabs Drawer */}
               <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-4">
                 <div className="flex flex-wrap gap-2 border-b border-border/50 pb-3">
                   {[
                     { id: 'content', label: 'Lesson Content', icon: BookOpen },
-                    { id: 'attachments', label: 'Slides & Guides', icon: FileText },
-                    { id: 'bookmarks', label: 'Saved Bookmarks', icon: Bookmark },
-                    { id: 'study-notes', label: 'Lesson Study Notes', icon: Edit3 }
+                    { id: 'study-notes', label: 'Lesson Study Notes', icon: Edit3 },
+                    { id: 'bookmarks', label: 'Saved Bookmarks', icon: Bookmark }
                   ].map(tab => (
                     <button
                       key={tab.id}
@@ -1446,34 +1527,6 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
                     <div className="prose prose-sm max-w-none">
                       <h4 className="text-sm font-extrabold text-foreground mb-2">{activeLesson.title}</h4>
                       <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">{activeLesson.content || 'No text content listed for this lesson.'}</p>
-                    </div>
-                  )}
-
-                  {activeTab === 'attachments' && (
-                    <div className="flex flex-col gap-2">
-                      {activeLesson.pdf_ppt_url && (
-                        <button 
-                          type="button"
-                          onClick={() => downloadFileDirectly(activeLesson.pdf_ppt_url!, `${activeLesson.title || 'Lesson'}_Slides.pdf`)}
-                          className="flex items-center gap-2 p-2.5 bg-muted/20 border border-border rounded-xl font-semibold hover:bg-muted/40 transition-all text-left cursor-pointer"
-                        >
-                          <FileText size={14} className="text-primary shrink-0" />
-                          <span>Slide Deck Presentation Slides</span>
-                        </button>
-                      )}
-                      {activeLesson.zip_source_url && (
-                        <button 
-                          type="button"
-                          onClick={() => downloadFileDirectly(activeLesson.zip_source_url!, `${activeLesson.title || 'Lesson'}_Source.zip`)}
-                          className="flex items-center gap-2 p-2.5 bg-muted/20 border border-border rounded-xl font-semibold hover:bg-muted/40 transition-all text-left cursor-pointer"
-                        >
-                          <Download size={14} className="text-primary shrink-0" />
-                          <span>Core Resource files (.zip template)</span>
-                        </button>
-                      )}
-                      {!activeLesson.pdf_ppt_url && !activeLesson.zip_source_url && (
-                        <p className="text-[11px] italic text-muted-foreground">No downloadable files attached to this module lesson.</p>
-                      )}
                     </div>
                   )}
 
@@ -1615,14 +1668,14 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
                       <h4 
                         className={`text-[11px] font-black uppercase tracking-wider border-l-2 pl-2.5 py-1.5 rounded-r-xl flex items-center justify-between border ${
                           isModLocked
-                            ? 'text-slate-500 border-l-amber-500/70 bg-amber-50/40 border-amber-200/40'
-                            : 'text-slate-800 border-l-teal-500 bg-slate-50/90 border-slate-200/40'
+                            ? 'text-stone-500 border-l-stone-400 bg-stone-50/60 border-stone-200/60'
+                            : 'text-stone-900 border-l-amber-500 bg-amber-50/40 border-amber-200/40'
                         }`}
                         title={isModLocked ? (modLock?.lockReason || 'Module locked') : undefined}
                       >
                         <span className="truncate pr-2">{mod.title}</span>
                         {isModLocked ? (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-bold text-amber-700 bg-amber-100/80 px-1.5 py-0.5 rounded-full shrink-0">
+                          <span className="inline-flex items-center gap-1 text-[9px] font-bold text-stone-600 bg-stone-200/80 px-1.5 py-0.5 rounded-full shrink-0">
                             <Lock size={9} />
                             <span>Locked</span>
                           </span>
@@ -1641,18 +1694,26 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
                               title={buttonLocked ? (lesLock?.lockReason || 'Locked') : les.title}
                               className={`w-full text-left p-2.5 rounded-xl text-[11px] flex items-center gap-2.5 border transition-all ${
                                 isCurrent 
-                                  ? 'bg-teal-50 border-teal-300 text-teal-900 font-bold shadow-xs' 
+                                  ? 'bg-amber-500/10 border-amber-500/40 text-stone-900 font-bold shadow-xs' 
                                   : buttonLocked 
-                                  ? 'opacity-45 cursor-not-allowed border-transparent text-slate-400 bg-slate-50/50' 
-                                  : 'hover:bg-slate-100/70 border-transparent text-slate-700 cursor-pointer'
+                                  ? 'opacity-45 cursor-not-allowed border-transparent text-stone-400 bg-stone-50/50' 
+                                  : 'hover:bg-amber-50/50 border-transparent text-stone-700 cursor-pointer'
                               }`}
                             >
-                              <span className="font-mono text-[10px] text-slate-400 w-4 shrink-0">{i + 1}.</span>
+                              <span className="font-mono text-[10px] text-stone-400 w-4 shrink-0">{i + 1}.</span>
                               <span className="truncate flex-1 font-semibold">{les.title}</span>
                               {!isLiveStudent && les.completed ? (
-                                <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />
+                                <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-emerald-800 bg-emerald-100/90 px-2 py-0.5 rounded-full border border-emerald-300/60 shrink-0">
+                                  <CheckCircle2 size={10} className="text-emerald-700" />
+                                  <span>Completed</span>
+                                </span>
+                              ) : isCurrent ? (
+                                <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-full border border-amber-300/80 shrink-0 animate-pulse">
+                                  <Play size={8} className="fill-amber-700 text-amber-700" />
+                                  <span>Watching</span>
+                                </span>
                               ) : buttonLocked ? (
-                                <Lock size={10} className="shrink-0 text-slate-400" />
+                                <Lock size={10} className="shrink-0 text-stone-400" />
                               ) : null}
                             </button>
                           );

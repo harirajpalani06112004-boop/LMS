@@ -6,39 +6,26 @@ import { store } from './store';
 import AppRoutes from './routes/AppRoutes';
 import { Toaster } from 'react-hot-toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: true,
       refetchOnMount: true,
-      retry: (failureCount, error: any) => {
-        if (error?.response?.status === 401 || error?.response?.status === 403) return false;
+      retry: (failureCount: number, error: unknown) => {
+        const err = error as { response?: { status?: number } };
+        if (err?.response?.status === 401 || err?.response?.status === 403) return false;
         return failureCount < 1;
       },
       staleTime: 4000, // 4 Seconds - Instant UI cache delivery with immediate background sync
       gcTime: 1000 * 60 * 60, // 1 Hour cache retention
-      placeholderData: (previousData: any) => previousData, // Eliminates full page reloads and UI flicker
+      placeholderData: <T,>(previousData: T) => previousData, // Eliminates full page reloads and UI flicker
     },
   },
 });
 
 export default function App() {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
-    return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-[#f8fbff]">
-        <div className="h-8 w-8 border-4 border-cyan-500/20 border-t-cyan-500 rounded-full animate-spin" />
-      </div>
-    );
-  }
-
   return (
     <Provider store={store}>
       <QueryClientProvider client={queryClient}>

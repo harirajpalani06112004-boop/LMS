@@ -28,15 +28,6 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              document.documentElement.classList.add('dark');
-            `,
-          }}
-        />
-      </head>
       <body className="min-h-screen bg-background text-foreground antialiased selection:bg-emerald-500/25 selection:text-emerald-400">
         {children}
       </body>

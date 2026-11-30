@@ -20,7 +20,7 @@ export const VideoAnalyticsHeatmap: React.FC<VideoAnalyticsHeatmapProps> = ({
   const heatmapSegments = [
     { time: '01:00', density: 35, label: 'Intro' },
     { time: '02:30', density: 45, label: 'Setup' },
-    { time: '04:15', density: 92, label: 'Core Logic (High Replay 🔥)' },
+    { time: '04:15', density: 92, label: 'Core Logic (High Replay)' },
     { time: '05:45', density: 88, label: 'Hook Syntax' },
     { time: '07:20', density: 60, label: 'State Sync' },
     { time: '09:00', density: 72, label: 'Async Handling' },

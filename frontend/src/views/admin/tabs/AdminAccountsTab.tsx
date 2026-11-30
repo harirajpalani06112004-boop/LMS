@@ -10,7 +10,15 @@ import {
 import toast from 'react-hot-toast';
 import { formatDisplayDate } from '../../../utils/dateTimeUtils';
 
-const ROOT_EMAIL = 'hadescore.apex.technologies@gmail.com';
+const ROOT_EMAILS = [
+  'hadescore.apex.technologies@gmail.com',
+  'harirajhadescoretech@gmail.com',
+];
+
+const isRootEmail = (email?: string): boolean => {
+  if (!email) return false;
+  return ROOT_EMAILS.includes(email.toLowerCase().trim());
+};
 
 interface AdminUser {
   id: number;
@@ -37,7 +45,7 @@ export const AdminAccountsTab: React.FC = () => {
   const { data: admins = [], isLoading } = useQuery<AdminUser[]>({
     queryKey: ['admin-manager'],
     queryFn: async () => { const res = await api.get('users/admin-manager/'); return res.data; },
-    enabled: user?.email === ROOT_EMAIL,
+    enabled: isRootEmail(user?.email),
   });
 
   const createMutation = useMutation({
@@ -107,7 +115,7 @@ export const AdminAccountsTab: React.FC = () => {
     toast.success('Copied!');
   };
 
-  if (user?.email?.toLowerCase().trim() !== ROOT_EMAIL) {
+  if (!isRootEmail(user?.email)) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-4 text-center">
         <Lock size={40} className="text-destructive opacity-60" />

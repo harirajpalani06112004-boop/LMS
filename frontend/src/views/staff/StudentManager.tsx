@@ -375,7 +375,7 @@ const StudentManager: React.FC = () => {
       {/* Directory Table */}
       <div className="rounded-2xl glass-panel p-6 shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+          <table className="min-w-[700px] w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-border text-muted-foreground uppercase font-semibold">
                 <th className="py-3 px-4">Student Profile</th>
@@ -585,20 +585,8 @@ const StudentManager: React.FC = () => {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <div className="flex justify-between items-center mb-1">
+                    <div className="mb-1">
                       <label className="block font-semibold text-muted-foreground">Credentials Password <span className="text-muted-foreground/60 text-xs font-normal">(Optional)</span></label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const generated = 'hades' + Math.floor(1000 + Math.random() * 9000);
-                          setPassword(generated);
-                          setShowEnrollPassword(true);
-                          toast.success(`Generated password: ${generated}`);
-                        }}
-                        className="text-[11px] text-primary hover:underline font-bold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Sparkles size={11} /> Auto Generate
-                      </button>
                     </div>
                     <div className="relative">
                       <input 
@@ -735,6 +723,7 @@ const StudentManager: React.FC = () => {
                                     if (!file) return;
                                     const formData = new FormData();
                                     formData.append('file', file);
+                                    formData.append('folder', 'certificates/issued');
                                     try {
                                       setUploadingCertCourseId(course.id);
                                       const uploadRes = await api.post('core/upload/', formData, {
@@ -978,6 +967,7 @@ const StudentManager: React.FC = () => {
                                     if (!file) return;
                                     const formData = new FormData();
                                     formData.append('file', file);
+                                    formData.append('folder', 'certificates/issued');
                                     try {
                                       setUploadingCertCourseId(course.id);
                                       const uploadRes = await api.post('core/upload/', formData, {

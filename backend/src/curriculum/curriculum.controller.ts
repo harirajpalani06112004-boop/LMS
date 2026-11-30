@@ -29,6 +29,17 @@ export class CurriculumController {
     return this.curriculumService.listModules(courseId ? +courseId : undefined);
   }
 
+  @UseGuards(RolesGuard)
+  @Roles('SUPER_ADMIN', 'ADMIN', 'STAFF')
+  @Post(['modules/reorder', 'modules/reorder/'])
+  async reorderModules(
+    @Body() dto: { courseId: number; moduleOrders: { id: number; order: number }[] },
+    @CurrentUser() user: User,
+    @Ip() ip: string,
+  ) {
+    return this.curriculumService.reorderModules(+dto.courseId, dto.moduleOrders, user, ip);
+  }
+
   @Get(['modules/:id', 'modules/:id/'])
   async getModule(@Param('id') id: string) {
     return this.curriculumService.getModule(+id);

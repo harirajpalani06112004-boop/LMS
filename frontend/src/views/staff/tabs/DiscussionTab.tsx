@@ -343,13 +343,13 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
             </span>
           </div>
           <div className="relative">
-            <Search className="absolute left-3 top-2.5 text-muted-foreground" size={14} />
+            <Search className="absolute left-3.5 top-2.5 text-muted-foreground pointer-events-none" size={14} />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search student or question..."
-              className="w-full h-9 pl-9 pr-3 rounded-xl bg-white dark:bg-muted border border-border text-xs outline-none focus:border-emerald-600 font-medium"
+              className="w-full h-9 pl-10 pr-3 rounded-xl bg-white dark:bg-muted border border-border text-xs outline-none focus:border-emerald-600 font-medium"
             />
           </div>
         </div>
@@ -371,12 +371,12 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
                 onClick={() => setSelectedStudentPostId(post.id)}
                 className={`p-3 px-3.5 flex items-start gap-3 cursor-pointer transition-all ${
                   isSelected 
-                    ? 'bg-[#F4ECE3] border-l-4 border-[#8C6D52]' 
+                    ? 'bg-[#eff6ff] border-l-4 border-[#0052FF]' 
                     : 'hover:bg-muted/40'
                 }`}
               >
                 <div className="relative shrink-0">
-                  <div className="w-10 h-10 rounded-full bg-[#8C6D52] text-white font-bold flex items-center justify-center text-sm shadow-2xs">
+                  <div className="w-10 h-10 rounded-full bg-[#0052FF] text-white font-bold flex items-center justify-center text-sm shadow-2xs">
                     {initial}
                   </div>
                 </div>
@@ -397,7 +397,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
                     )}
                   </div>
                   <p className="text-[11px] text-stone-600 dark:text-stone-300 truncate mt-1">
-                    {previewText.replace(/\[VOICE_NOTE:.*?\]/g, '🎤 Voice Note').replace(/\[IMAGE:.*?\]/g, '📷 Photo')}
+                    {previewText.replace(/\[VOICE_NOTE:.*?\]/g, 'Voice Note').replace(/\[IMAGE:.*?\]/g, 'Photo')}
                   </p>
                 </div>
               </div>
@@ -416,15 +416,15 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
       {activePost ? (
         <div className="flex-1 flex flex-col min-w-0">
           {/* WhatsApp Header */}
-          <div className="flex items-center justify-between px-4 py-3 bg-[#FAF6F0] border-b border-[#EAE2D8] shrink-0 select-none">
+          <div className="flex items-center justify-between px-4 py-3 bg-[#f8fafc] border-b border-[#e2e8f0] shrink-0 select-none">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-[#8C6D52] text-white font-bold flex items-center justify-center text-sm shadow-2xs shrink-0">
+              <div className="w-10 h-10 rounded-full bg-[#0052FF] text-white font-bold flex items-center justify-center text-sm shadow-2xs shrink-0">
                 {(activePost.user_name || 'S').charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-sm text-[#2C1E14] truncate">{activePost.user_name}</h3>
-                  <span className="px-1.5 py-0.2 rounded-full bg-[#8C6D52]/10 text-[#6E5039] font-bold text-[9px] border border-[#8C6D52]/20 shrink-0">
+                  <h3 className="font-bold text-sm text-[#0f172a] truncate">{activePost.user_name}</h3>
+                  <span className="px-1.5 py-0.2 rounded-full bg-[#0052FF]/10 text-[#1e293b] font-bold text-[9px] border border-[#0052FF]/20 shrink-0">
                     Student
                   </span>
                   {(activePost as any).mentor_name && (
@@ -433,7 +433,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-[#6E5039] truncate font-mono">{activePost.user_email}</p>
+                <p className="text-[11px] text-[#1e293b] truncate font-mono">{activePost.user_email}</p>
               </div>
             </div>
 
@@ -444,7 +444,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
                     deletePostMutation.mutate(activePost.id);
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl border border-[#DFCDBA] bg-white text-[#2C1E14] text-xs font-bold hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl border border-[#cbd5e1] bg-white text-[#0f172a] text-xs font-bold hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors flex items-center gap-1 cursor-pointer"
                 title="Resolve Thread"
               >
                 <CheckCircle size={13} />
@@ -458,8 +458,8 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
             ref={chatContainerRef}
             className="flex-1 overflow-y-auto p-4 space-y-1 relative"
             style={{
-              backgroundColor: '#F8F4EE',
-              backgroundImage: `radial-gradient(#DFD6C9 0.85px, transparent 0.85px)`,
+              backgroundColor: '#f8fafc',
+              backgroundImage: `radial-gradient(#cbd5e1 0.75px, transparent 0.75px)`,
               backgroundSize: '16px 16px',
             }}
           >
@@ -496,7 +496,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
           </div>
 
           {/* WhatsApp Footer Input */}
-          <div className="p-3 bg-[#FAF6F0] border-t border-[#EAE2D8] shrink-0">
+          <div className="p-3 bg-[#f8fafc] border-t border-[#e2e8f0] shrink-0">
             {replyingTo && (
               <WhatsAppReplyBar
                 sender={replyingTo.sender}
@@ -526,7 +526,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
                   <button
                     type="button"
                     onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                    className="p-2.5 rounded-full text-[#6E5039] hover:text-[#2C1E14] hover:bg-[#8C6D52]/10 transition-colors cursor-pointer"
+                    className="p-2.5 rounded-full text-[#1e293b] hover:text-[#0f172a] hover:bg-[#0052FF]/10 transition-colors cursor-pointer"
                     title="Insert Emoji"
                   >
                     <Smile size={20} />
@@ -534,7 +534,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
 
                   {showEmojiPicker && (
                     <div 
-                      className="absolute bottom-full left-0 mb-2 z-50 flex items-center gap-1.5 p-2 bg-white border border-[#EAE2D8] rounded-2xl shadow-xl animate-fade-in"
+                      className="absolute bottom-full left-0 mb-2 z-50 flex items-center gap-1.5 p-2 bg-white border border-[#e2e8f0] rounded-2xl shadow-xl animate-fade-in"
                       onMouseLeave={() => setShowEmojiPicker(false)}
                     >
                       {['👍', '❤️', '😂', '🔥', '🎉', '💡', '❓', '✅', '🙏'].map((emoji) => (
@@ -545,7 +545,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
                             setReplyText((prev) => prev + emoji);
                             setShowEmojiPicker(false);
                           }}
-                          className="text-lg p-1.5 hover:scale-125 transition-transform rounded-lg hover:bg-[#FAF6F0] cursor-pointer"
+                          className="text-lg p-1.5 hover:scale-125 transition-transform rounded-lg hover:bg-[#f8fafc] cursor-pointer"
                         >
                           {emoji}
                         </button>
@@ -565,7 +565,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="p-2.5 rounded-full text-[#6E5039] hover:text-[#2C1E14] hover:bg-[#8C6D52]/10 transition-colors cursor-pointer"
+                  className="p-2.5 rounded-full text-[#1e293b] hover:text-[#0f172a] hover:bg-[#0052FF]/10 transition-colors cursor-pointer"
                   title="Attach File or Image"
                 >
                   <Paperclip size={20} />
@@ -584,7 +584,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
                         ? `Reply to ${replyingTo.sender}...`
                         : `Reply to ${activePost.user_name}...`
                     }
-                    className="w-full py-2.5 px-4 bg-white rounded-full border border-[#DFCDBA] text-xs sm:text-[13px] outline-none focus:border-[#8C6D52] shadow-2xs font-normal text-[#2C1E14] placeholder-[#8C6D52]/50"
+                    className="w-full py-2.5 px-4 bg-white rounded-full border border-[#cbd5e1] text-xs sm:text-[13px] outline-none focus:border-[#0052FF] shadow-2xs font-normal text-[#0f172a] placeholder-[#0052FF]/50"
                   />
                 </form>
 
@@ -594,7 +594,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
                     type="button"
                     onClick={handleSendText}
                     disabled={sendReplyMutation.isPending}
-                    className="p-2.5 rounded-full bg-[#8C6D52] hover:bg-[#73573F] text-white shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                    className="p-2.5 rounded-full bg-[#0052FF] hover:bg-[#0043d9] text-white shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
                     title={editingItem ? "Update Message" : "Send Reply"}
                   >
                     <Send size={18} />
@@ -603,7 +603,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
                   <button
                     type="button"
                     onClick={() => setIsRecordingVoice(true)}
-                    className="p-2.5 rounded-full bg-[#8C6D52] hover:bg-[#73573F] text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+                    className="p-2.5 rounded-full bg-[#0052FF] hover:bg-[#0043d9] text-white shadow-xs transition-all active:scale-95 cursor-pointer"
                     title="Record Voice Note"
                   >
                     <Mic size={18} />

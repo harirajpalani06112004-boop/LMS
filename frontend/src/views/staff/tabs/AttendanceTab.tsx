@@ -120,13 +120,13 @@ export const AttendanceTab: React.FC = () => {
 
         {/* Search Bar */}
         <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3.5 top-2.5 text-muted-foreground" size={14} />
+          <Search className="absolute left-3.5 top-2.5 text-muted-foreground pointer-events-none" size={14} />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search student name or email..."
-            className="w-full h-9 pl-9 pr-3 bg-background border border-border rounded-xl outline-none focus:border-primary/50 text-xs shadow-sm"
+            className="w-full h-9 pl-10 pr-3 bg-background border border-border rounded-xl outline-none focus:border-primary/50 text-xs shadow-sm"
           />
         </div>
       </div>

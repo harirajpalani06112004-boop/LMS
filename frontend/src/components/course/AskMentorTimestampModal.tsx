@@ -110,7 +110,7 @@ export const AskMentorTimestampModal: React.FC<AskMentorTimestampModalProps> = (
     setSending(true);
     try {
       // Structure formatted content with timestamp & lesson context
-      let contentPayload = `⏱️ [DOUBT @ ${formattedTime} | ${lessonTitle}]\n\n${question.trim()}`;
+      let contentPayload = `[DOUBT @ ${formattedTime} | ${lessonTitle}]\n\n${question.trim()}`;
       if (audioBase64) {
         contentPayload += `\n[VOICE_NOTE:${audioBase64}]`;
       }

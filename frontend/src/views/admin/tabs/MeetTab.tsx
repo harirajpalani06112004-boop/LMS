@@ -66,7 +66,12 @@ export const MeetTab: React.FC<MeetTabProps> = ({ mode: propMode }) => {
   const queryClient = useQueryClient();
 
   // Detect mode: 'COURSE' vs 'LIVE'
-  const isLiveMode = propMode ? propMode === 'LIVE' : location.pathname.startsWith('/admin/live');
+  const isLiveMode = propMode
+    ? propMode === 'LIVE'
+    : (location.pathname.startsWith('/admin/live') ||
+      (location.pathname === '/admin/meet' &&
+        typeof window !== 'undefined' &&
+        localStorage.getItem('super_adminLiveMode') === 'true'));
   const currentMode: 'COURSE' | 'LIVE' = isLiveMode ? 'LIVE' : 'COURSE';
 
   // Filters
@@ -397,10 +402,6 @@ export const MeetTab: React.FC<MeetTabProps> = ({ mode: propMode }) => {
 
     // EDIT MODE: Update existing session
     if (editingSessionId) {
-      if (selectedStudentIds.length === 0) {
-        toast.error('Please select at least 1 student for this session');
-        return;
-      }
       updateMeetingMutation.mutate({
         meetingId: editingSessionId,
         payload: {
@@ -411,13 +412,9 @@ export const MeetTab: React.FC<MeetTabProps> = ({ mode: propMode }) => {
           duration_minutes: finalDuration,
           student_ids: selectedStudentIds,
           mentor_id: selectedMentorId ? Number(selectedMentorId) : undefined,
+          mode: currentMode,
         },
       });
-      return;
-    }
-
-    if (selectedStudentIds.length === 0) {
-      toast.error('Please select at least 1 student for this session');
       return;
     }
 
@@ -555,13 +552,13 @@ export const MeetTab: React.FC<MeetTabProps> = ({ mode: propMode }) => {
 
             {/* Search */}
             <div className="relative w-full md:w-72">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search by title or ID..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 transition-all"
+                className="w-full pl-10 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 transition-all"
               />
             </div>
           </div>
@@ -968,10 +965,10 @@ export const MeetTab: React.FC<MeetTabProps> = ({ mode: propMode }) => {
                   <div className="flex items-center justify-between">
                     <div>
                       <label className="block text-xs font-bold text-slate-700">
-                        Target Student(s) *
+                        Target Student(s) <span className="font-normal text-slate-400">(Optional)</span>
                       </label>
                       <span className="text-[11px] text-slate-500">
-                        Select 1 student for a 1:1 session or multiple for a group
+                        Select students for 1:1 or group session, or leave unselected for an open session
                       </span>
                     </div>
 
@@ -984,8 +981,8 @@ export const MeetTab: React.FC<MeetTabProps> = ({ mode: propMode }) => {
                         Group Session ({selectedStudentIds.length} Selected)
                       </span>
                     ) : (
-                      <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 font-medium text-[10px]">
-                        0 Selected
+                      <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium text-[10px] border border-slate-200">
+                        Open Session (0 Selected)
                       </span>
                     )}
                   </div>
@@ -993,13 +990,13 @@ export const MeetTab: React.FC<MeetTabProps> = ({ mode: propMode }) => {
                   {/* Search Bar & Select All */}
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
-                      <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                       <input
                         type="text"
                         value={studentSearchTerm}
                         onChange={(e) => setStudentSearchTerm(e.target.value)}
                         placeholder="Search student by name or email..."
-                        className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                        className="w-full pl-10 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
                       />
                     </div>
                     <button

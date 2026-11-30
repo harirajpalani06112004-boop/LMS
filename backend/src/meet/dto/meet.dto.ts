@@ -22,8 +22,8 @@ export class CreateCourseLiveDto {
   scheduled_end_at!: string;
 
   @IsArray()
-  @IsNotEmpty()
-  student_ids!: number[];
+  @IsOptional()
+  student_ids?: number[];
 
   @IsBoolean()
   @IsOptional()
@@ -64,8 +64,8 @@ export class CreateStudentLiveDto {
   scheduled_end_at!: string;
 
   @IsArray()
-  @IsNotEmpty()
-  student_ids!: number[];
+  @IsOptional()
+  student_ids?: number[];
 
   @IsBoolean()
   @IsOptional()

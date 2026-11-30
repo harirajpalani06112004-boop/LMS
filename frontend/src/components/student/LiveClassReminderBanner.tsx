@@ -95,83 +95,94 @@ export const LiveClassReminderBanner: React.FC = () => {
     <AnimatePresence>
       <motion.div
         key={`reminder-${activeReminder.id}`}
-        initial={{ opacity: 0, y: -16, scale: 0.98 }}
+        initial={{ opacity: 0, y: -20, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -16, scale: 0.98 }}
-        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full px-3 sm:px-6 lg:px-8 mb-3"
+        exit={{ opacity: 0, y: -20, scale: 0.98 }}
+        transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full px-2 sm:px-6 lg:px-8 mb-3 select-none"
       >
         <div
-          className={`relative w-full rounded-2xl p-3 sm:p-4 backdrop-blur-xl border shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all ${
+          className={`relative w-full rounded-2xl p-3 sm:p-3.5 backdrop-blur-xl border shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 transition-all ${
             isCurrentlyLive
-              ? 'bg-gradient-to-r from-emerald-950/90 via-stone-900/95 to-teal-950/90 border-emerald-500/50 shadow-emerald-500/10 text-emerald-100'
-              : 'bg-gradient-to-r from-amber-950/90 via-stone-900/95 to-rose-950/90 border-amber-500/50 shadow-amber-500/10 text-amber-100'
+              ? 'bg-white/95 text-slate-900 border-blue-200/90 shadow-[0_4px_24px_rgba(0,82,255,0.1)]'
+              : 'bg-white/95 text-slate-900 border-blue-100/90 shadow-[0_4px_18px_rgba(20,60,140,0.06)]'
           }`}
         >
           {/* Left Content */}
           <div className="flex items-center gap-3 min-w-0">
             {/* Live Indicator Beacon */}
             <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-xs ${
+              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-2xs ${
                 isCurrentlyLive
-                  ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
-                  : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                  ? 'bg-blue-50 text-[#0052FF] border-blue-200 shadow-blue-200/40'
+                  : 'bg-blue-50/70 text-blue-600 border-blue-100 shadow-blue-100/30'
               }`}
             >
               {isCurrentlyLive ? (
-                <Radio size={20} className="animate-pulse" />
+                <Radio size={18} className="animate-pulse" />
               ) : (
-                <Clock size={20} className="animate-pulse" />
+                <Clock size={18} className="animate-pulse" />
               )}
             </div>
 
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="min-w-0 space-y-0.5 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <span
-                  className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border flex items-center gap-1 ${
+                  className={`text-[9px] sm:text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border flex items-center gap-1 shadow-2xs ${
                     isCurrentlyLive
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                      : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-blue-50 text-[#0052FF] border-blue-200'
                   }`}
                 >
                   <span
-                    className={`w-1.5 h-1.5 rounded-full animate-ping ${
-                      isCurrentlyLive ? 'bg-emerald-400' : 'bg-amber-400'
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isCurrentlyLive ? 'bg-white animate-ping' : 'bg-[#0052FF] animate-ping'
                     }`}
                   />
-                  {isCurrentlyLive ? 'Live Class Active' : `Starts in ${countdownFormatted}`}
+                  {isCurrentlyLive ? 'LIVE NOW' : `Starts in ${countdownFormatted}`}
                 </span>
-                <span className="text-[11px] font-semibold text-stone-300 truncate">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 truncate max-w-[160px] xs:max-w-xs sm:max-w-md">
                   {activeReminder.title}
                 </span>
               </div>
 
-              <h4 className="text-xs sm:text-sm font-bold text-white tracking-tight">
-                {isCurrentlyLive
-                  ? `Your Live Class with ${mentorDisplay} is LIVE right now!`
-                  : `Your Live Class with ${mentorDisplay} starts in ${countdownFormatted}!`}
+              <h4 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight flex items-center gap-1.5 truncate">
+                {isCurrentlyLive ? (
+                  <>
+                    <span className="font-black text-[#0052FF] shrink-0">LIVE CLASS:</span>
+                    <span className="font-bold text-slate-800 truncate">{activeReminder.title}</span>
+                    <span className="text-slate-500 text-[11px] font-medium hidden md:inline shrink-0">with Mentor {mentorDisplay}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-black text-[#0052FF] shrink-0">Upcoming:</span>
+                    <span className="font-bold text-slate-800 truncate">{activeReminder.title} in {countdownFormatted}!</span>
+                  </>
+                )}
               </h4>
             </div>
           </div>
 
           {/* Right Action Buttons */}
-          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-1 sm:pt-0 border-t sm:border-0 border-slate-100">
             <button
               onClick={handleJoin}
-              className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-md transition-all cursor-pointer active:scale-95 ${
+              className={`flex-1 sm:flex-initial px-4 sm:px-5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer hover:scale-102 active:scale-98 ${
                 isCurrentlyLive
-                  ? 'bg-emerald-500 hover:bg-emerald-400 text-stone-950 shadow-emerald-500/30'
-                  : 'bg-amber-500 hover:bg-amber-400 text-stone-950 shadow-amber-500/30'
+                  ? 'bg-[#0052FF] hover:bg-blue-700 text-white shadow-blue-600/25'
+                  : 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20'
               }`}
             >
-              <Video size={14} />
-              <span>Join Room Now</span>
+              <span className="flex items-center gap-1.5">
+                {isCurrentlyLive && <Radio size={13} className="animate-pulse text-white shrink-0" />}
+                <span>{isCurrentlyLive ? 'Join Class Now' : 'Join Room'}</span>
+              </span>
               <ArrowRight size={13} />
             </button>
 
             <button
               onClick={handleDismiss}
-              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-stone-400 hover:text-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
               title="Dismiss reminder"
             >
               <X size={15} />

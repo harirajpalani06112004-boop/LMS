@@ -106,6 +106,7 @@ export const StudentsTab: React.FC = () => {
     if (!file) return;
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('folder', 'certificates/templates');
     setUploadingCert(true);
     try {
       const res = await api.post('core/upload/', formData, {
@@ -418,7 +419,7 @@ export const StudentsTab: React.FC = () => {
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
         
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="min-w-[850px] w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border text-muted-foreground uppercase font-bold text-[10px] tracking-wider bg-muted/20">
                   <th className="py-3 px-4">Student</th>
@@ -540,20 +541,8 @@ export const StudentsTab: React.FC = () => {
                   <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none" />
                 </div>
                 <div>
-                  <div className="flex justify-between items-center mb-1">
+                  <div className="mb-1">
                     <label className="block text-[10px] text-muted-foreground uppercase font-bold">Initial Password <span className="text-muted-foreground/60 normal-case font-normal">(Optional)</span></label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const generated = 'hades' + Math.floor(1000 + Math.random() * 9000);
-                        setPassword(generated);
-                        setShowEnrollPassword(true);
-                        toast.success(`Generated password: ${generated}`);
-                      }}
-                      className="text-[10px] text-primary hover:underline font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <Sparkles size={11} /> Auto Generate
-                    </button>
                   </div>
                   <div className="relative">
                     <input

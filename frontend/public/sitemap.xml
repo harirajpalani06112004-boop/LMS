@@ -3,9 +3,17 @@
   <!-- Home / Main Entry -->
   <url>
     <loc>https://lms.hadescoretech.com/</loc>
-    <lastmod>2026-08-14</lastmod>
+    <lastmod>2026-11-24</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+  </url>
+
+  <!-- Unified Login Portal -->
+  <url>
+    <loc>https://lms.hadescoretech.com/login</loc>
+    <lastmod>2026-11-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
 
   <!-- Student Course Mode Login -->

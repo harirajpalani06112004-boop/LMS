@@ -84,8 +84,14 @@ async function bootstrap() {
         'http://127.0.0.1:5174',
       ];
 
+      const envFrontend = process.env.FRONTEND_URL ? [process.env.FRONTEND_URL.replace(/\/+$/, '')] : [];
+      const envAllowed = process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim().replace(/\/+$/, '')) : [];
+
       const isTrustedDomain =
+        process.env.ALLOWED_ORIGINS === '*' ||
         allowedExact.includes(origin) ||
+        envFrontend.includes(origin) ||
+        envAllowed.includes(origin) ||
         origin.endsWith('.hadescoretech.com') ||
         origin.endsWith('.onrender.com') ||
         origin.endsWith('.loca.lt');
@@ -127,4 +133,8 @@ async function bootstrap() {
   await app.listen(port, '0.0.0.0');
   logger.log(`Hadescore LMS NestJS Backend is running on: http://localhost:${port}/api`);
 }
-bootstrap();
+
+bootstrap().catch((err) => {
+  new Logger('Bootstrap').error('Fatal error during application bootstrap', err);
+  process.exit(1);
+});

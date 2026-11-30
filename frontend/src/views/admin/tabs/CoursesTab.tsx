@@ -4,7 +4,7 @@ import api from '../../../services/api';
 import toast from 'react-hot-toast';
 import UniversalVideoPlayer from '../../../components/UniversalVideoPlayer';
 import {
-  Plus, Trash2, Video, ChevronRight, ChevronDown, X, PlusCircle, Edit3, Upload, Loader2, ClipboardList, FileText, HelpCircle, Layers, Play, AlertTriangle, AlertCircle, Sparkles, Check, BookOpen, Paperclip, Star, User
+  Plus, Trash2, Video, ChevronRight, ChevronDown, X, PlusCircle, Edit3, Upload, Loader2, ClipboardList, FileText, HelpCircle, Layers, Play, AlertTriangle, AlertCircle, Sparkles, Check, BookOpen, Paperclip, Star, User, ArrowUp, ArrowDown
 } from 'lucide-react';
 import { DragDropUploader } from '../../../components/shared/DragDropUploader';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -110,6 +110,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
   const [showModModal, setShowModModal] = useState(false);
   const [modTitle, setModTitle] = useState('');
   const [editingModule, setEditingModule] = useState<Module | null>(null);
+  const [targetInsertOrder, setTargetInsertOrder] = useState<number | null>(null);
 
   // Lesson modal
   const [showLesModal, setShowLesModal] = useState(false);
@@ -215,6 +216,8 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
     }
   });
 
+  const currentModName = modules.find((m: any) => m.id === targetModuleId)?.title;
+
   const { data: lessons = [], refetch: refetchLessons } = useQuery<Lesson[]>({
     queryKey: ['lessons', selectedCourse?.id],
     enabled: !!selectedCourse,
@@ -249,6 +252,14 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
 
     const formData = new FormData();
     formData.append('file', file);
+    const cName = selectedCourse?.title || courseTitle;
+    const currentModName = modules.find((m: any) => m.id === targetModuleId)?.title;
+    if (cName) formData.append('course_name', cName);
+    if (currentModName) formData.append('module_name', currentModName);
+    if (lesTitle) formData.append('lesson_name', lesTitle);
+    if (cName) {
+      formData.append('folder', currentModName ? `courses/${cName}/${currentModName}` : `courses/${cName}`);
+    }
 
     setUploadingField(targetField);
     try {
@@ -389,7 +400,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
 
   // Module CRUD
   const saveModuleMutation = useMutation({
-    mutationFn: async (payload: { title: string; courseId: number; editingModuleId?: number; isEdit: boolean }) => {
+    mutationFn: async (payload: { title: string; courseId: number; editingModuleId?: number; isEdit: boolean; order?: number | null }) => {
       if (!payload.courseId) throw new Error("Course not selected");
       if (!payload.title.trim()) {
         toast.error("Module title is required");
@@ -398,7 +409,11 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       if (payload.isEdit) {
         await api.put(`modules/${payload.editingModuleId}/`, { title: payload.title, course: payload.courseId });
       } else {
-        await api.post('modules/', { title: payload.title, course: payload.courseId, order: modules.length + 1 });
+        await api.post('modules/', { 
+          title: payload.title, 
+          course: payload.courseId, 
+          order: payload.order !== undefined && payload.order !== null ? payload.order : modules.length + 1 
+        });
       }
     },
     onMutate: async (payload) => {
@@ -411,15 +426,17 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
           (old || []).map((m: any) => m.id === payload.editingModuleId ? { ...m, title: payload.title } : m)
         );
       } else {
+        const insertOrder = payload.order !== undefined && payload.order !== null ? payload.order : modules.length + 1;
         queryClient.setQueryData(['modules', payload.courseId], (old: any) => [
           ...(old || []),
-          { id: Math.random(), title: payload.title, course: payload.courseId, order: modules.length + 1 }
+          { id: Math.random(), title: payload.title, course: payload.courseId, order: insertOrder }
         ]);
       }
       
       setShowModModal(false);
       setModTitle('');
       setEditingModule(null);
+      setTargetInsertOrder(null);
       return { previousModules, courseId: payload.courseId };
     },
     onError: (err, variables, context: any) => {
@@ -429,6 +446,57 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       refetchModules();
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['staff-dashboard-stats'] });
+    }
+  });
+
+  const moveModuleMutation = useMutation({
+    mutationFn: async ({ direction, moduleId }: { direction: 'UP' | 'DOWN'; moduleId: number }) => {
+      if (!selectedCourse) return;
+      const sorted = [...modules].sort((a, b) => (a.order || 0) - (b.order || 0));
+      const idx = sorted.findIndex(m => m.id === moduleId);
+      if (idx === -1) return;
+      if (direction === 'UP' && idx === 0) return;
+      if (direction === 'DOWN' && idx === sorted.length - 1) return;
+
+      const targetIdx = direction === 'UP' ? idx - 1 : idx + 1;
+      const reordered = [...sorted];
+      const temp = reordered[idx];
+      reordered[idx] = reordered[targetIdx];
+      reordered[targetIdx] = temp;
+
+      const moduleOrders = reordered.map((m, index) => ({ id: m.id, order: index + 1 }));
+
+      await api.post('modules/reorder/', {
+        courseId: selectedCourse.id,
+        moduleOrders
+      });
+    },
+    onMutate: async ({ direction, moduleId }) => {
+      if (!selectedCourse) return;
+      await queryClient.cancelQueries({ queryKey: ['modules', selectedCourse.id] });
+      const previousModules = queryClient.getQueryData(['modules', selectedCourse.id]);
+
+      const sorted = [...(modules || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
+      const idx = sorted.findIndex(m => m.id === moduleId);
+      if (idx !== -1) {
+        const targetIdx = direction === 'UP' ? idx - 1 : idx + 1;
+        if (targetIdx >= 0 && targetIdx < sorted.length) {
+          const reordered = [...sorted];
+          const temp = reordered[idx];
+          reordered[idx] = reordered[targetIdx];
+          reordered[targetIdx] = temp;
+          const updated = reordered.map((m, i) => ({ ...m, order: i + 1 }));
+          queryClient.setQueryData(['modules', selectedCourse.id], updated);
+        }
+      }
+      return { previousModules, courseId: selectedCourse.id };
+    },
+    onError: (err, vars, ctx: any) => {
+      if (ctx?.previousModules) queryClient.setQueryData(['modules', ctx.courseId], ctx.previousModules);
+      toast.error('Failed to move module');
+    },
+    onSettled: () => {
+      refetchModules();
     }
   });
 
@@ -736,8 +804,8 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
         setIsAiGenerating(false);
       }
     } else {
-      if (!quizModuleId) {
-        toast.error('Module is not selected.');
+      if (!quizModuleId && !customFocusTopic.trim()) {
+        toast.error('Please enter a topic or select a module.');
         return;
       }
       const currentMod = modules.find(m => m.id === quizModuleId);
@@ -745,7 +813,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       try {
         setIsAiGenerating(true);
         const res = await api.post('quizzes/ai-generate', {
-          module_id: quizModuleId,
+          module_id: quizModuleId || undefined,
           course_id: selectedCourse?.id,
           count: aiCount,
           difficulty: aiDifficulty,
@@ -754,7 +822,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
 
         if (res.data) {
           if (!quizTitle) {
-            setQuizTitle(res.data.quiz_title || `${currentMod?.title || 'Module'} - Checkpoint Quiz`);
+            setQuizTitle(res.data.quiz_title || `${customFocusTopic.trim() || currentMod?.title || 'Topic'} - Checkpoint Quiz`);
           }
 
           const newGenerated = (res.data.questions || []).map((q: any, idx: number) => ({
@@ -775,7 +843,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
           setMinCorrectInput(defaultMin);
           setPassingScore(Math.round((defaultMin / total) * 100));
 
-          toast.success(`Generated ${newGenerated.length} questions for ${currentMod?.title || 'Module'}.`);
+          toast.success(`Generated ${newGenerated.length} ${aiDifficulty.toLowerCase()} questions${customFocusTopic.trim() ? ` for topic: "${customFocusTopic.trim()}"` : ''}.`);
         }
       } catch (err: any) {
         toast.error(err.response?.data?.message || 'Failed to generate questions with AI.');
@@ -1229,8 +1297,8 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                 </h3>
                 {!isRecordingsMode && (
                   <button 
-                    onClick={() => { setModTitle(''); setEditingModule(null); setShowModModal(true); }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground font-bold rounded-xl"
+                    onClick={() => { setModTitle(''); setEditingModule(null); setTargetInsertOrder(null); setShowModModal(true); }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground font-bold rounded-xl shadow-xs hover:opacity-90 transition-opacity cursor-pointer"
                   >
                     <Plus size={12} />
                     <span>Add Module</span>
@@ -1238,43 +1306,152 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                 )}
               </div>
 
-              <div className="space-y-3">
-                {modules.map(mod => {
-                  const modLessons = lessons.filter(l => l.module === mod.id);
-                  const isExpanded = expandedModuleId === mod.id;
-                  const modQuiz = quizzes.find(q => q.module === mod.id);
-                  const modAssign = assignments.find(a => a.module === mod.id);
+              <div className="space-y-2">
+                {(() => {
+                  const sortedModules = [...modules].sort((a, b) => (a.order || 0) - (b.order || 0));
 
-                  return (
-                    <div key={mod.id} className="rounded-2xl border border-border bg-card overflow-hidden">
-                      <div 
-                        onClick={() => setExpandedModuleId(isExpanded ? null : mod.id)}
-                        className="p-4 flex items-center justify-between gap-4 cursor-pointer hover:bg-muted/10 transition-colors"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="p-1 bg-muted rounded">
-                            {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                          </div>
-                          <div>
-                            <h4 className="font-bold text-sm text-foreground">{mod.title}</h4>
-                            {!isRecordingsMode && (
-                              <span className="text-[10px] text-muted-foreground font-semibold">{modLessons.length} lessons, {modQuiz ? '1 quiz' : 'no quiz'}, {modAssign ? '1 assignment' : 'no assignment'}</span>
-                            )}
-                          </div>
-                        </div>
-
+                  if (sortedModules.length === 0) {
+                    return (
+                      <div className="py-12 text-center text-muted-foreground border border-dashed border-border rounded-2xl bg-card space-y-3">
+                        <Layers size={28} className="mx-auto text-muted-foreground/50" />
+                        <p className="text-sm font-semibold">{isRecordingsMode ? 'No sections created yet.' : 'No curriculum modules outline established yet.'}</p>
                         {!isRecordingsMode && (
-                          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                            <button onClick={() => { setEditingModule(mod); setModTitle(mod.title); setShowModModal(true); }} className="p-1 hover:bg-muted rounded text-muted-foreground hover:text-foreground"><Edit3 size={12} /></button>
-                            <button onClick={() => setDeleteConfirmDialog({
-                              isOpen: true,
-                              title: 'Delete Module',
-                              description: `Are you sure you want to delete module "${mod.title}"?`,
-                              onConfirm: () => deleteModuleMutation.mutate(mod.id)
-                            })} className="p-1 hover:bg-destructive/10 rounded text-muted-foreground hover:text-destructive transition-colors cursor-pointer" title="Delete module"><Trash2 size={12} /></button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => { setModTitle(''); setEditingModule(null); setTargetInsertOrder(1); setShowModModal(true); }}
+                            className="px-4 py-2 bg-primary text-primary-foreground font-bold text-xs rounded-xl shadow-xs hover:opacity-90 cursor-pointer"
+                          >
+                            + Create First Module
+                          </button>
                         )}
                       </div>
+                    );
+                  }
+
+                  return sortedModules.map((mod, index) => {
+                    const modLessons = lessons.filter(l => l.module === mod.id);
+                    const isExpanded = expandedModuleId === mod.id;
+                    const modQuiz = quizzes.find(q => q.module === mod.id);
+                    const modAssign = assignments.find(a => a.module === mod.id);
+                    const isFirst = index === 0;
+                    const isLast = index === sortedModules.length - 1;
+
+                    return (
+                      <React.Fragment key={mod.id}>
+                        {/* Top insertion line before 1st module */}
+                        {!isRecordingsMode && isFirst && (
+                          <div className="group/top-insert py-1 flex items-center justify-center relative">
+                            <div className="absolute inset-0 flex items-center">
+                              <div className="w-full border-t border-dashed border-border/40 group-hover/top-insert:border-primary/40 transition-colors" />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setModTitle('');
+                                setEditingModule(null);
+                                setTargetInsertOrder(1);
+                                setShowModModal(true);
+                              }}
+                              className="relative z-10 opacity-0 group-hover/top-insert:opacity-100 transition-all duration-200 flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold bg-card border border-border shadow-xs text-muted-foreground hover:text-primary hover:border-primary/40 hover:scale-105 cursor-pointer"
+                              title="Insert a module at the very top (Position 1)"
+                            >
+                              <Plus size={11} className="text-primary" />
+                              <span>Insert Module at Top</span>
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs hover:border-border/80 transition-all">
+                          <div 
+                            onClick={() => setExpandedModuleId(isExpanded ? null : mod.id)}
+                            className="p-4 flex items-center justify-between gap-4 cursor-pointer hover:bg-muted/10 transition-colors"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="p-1 bg-muted rounded shrink-0">
+                                {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                              </div>
+                              <div className="min-w-0">
+                                <h4 className="font-bold text-sm text-foreground truncate">{mod.title}</h4>
+                                {!isRecordingsMode && (
+                                  <span className="text-[10px] text-muted-foreground font-semibold">
+                                    {modLessons.length} {modLessons.length === 1 ? 'lesson' : 'lessons'}, {modQuiz ? '1 quiz' : 'no quiz'}, {modAssign ? '1 assignment' : 'no assignment'}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {!isRecordingsMode && (
+                              <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                {/* Move Up */}
+                                <button 
+                                  type="button"
+                                  onClick={() => moveModuleMutation.mutate({ direction: 'UP', moduleId: mod.id })}
+                                  disabled={isFirst || moveModuleMutation.isPending}
+                                  className="p-1.5 hover:bg-muted disabled:opacity-20 disabled:hover:bg-transparent rounded-lg text-muted-foreground hover:text-foreground transition-all cursor-pointer disabled:cursor-not-allowed"
+                                  title={isFirst ? 'Already at the top' : 'Move Module Up'}
+                                >
+                                  <ArrowUp size={13} />
+                                </button>
+
+                                {/* Move Down */}
+                                <button 
+                                  type="button"
+                                  onClick={() => moveModuleMutation.mutate({ direction: 'DOWN', moduleId: mod.id })}
+                                  disabled={isLast || moveModuleMutation.isPending}
+                                  className="p-1.5 hover:bg-muted disabled:opacity-20 disabled:hover:bg-transparent rounded-lg text-muted-foreground hover:text-foreground transition-all cursor-pointer disabled:cursor-not-allowed"
+                                  title={isLast ? 'Already at the bottom' : 'Move Module Down'}
+                                >
+                                  <ArrowDown size={13} />
+                                </button>
+
+                                {/* Insert Below Quick Button */}
+                                <button 
+                                  type="button"
+                                  onClick={() => { 
+                                    setModTitle(''); 
+                                    setEditingModule(null); 
+                                    setTargetInsertOrder((mod.order || (index + 1)) + 1); 
+                                    setShowModModal(true); 
+                                  }} 
+                                  className="px-2 py-1 flex items-center gap-1 text-[11px] font-semibold bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-colors cursor-pointer"
+                                  title={`Insert a new module directly below "${mod.title}"`}
+                                >
+                                  <Plus size={11} />
+                                  <span className="hidden sm:inline">Insert Below</span>
+                                </button>
+
+                                {/* Edit Module */}
+                                <button 
+                                  type="button"
+                                  onClick={() => { 
+                                    setEditingModule(mod); 
+                                    setModTitle(mod.title); 
+                                    setTargetInsertOrder(mod.order || (index + 1)); 
+                                    setShowModModal(true); 
+                                  }} 
+                                  className="p-1.5 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                  title="Edit module title"
+                                >
+                                  <Edit3 size={13} />
+                                </button>
+
+                                {/* Delete Module */}
+                                <button 
+                                  type="button"
+                                  onClick={() => setDeleteConfirmDialog({
+                                    isOpen: true,
+                                    title: 'Delete Module',
+                                    description: `Are you sure you want to delete module "${mod.title}"?`,
+                                    onConfirm: () => deleteModuleMutation.mutate(mod.id)
+                                  })} 
+                                  className="p-1.5 hover:bg-destructive/10 rounded-lg text-muted-foreground hover:text-destructive transition-colors cursor-pointer" 
+                                  title="Delete module"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
 
                       {isExpanded && (
                         <div className="border-t border-border bg-muted/5 p-4 space-y-4 pl-8">
@@ -1315,7 +1492,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                                             title={isRecordingsMode ? 'Preview recorded session' : 'Preview uploaded lesson video'}
                                           >
                                             <Video size={12} />
-                                            <span>{isPlaying ? 'Close Preview' : (isRecordingsMode ? '▶ Watch Recorded Session' : '▶ Watch Video')}</span>
+                                            <span>{isPlaying ? 'Close Preview' : (isRecordingsMode ? 'Watch Recorded Session' : 'Watch Video')}</span>
                                           </button>
                                         )}
                                         {les.pdf_ppt_url && (
@@ -1442,14 +1619,34 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                         </div>
                       )}
                     </div>
-                  );
-                })}
-                {modules.length === 0 && (
-                  <div className="py-12 text-center text-muted-foreground border border-dashed border-border rounded-2xl bg-card">
-                    No curriculum modules outline established yet.
-                  </div>
-                )}
-              </div>
+
+                    {/* Interactive In-Between Insert Divider */}
+                    {!isRecordingsMode && (
+                      <div className="group/divider py-1.5 flex items-center justify-center relative">
+                        <div className="absolute inset-0 flex items-center">
+                          <div className="w-full border-t border-dashed border-border/50 group-hover/divider:border-primary/50 transition-colors" />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModTitle('');
+                            setEditingModule(null);
+                            setTargetInsertOrder((mod.order || (index + 1)) + 1);
+                            setShowModModal(true);
+                          }}
+                          className="relative z-10 opacity-35 hover:opacity-100 group-hover/divider:opacity-100 transition-all duration-200 flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-card border border-border shadow-xs text-muted-foreground hover:text-primary hover:border-primary/40 hover:scale-105 cursor-pointer"
+                          title={isLast ? 'Add new module at end' : `Insert module between "${mod.title}" and "${sortedModules[index + 1]?.title}"`}
+                        >
+                          <Plus size={12} className="text-primary" />
+                          <span>{isLast ? 'Add Module at End' : 'Insert Module Here'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              });
+            })()}
+          </div>
             </div>
           </div>
         ) : (
@@ -1462,9 +1659,9 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       {/* Course Edit/Create Modal */}
       <AnimatePresence>
         {showCourseModal && (
-          <div onClick={() => setShowCourseModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div onClick={() => setShowCourseModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
             <motion.div onClick={(e) => e.stopPropagation()} initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-              className="bg-card border border-border w-full max-w-lg rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="bg-card border border-border w-full max-w-lg rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
             >
               <div className="flex justify-between items-center border-b border-border pb-3">
                 <h3 className="font-bold text-sm">{selectedCourse ? (isRecordingsMode ? 'Modify Live Class' : 'Modify Course Layout') : (isRecordingsMode ? 'Create Live Class' : 'Create Course Layout')}</h3>
@@ -1494,6 +1691,8 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                     onChange={(url) => setCourseThumb(url)}
                     accept="image/*"
                     maxSizeMB={25}
+                    courseName={courseTitle}
+                    folder={isRecordingsMode ? `live_recordings/${courseTitle || 'live_classes'}/images` : (courseTitle ? `courses/${courseTitle}/images` : 'courses/images')}
                     label={isRecordingsMode ? 'Upload Live Class Banner' : 'Upload Course Banner'}
                     helperText="Drag & drop banner (PNG, JPG, WebP), or click to browse"
                     fileTypeLabel="Supports 4K/HD images up to 25MB • 16:9 ratio recommended"
@@ -1531,13 +1730,13 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       {/* Module Edit/Create Modal */}
       <AnimatePresence>
         {showModModal && (
-          <div onClick={() => setShowModModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div onClick={() => { setShowModModal(false); setTargetInsertOrder(null); }} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <motion.div onClick={(e) => e.stopPropagation()} initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
               className="bg-card border border-border w-full max-w-sm rounded-2xl p-6 shadow-2xl space-y-4"
             >
               <div className="flex justify-between items-center border-b border-border pb-3">
-                <h3 className="font-bold text-sm">{editingModule ? 'Modify Module Title' : 'New Outline Module'}</h3>
-                <button onClick={() => setShowModModal(false)}><X size={16} /></button>
+                <h3 className="font-bold text-sm">{editingModule ? 'Modify Module' : 'New Outline Module'}</h3>
+                <button onClick={() => { setShowModModal(false); setTargetInsertOrder(null); }} className="text-muted-foreground hover:text-foreground cursor-pointer"><X size={16} /></button>
               </div>
               <form onSubmit={(e) => { 
                 e.preventDefault(); 
@@ -1546,15 +1745,27 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                     title: modTitle,
                     courseId: selectedCourse.id,
                     editingModuleId: editingModule?.id,
-                    isEdit: !!editingModule
+                    isEdit: !!editingModule,
+                    order: targetInsertOrder
                   });
                 }
               }} className="space-y-4">
                 <div>
                   <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">{isRecordingsMode ? 'Section Title *' : 'Module Title *'}</label>
-                  <input type="text" value={modTitle} onChange={(e) => setModTitle(e.target.value)} required className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none" />
+                  <input 
+                    type="text" 
+                    value={modTitle} 
+                    onChange={(e) => setModTitle(e.target.value)} 
+                    placeholder="e.g. Intermediate Functions & Formulas"
+                    required 
+                    autoFocus
+                    className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none focus:border-primary text-sm font-medium" 
+                  />
                 </div>
-                <button type="submit" disabled={saveModuleMutation.isPending} className="w-full py-2.5 bg-primary text-primary-foreground font-bold rounded-xl cursor-pointer">{isRecordingsMode ? 'Save Section' : 'Save Module'}</button>
+
+                <button type="submit" disabled={saveModuleMutation.isPending} className="w-full py-2.5 bg-primary text-primary-foreground font-bold rounded-xl cursor-pointer hover:opacity-90 transition-opacity">
+                  {saveModuleMutation.isPending ? 'Saving...' : (isRecordingsMode ? 'Save Section' : 'Save Module')}
+                </button>
               </form>
             </motion.div>
           </div>
@@ -1564,9 +1775,9 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       {/* Lesson Edit/Create Modal */}
       <AnimatePresence>
         {showLesModal && (
-          <div onClick={() => setShowLesModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div onClick={() => setShowLesModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
             <motion.div onClick={(e) => e.stopPropagation()} initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-              className="bg-card border border-border w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="bg-card border border-border w-full max-w-2xl rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
             >
               <div className="flex justify-between items-center border-b border-border pb-3">
                 <h3 className="font-bold text-sm">{editingLesson ? (isRecordingsMode ? 'Edit Recording Session' : 'Edit Lesson Parameters') : (isRecordingsMode ? 'Add Recording Session' : 'Add Module Lesson')}</h3>
@@ -1578,44 +1789,8 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                   <input type="text" value={lesTitle} onChange={(e) => setLesTitle(e.target.value)} required placeholder={isRecordingsMode ? 'e.g. Session 1: System Design Architecture' : 'e.g. Variables and Data Types'} className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none" />
                 </div>
                 <div>
-                  <div className="flex justify-between items-center mb-1">
+                  <div className="mb-1">
                     <label className="block text-[10px] text-muted-foreground uppercase font-bold">{isRecordingsMode ? 'Session Notes & Key Concepts *' : 'Markdown Lesson Content *'}</label>
-                    <button
-                      type="button"
-                      disabled={isGeneratingAI}
-                      onClick={async () => {
-                        if (!lesTitle.trim()) {
-                          toast.error("Please enter a Lesson Title first.");
-                          return;
-                        }
-                        setIsGeneratingAI(true);
-                        try {
-                          const res = await api.post('courses/ai-tutor/', {
-                            action: 'notes',
-                            prompt: `Generate clear, professional study notes, key concepts, and takeaways for a lesson titled "${lesTitle}". Do not include markdown # or * symbols.`,
-                            course_id: selectedCourse?.id
-                          });
-                          if (res.data?.answer) {
-                            const cleaned = res.data.answer
-                              .replace(/^#{1,6}\s*(.*)$/gm, '$1')
-                              .replace(/\*\*(.*?)\*\*/g, '$1')
-                              .replace(/\*(.*?)\*/g, '$1')
-                              .replace(/^[\t ]*[-*]\s+/gm, '• ')
-                              .trim();
-                            setLesContent(cleaned);
-                            toast.success("AI generated clean lesson content!");
-                          }
-                        } catch {
-                          toast.error("Could not auto-generate. You can enter content manually.");
-                        } finally {
-                          setIsGeneratingAI(false);
-                        }
-                      }}
-                      className="text-[10px] font-bold text-primary flex items-center gap-1 hover:underline cursor-pointer disabled:opacity-50"
-                    >
-                      {isGeneratingAI ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
-                      <span>{isGeneratingAI ? 'Generating...' : 'Auto-Generate with AI'}</span>
-                    </button>
                   </div>
                   <textarea value={lesContent} onChange={(e) => setLesContent(e.target.value)} required rows={5} className="w-full p-3 bg-muted/40 border border-border rounded-xl outline-none resize-none font-mono text-[11px]" />
                 </div>
@@ -1627,6 +1802,10 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                       onChange={(url) => setLesVideoUrl(url)}
                       accept="video/*"
                       maxSizeMB={1024}
+                      courseName={selectedCourse?.title}
+                      moduleName={currentModName}
+                      lessonName={lesTitle}
+                      folder={isRecordingsMode ? `live_recordings/${selectedCourse?.title || 'live_classes'}` : undefined}
                       label={isRecordingsMode ? 'Recorded Session Video' : 'Lesson Video'}
                       helperText={isRecordingsMode ? 'Drag & drop recorded session video (MP4, WebM), or click to browse' : 'Drag & drop lesson video (MP4, WebM), or click to browse'}
                       fileTypeLabel="High-speed streaming • Supports videos up to 1GB"
@@ -1656,6 +1835,9 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                         onChange={(url) => setLesPdf(url)}
                         accept=".pdf"
                         maxSizeMB={100}
+                        courseName={selectedCourse?.title}
+                        moduleName={currentModName}
+                        lessonName={lesTitle}
                         label={isRecordingsMode ? 'Session PDF Slides / Notes (Optional)' : 'Lesson PDF Slides (Optional)'}
                         helperText="Drag & drop slides / notes (.pdf)"
                         fileTypeLabel="PDF files up to 100MB"
@@ -1667,6 +1849,9 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                         onChange={(url) => setLesZip(url)}
                         accept=".zip,.tar,.gz,.rar,.7z"
                         maxSizeMB={500}
+                        courseName={selectedCourse?.title}
+                        moduleName={currentModName}
+                        lessonName={lesTitle}
                         label={isRecordingsMode ? 'Session Code / Resources (Optional)' : 'Project Starter Archive (Optional)'}
                         helperText="Drag & drop code template (.zip)"
                         fileTypeLabel="ZIP archives up to 500MB"
@@ -1700,9 +1885,9 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       {/* Assignment Edit/Create Modal */}
       <AnimatePresence>
         {showAssignModal && (
-          <div onClick={() => setShowAssignModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div onClick={() => setShowAssignModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
             <motion.div onClick={(e) => e.stopPropagation()} initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-              className="bg-card border border-border w-full max-w-lg rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              className="bg-card border border-border w-full max-w-lg rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
             >
               <div className="flex justify-between items-center border-b border-border pb-3">
                 <h3 className="font-bold text-sm">{editingAssignment ? 'Modify Homework details' : 'Post Homework Assignment'}</h3>
@@ -1724,6 +1909,8 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                     onChange={(url) => setAssignFileUrl(url)}
                     accept="*/*"
                     maxSizeMB={100}
+                    courseName={selectedCourse?.title}
+                    folder={selectedCourse?.title ? `courses/${selectedCourse.title}/assignments` : 'courses/assignments'}
                     label="Guideline file attachment (Optional)"
                     helperText="Drag & drop guidelines, starter zip, or document"
                     fileTypeLabel="PDF, DOCX, ZIP files up to 100MB"
@@ -1746,13 +1933,13 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       {/* Quiz Checkpoint Modal */}
       <AnimatePresence>
         {showQuizModal && (
-          <div onClick={() => setShowQuizModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div onClick={() => setShowQuizModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
             <motion.div 
               onClick={(e) => e.stopPropagation()} 
               initial={{ scale: 0.97, opacity: 0 }} 
               animate={{ scale: 1, opacity: 1 }} 
               exit={{ scale: 0.97, opacity: 0 }}
-              className="bg-card border border-border w-full max-w-5xl rounded-2xl p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto"
+              className="bg-card border border-border w-full max-w-5xl rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto my-auto"
             >
               {/* Header */}
               <div className="flex justify-between items-center border-b border-border pb-3">
@@ -1896,7 +2083,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
-                      From Syllabus Lessons
+                      From Topic / Syllabus
                     </button>
                     <button
                       type="button"
@@ -1956,7 +2143,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                       type="text"
                       value={customFocusTopic}
                       onChange={(e) => setCustomFocusTopic(e.target.value)}
-                      placeholder="Optional custom topic / chapter emphasis (e.g. Pandas DataFrame filtering & aggregation)..."
+                      placeholder="Enter specific topic to generate questions (e.g. Pandas DataFrame, React Hooks, SQL Joins)..."
                       className="w-full h-8 px-3 bg-card border border-border rounded-lg text-xs font-medium outline-none focus:border-primary"
                     />
                   </div>

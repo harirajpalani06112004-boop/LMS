@@ -109,13 +109,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ mode }) => {
         <div className="flex items-center gap-2 w-full sm:w-auto">
           {/* Search Bar */}
           <div className="relative flex-1 sm:w-64">
-            <Search className="absolute left-3 top-2.5 text-muted-foreground" size={14} />
+            <Search className="absolute left-3.5 top-2.5 text-muted-foreground pointer-events-none" size={14} />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search student name, email, or course..."
-              className="w-full h-9 pl-9 pr-4 bg-background border border-border rounded-xl outline-none focus:border-primary text-xs text-foreground"
+              className="w-full h-9 pl-10 pr-4 bg-background border border-border rounded-xl outline-none focus:border-primary text-xs text-foreground"
             />
           </div>
 

@@ -277,7 +277,7 @@ export class CoreService {
     // 2. Live Recordings: live_recordings/{course_or_cohort_name}/{date}_{session_title}/
     // 3. Assignments: assignments/submissions/{assignment_id}/{student_name}/
     // 4. Profiles: profiles/avatars/
-    // 5. Default partitioned structure: courses/videos, courses/images, courses/files
+    // 5. Default unassigned uploads: uploads/videos, uploads/images, uploads/files
     let folder = '';
     const explicitFolder = options?.folder || options?.upload_folder;
 
@@ -311,44 +311,46 @@ export class CoreService {
           : `courses/${courseSlug}/files`;
       }
     } else {
-      folder = isVideo ? 'courses/videos' : isImage ? 'courses/images' : 'courses/files';
+      folder = isVideo ? 'uploads/videos' : isImage ? 'uploads/images' : 'uploads/files';
     }
 
     const cleanName = path.basename(file.originalname || 'upload', ext).replace(/[^a-zA-Z0-9_-]/g, '_');
     const filename = `${cleanName}-${Date.now()}${ext}`;
     const key = `${folder}/${filename}`;
 
-    const frontendTarget = path.resolve(__dirname, '../../../frontend/public', folder);
-    const backendTarget = path.resolve(__dirname, '../../', folder);
-    const frontendLegacy = path.resolve(__dirname, '../../../frontend/public/uploads');
+    if (this.storageService.isR2Configured()) {
+      try {
+        // ── Pure Cloudflare R2 Cloud Storage (0 local disk clutter) ──
+        const cloudUrl = await this.storageService.uploadBuffer(
+          key,
+          file.buffer,
+          file.mimetype || 'application/octet-stream',
+        );
+        this.logger.log(`Cloudflare R2 structured cloud upload completed: ${cloudUrl}`);
 
-    // Asynchronous non-blocking disk cache across partitioned targets
-    await Promise.all(
-      [frontendTarget, backendTarget, frontendLegacy].map(async (dir) => {
-        try {
-          if (!fs.existsSync(dir)) await fs.promises.mkdir(dir, { recursive: true });
-          await fs.promises.writeFile(path.join(dir, filename), file.buffer);
-        } catch (err) {
-          // Safe ignore
-        }
-      }),
-    );
+        return {
+          url: cloudUrl,
+          file_url: cloudUrl,
+          cloud_url: cloudUrl,
+          key,
+          folder,
+          status: 'ready',
+        };
+      } catch (r2Err: any) {
+        this.logger.warn(`Cloudflare R2 push failed, gracefully saving to local storage: ${r2Err.message}`);
+      }
+    }
 
-    const publicBase = process.env.CF_R2_PUBLIC_URL ? process.env.CF_R2_PUBLIC_URL.replace(/\/+$/, '') : '';
-    const cloudUrl = publicBase ? `${publicBase}/${key}` : `/${key}`;
-    const localUrl = `/${key}`;
-
-    // Instant Non-Blocking Upload: File is already written to disk across all targets.
-    // Sync to Cloudflare R2 asynchronously in the background so uploads complete instantaneously (<50ms).
-    this.storageService
-      .uploadBuffer(key, file.buffer, file.mimetype || 'application/octet-stream')
-      .then((r2Url) => this.logger.log(`Hierarchical Cloudflare R2 sync completed: ${r2Url}`))
-      .catch((err) => this.logger.error(`Hierarchical Cloudflare R2 sync failed: ${err.message}`));
+    // ── Fallback: Local disk cache ONLY if Cloudflare R2 credentials are not set ──
+    const localDir = path.resolve(process.cwd(), 'uploads', folder);
+    if (!fs.existsSync(localDir)) await fs.promises.mkdir(localDir, { recursive: true });
+    await fs.promises.writeFile(path.join(localDir, filename), file.buffer);
+    const localUrl = `/media/${key}`;
 
     return {
       url: localUrl,
       file_url: localUrl,
-      cloud_url: cloudUrl,
+      cloud_url: localUrl,
       local_url: localUrl,
       key,
       folder,
@@ -467,7 +469,7 @@ export class CoreService {
     }
   }
 
-  // ── Multi-Language Code Execution Sandbox (Ultra-Fast Local Runtime + Wandbox Cloud Fallback) ──
+  // ── Multi-Language Code Execution Sandbox (Ultra-Fast Local Runtime + Judge0 CE Cloud + Wandbox Fallback) ──
   async executeCode(dto: { language: string; code: string; stdin?: string }) {
     const targetLang = (dto.language || 'python').toLowerCase().trim();
     const codePayload = dto.code || '';
@@ -480,8 +482,8 @@ export class CoreService {
         let res = spawnSync(pythonBinary, ['-u', '-c', codePayload], {
           input: stdinPayload,
           encoding: 'utf-8',
-          timeout: 6000,
-          maxBuffer: 2 * 1024 * 1024,
+          timeout: 8000,
+          maxBuffer: 4 * 1024 * 1024,
         });
 
         // On Linux/Mac fallback to 'python' if 'python3' alias not found
@@ -489,8 +491,8 @@ export class CoreService {
           res = spawnSync('python', ['-u', '-c', codePayload], {
             input: stdinPayload,
             encoding: 'utf-8',
-            timeout: 6000,
-            maxBuffer: 2 * 1024 * 1024,
+            timeout: 8000,
+            maxBuffer: 4 * 1024 * 1024,
           });
         }
 
@@ -500,7 +502,7 @@ export class CoreService {
               success: false,
               compiler: 'python-local',
               stdout: res.stdout || '',
-              stderr: 'Error: Execution timed out (6 second limit exceeded). Check for infinite loops or unhandled inputs.',
+              stderr: 'Error: Execution timed out (8 second limit exceeded). Check for infinite loops or unhandled inputs.',
               output: 'Execution timed out',
               code: 124,
             };
@@ -514,14 +516,14 @@ export class CoreService {
 
         return {
           success: code === 0,
-          compiler: 'python-local-3.12',
+          compiler: 'python-local',
           stdout: stdout,
           stderr: stderr,
           output: stdout || stderr,
           code: code,
         };
       } catch (localErr: any) {
-        this.logger.warn(`Local Python execution failed, attempting Wandbox fallback: ${localErr.message}`);
+        this.logger.warn(`Local Python execution failed, attempting cloud fallback: ${localErr.message}`);
       }
     }
 
@@ -531,8 +533,8 @@ export class CoreService {
         const res = spawnSync('node', ['-e', codePayload], {
           input: stdinPayload,
           encoding: 'utf-8',
-          timeout: 6000,
-          maxBuffer: 2 * 1024 * 1024,
+          timeout: 8000,
+          maxBuffer: 4 * 1024 * 1024,
         });
 
         if (res.error) {
@@ -541,7 +543,7 @@ export class CoreService {
               success: false,
               compiler: 'nodejs-local',
               stdout: res.stdout || '',
-              stderr: 'Error: Execution timed out (6 second limit exceeded).',
+              stderr: 'Error: Execution timed out (8 second limit exceeded).',
               output: 'Execution timed out',
               code: 124,
             };
@@ -562,12 +564,99 @@ export class CoreService {
           code: code,
         };
       } catch (localErr: any) {
-        this.logger.warn(`Local Node.js execution failed, attempting Wandbox fallback: ${localErr.message}`);
+        this.logger.warn(`Local Node.js execution failed, attempting cloud fallback: ${localErr.message}`);
       }
     }
 
-    // 3. Wandbox Cloud Compilers for other languages (C++, C, Java, Rust, Go, PHP)
-    const compilerMap: Record<string, string> = {
+    // 3. Ultra-Fast Local Execution for TypeScript (via Node native strip types)
+    if (targetLang === 'typescript' || targetLang === 'ts') {
+      try {
+        const res = spawnSync('node', ['--experimental-strip-types', '-e', codePayload], {
+          input: stdinPayload,
+          encoding: 'utf-8',
+          timeout: 8000,
+          maxBuffer: 4 * 1024 * 1024,
+        });
+
+        if (!res.error) {
+          const stdout = res.stdout || '';
+          const stderr = (res.stderr || '').trim();
+          const code = res.status !== null ? res.status : (stderr ? 1 : 0);
+
+          return {
+            success: code === 0,
+            compiler: 'typescript-node-local',
+            stdout: stdout,
+            stderr: stderr,
+            output: stdout || stderr,
+            code: code,
+          };
+        }
+      } catch (tsErr: any) {
+        this.logger.warn(`Local TypeScript execution failed, attempting cloud fallback: ${tsErr.message}`);
+      }
+    }
+
+    // 4. Primary High-Speed Cloud Compiler: Judge0 CE
+    const judge0LangMap: Record<string, number> = {
+      cpp: 105,
+      'c++': 105,
+      c: 103,
+      java: 91,
+      rust: 108,
+      rs: 108,
+      go: 107,
+      golang: 107,
+      php: 98,
+      typescript: 101,
+      ts: 101,
+      python: 100,
+      py: 100,
+      javascript: 102,
+      js: 102,
+    };
+
+    const judge0Id = judge0LangMap[targetLang];
+    if (judge0Id) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 18000);
+
+        const response = await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            source_code: codePayload,
+            language_id: judge0Id,
+            stdin: stdinPayload || undefined,
+          }),
+        });
+
+        clearTimeout(timeoutId);
+
+        if (response.ok) {
+          const data = await response.json();
+          const stdout = data.stdout || '';
+          const stderr = (data.stderr || data.compile_output || data.message || '').trim();
+          const isSuccess = data.status?.id === 3; // 3 = Accepted
+
+          return {
+            success: isSuccess,
+            compiler: `judge0-${targetLang}`,
+            stdout: stdout,
+            stderr: stderr,
+            output: stdout || stderr,
+            code: isSuccess ? 0 : (data.status?.id || 1),
+          };
+        }
+      } catch (judgeErr: any) {
+        this.logger.warn(`Judge0 CE execution failed for ${targetLang}, falling back to Wandbox: ${judgeErr.message}`);
+      }
+    }
+
+    // 5. Secondary Cloud Compiler: Wandbox Fallback
+    const wandboxCompilerMap: Record<string, string> = {
       python: 'cpython-3.12.7',
       py: 'cpython-3.12.7',
       javascript: 'nodejs-20.17.0',
@@ -585,7 +674,7 @@ export class CoreService {
       php: 'php-8.3.12',
     };
 
-    const compiler = compilerMap[targetLang] || 'cpython-3.12.7';
+    const wandboxCompiler = wandboxCompilerMap[targetLang] || 'cpython-3.12.7';
 
     let remotePayload = codePayload;
     if (targetLang === 'java') {
@@ -594,14 +683,14 @@ export class CoreService {
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const timeoutId = setTimeout(() => controller.abort(), 45000);
 
       const response = await fetch('https://wandbox.org/api/compile.json', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          compiler: compiler,
+          compiler: wandboxCompiler,
           code: remotePayload,
           stdin: stdinPayload,
         }),
@@ -610,7 +699,7 @@ export class CoreService {
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        throw new Error(`Execution engine returned HTTP ${response.status}`);
+        throw new Error(`Wandbox returned HTTP ${response.status}`);
       }
 
       const data = await response.json();
@@ -620,19 +709,19 @@ export class CoreService {
 
       return {
         success: status === 0,
-        compiler: compiler,
+        compiler: wandboxCompiler,
         stdout: stdout,
         stderr: stderr,
         output: stdout || stderr,
         code: status,
       };
-    } catch (err: any) {
-      this.logger.warn(`Compiler execution failed: ${err.message}`);
+    } catch (wandboxErr: any) {
+      this.logger.warn(`All compiler backends failed for ${targetLang}: ${wandboxErr.message}`);
       return {
         success: false,
         stdout: '',
-        stderr: `Execution service error: ${err.message}. Please check your connection or code.`,
-        output: `Execution error: ${err.message}`,
+        stderr: `Execution service error: ${wandboxErr.message}. Please check your connection or code syntax.`,
+        output: `Execution error: ${wandboxErr.message}`,
         code: 1,
       };
     }

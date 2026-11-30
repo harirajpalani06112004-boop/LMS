@@ -8,6 +8,7 @@ import {
   OneToOne,
   OneToMany,
   JoinColumn,
+  Unique,
 } from 'typeorm';
 
 @Entity('users')
@@ -220,14 +221,16 @@ export class PlatformSetting {
 }
 
 @Entity('categories')
+@Unique('uq_category_name_type', ['name', 'category_type'])
+@Unique('uq_category_slug_type', ['slug', 'category_type'])
 export class Category {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ unique: true, length: 100 })
+  @Column({ length: 100 })
   name!: string;
 
-  @Column({ unique: true, length: 120 })
+  @Column({ length: 120 })
   slug!: string;
 
   @Column({ length: 10, default: 'COURSE' })
@@ -908,12 +911,24 @@ export class Certificate {
   @JoinColumn({ name: 'student_id' })
   student!: User;
 
-  @Column()
-  course_id!: number;
+  @Column({ nullable: true })
+  course_id?: number;
 
-  @ManyToOne(() => Course, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Course, { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'course_id' })
-  course!: Course;
+  course?: Course;
+
+  @Column({ type: 'varchar', length: 30, default: 'COURSE' })
+  certificate_type!: 'COURSE' | 'PROJECT' | 'INTERNSHIP';
+
+  @Column({ type: 'varchar', length: 20, default: 'COURSE' })
+  mode!: 'COURSE' | 'LIVE';
+
+  @Column({ nullable: true })
+  project_id?: number;
+
+  @Column({ type: 'text', nullable: true })
+  title?: string;
 
   @Column({ name: 'certificate_code', unique: true, length: 50 })
   certificate_code!: string;
@@ -1207,6 +1222,177 @@ import {
   MeetRecording,
 } from '../meet/entities/meet.entity';
 
+@Entity('projects')
+export class Project {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @Column({ length: 255 })
+  title!: string;
+
+  @Column({ type: 'text' })
+  description!: string;
+
+  @Column({ type: 'text', nullable: true })
+  requirements?: string;
+
+  @Column({ type: 'text', nullable: true })
+  resources_url?: string;
+
+  @Column({ type: 'text', nullable: true })
+  document_url?: string;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  document_name?: string;
+
+  @Column({ type: 'varchar', length: 20, default: 'COURSE' })
+  mode!: 'COURSE' | 'LIVE';
+
+  @Column({ nullable: true })
+  course_id?: number;
+
+  @ManyToOne(() => Course, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'course_id' })
+  course?: Course;
+
+  @Column({ nullable: true })
+  created_by_id?: number;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'created_by_id' })
+  created_by?: User;
+
+  @Column({ type: 'datetime', nullable: true })
+  due_date?: Date;
+
+  @Column({ default: 100 })
+  max_score!: number;
+
+  @Column({ default: true })
+  is_active!: boolean;
+
+  @CreateDateColumn()
+  created_at!: Date;
+
+  @UpdateDateColumn()
+  updated_at!: Date;
+}
+
+@Entity('project_assignments')
+export class ProjectAssignment {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @Column()
+  project_id!: number;
+
+  @ManyToOne(() => Project, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'project_id' })
+  project!: Project;
+
+  @Column({ name: 'user_id' })
+  student_id!: number;
+
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'user_id' })
+  student!: User;
+
+  @Column({ nullable: true })
+  assigned_by_id?: number;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'assigned_by_id' })
+  assigned_by?: User;
+
+  @CreateDateColumn()
+  assigned_at!: Date;
+}
+
+@Entity('project_submissions')
+export class ProjectSubmission {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @Column()
+  project_id!: number;
+
+  @ManyToOne(() => Project, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'project_id' })
+  project!: Project;
+
+  @Column()
+  student_id!: number;
+
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'student_id' })
+  student!: User;
+
+  @Column({ type: 'text', nullable: true })
+  github_url?: string;
+
+  @Column({ type: 'text', nullable: true })
+  live_demo_url?: string;
+
+  @Column({ type: 'text', nullable: true })
+  file_url?: string;
+
+  @Column({ type: 'text', nullable: true })
+  notes?: string;
+
+  @Column({ type: 'varchar', length: 30, default: 'PENDING' })
+  status!: 'PENDING' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
+
+  @Column({ type: 'decimal', precision: 5, scale: 2, nullable: true })
+  score?: number;
+
+  @Column({ type: 'text', nullable: true })
+  feedback?: string;
+
+  @Column({ nullable: true })
+  evaluated_by_id?: number;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'evaluated_by_id' })
+  evaluated_by?: User;
+
+  @Column({ type: 'datetime', nullable: true })
+  evaluated_at?: Date;
+
+  // Individual Certificate Requests & Approvals
+  @Column({ type: 'varchar', length: 30, default: 'NOT_REQUESTED' })
+  project_cert_status!: 'NOT_REQUESTED' | 'REQUESTED' | 'APPROVED' | 'REJECTED';
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  project_cert_code?: string;
+
+  @Column({ type: 'datetime', nullable: true })
+  project_cert_approved_at?: Date;
+
+  @Column({ type: 'varchar', length: 30, default: 'NOT_REQUESTED' })
+  internship_cert_status!: 'NOT_REQUESTED' | 'REQUESTED' | 'APPROVED' | 'REJECTED';
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  internship_cert_code?: string;
+
+  @Column({ type: 'datetime', nullable: true })
+  internship_cert_approved_at?: Date;
+
+  @Column({ type: 'varchar', length: 30, default: 'NOT_REQUESTED' })
+  course_cert_status!: 'NOT_REQUESTED' | 'REQUESTED' | 'APPROVED' | 'REJECTED';
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  course_cert_code?: string;
+
+  @Column({ type: 'datetime', nullable: true })
+  course_cert_approved_at?: Date;
+
+  @CreateDateColumn()
+  submitted_at!: Date;
+
+  @UpdateDateColumn()
+  updated_at!: Date;
+}
+
 export const ALL_ENTITIES = [
   User,
   StaffProfile,
@@ -1227,6 +1413,9 @@ export const ALL_ENTITIES = [
   Assignment,
   AssignmentStudent,
   AssignmentSubmission,
+  Project,
+  ProjectAssignment,
+  ProjectSubmission,
   LiveClass,
   LiveClassStudent,
   LiveClassViewedStudent,

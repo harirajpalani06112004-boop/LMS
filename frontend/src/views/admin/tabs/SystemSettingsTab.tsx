@@ -10,11 +10,14 @@ import {
   RotateCcw, CheckCircle, LogIn, LayoutGrid, GraduationCap
 } from 'lucide-react';
 
-const ROOT_EMAIL = 'hadescore.apex.technologies@gmail.com';
+const ROOT_EMAILS = [
+  'hadescore.apex.technologies@gmail.com',
+  'harirajhadescoretech@gmail.com',
+];
 
 export const SystemSettingsTab: React.FC = () => {
   const { user } = useSelector((state: RootState) => state.auth);
-  const isRoot = user?.role === 'SUPER_ADMIN' && user?.email?.toLowerCase().trim() === ROOT_EMAIL;
+  const isRoot = user?.role === 'SUPER_ADMIN' && ROOT_EMAILS.includes(user?.email?.toLowerCase().trim() || '');
   const queryClient = useQueryClient();
 
   // Branding states
@@ -225,7 +228,7 @@ export const SystemSettingsTab: React.FC = () => {
                 </div>
                 <div className="hidden sm:flex items-center gap-2">
                   <span className="text-[10px] font-extrabold px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
-                    Live on /login & /staff/login
+                    Live on /login
                   </span>
                 </div>
               </div>

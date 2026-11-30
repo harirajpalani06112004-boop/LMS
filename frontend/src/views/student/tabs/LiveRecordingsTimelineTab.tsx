@@ -16,11 +16,7 @@ import UniversalVideoPlayer from '../../../components/UniversalVideoPlayer';
 
 const resolveMediaUrl = (url?: string | null): string => {
   if (!url) return '';
-  const trimmed = url.trim();
-  if (trimmed.includes('.r2.dev/')) {
-    return '/' + trimmed.split('.r2.dev/')[1];
-  }
-  return trimmed;
+  return url.trim();
 };
 
 interface LiveSessionRecording {
@@ -88,24 +84,24 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
   return (
     <div className="space-y-6 text-xs pb-12 max-w-5xl mx-auto">
       {/* ── HEADER ── */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-card p-5 sm:p-6 rounded-3xl border border-orange-100/90 dark:border-border shadow-xs">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white/92 backdrop-blur-xl p-5 sm:p-6 rounded-3xl border border-white/95 shadow-[0_8px_24px_-4px_rgba(20,60,140,0.05)]">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-foreground flex items-center gap-2.5">
-              <Film className="text-orange-600" size={24} />
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 flex items-center gap-2.5">
+              <Film className="text-[#0052FF]" size={24} />
               <span>Live Class Recordings & Session Replays</span>
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-orange-100/80 dark:bg-orange-950/60 text-orange-800 border border-orange-200/90 dark:border-orange-800">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-50 text-[#0052FF] border border-blue-200">
               Live Mentoring Feed
             </span>
           </div>
-          <p className="text-slate-600 dark:text-muted-foreground text-xs mt-1 font-medium">
+          <p className="text-slate-500 text-xs mt-1 font-medium">
             Watch class recordings and access session notes sent directly by your mentor, stamped with date.
           </p>
         </div>
 
         {/* Anti-Piracy Protection Badge */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200/80 dark:border-orange-800 text-orange-700 text-[11px] font-bold shrink-0">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 text-[#0052FF] border border-blue-200/80 text-[11px] font-bold shrink-0">
           <ShieldCheck size={14} />
           <span>Forensic Watermarked</span>
         </div>
@@ -113,28 +109,28 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
 
       {/* ── SEARCH BAR ── */}
       <div className="relative max-w-md">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={14} />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by topic, lesson name, or keyword..."
-          className="w-full h-10 pl-9 pr-4 rounded-xl bg-white dark:bg-card border border-orange-100/90 dark:border-border text-xs text-slate-900 dark:text-foreground outline-none focus:border-orange-400"
+          className="w-full h-10 pl-10 pr-4 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 outline-none focus:border-[#0052FF] shadow-2xs"
         />
       </div>
 
       {/* ── TIMELINE LIST ── */}
       {isLoading ? (
         <div className="py-20 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="animate-spin text-orange-600" size={32} />
+          <Loader2 className="animate-spin text-[#0052FF]" size={32} />
           <p className="text-xs text-slate-500 font-bold">Loading your class recordings...</p>
         </div>
       ) : sessions.length === 0 ? (
-        <div className="p-12 text-center rounded-3xl bg-white dark:bg-card border border-orange-100/90 dark:border-border space-y-3">
-          <div className="w-12 h-12 rounded-full bg-orange-50 text-orange-600 mx-auto flex items-center justify-center border border-orange-200">
+        <div className="p-12 text-center rounded-3xl bg-white/92 backdrop-blur-xl border border-white/95 shadow-xs space-y-3">
+          <div className="w-12 h-12 rounded-full bg-blue-50 text-[#0052FF] mx-auto flex items-center justify-center border border-blue-200">
             <Film size={24} />
           </div>
-          <h3 className="font-extrabold text-base text-slate-900 dark:text-foreground">No Class Replays Yet</h3>
+          <h3 className="font-extrabold text-base text-slate-900">No Class Replays Yet</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto font-medium">
             Once your mentor conducts a live class and uploads the recording, it will appear here in chronological order with date stamping.
           </p>
@@ -158,13 +154,13 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
             return (
               <div
                 key={session.id}
-                className="bg-white dark:bg-card border border-orange-100/80 dark:border-border rounded-3xl p-5 sm:p-6 hover:border-orange-300 dark:hover:border-orange-800 transition-all shadow-xs space-y-4 relative overflow-hidden"
+                className="bg-white/92 backdrop-blur-xl border border-white/95 hover:border-blue-200 rounded-3xl p-5 sm:p-6 transition-all shadow-[0_8px_24px_-4px_rgba(20,60,140,0.05)] space-y-4 relative overflow-hidden group"
               >
                 {/* Top Bar: Date Stamp & Watch Status */}
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-orange-50 dark:border-border">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2.5">
                     {/* Primary Date Stamp */}
-                    <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/60 text-orange-700 border border-orange-200/80 dark:border-orange-800 font-black text-xs shadow-2xs">
+                    <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-50 text-[#0052FF] border border-blue-200/80 font-black text-xs shadow-2xs">
                       <Calendar size={13} />
                       <span>{formatDisplayDate(session.scheduled_time)}</span>
                     </div>
@@ -173,13 +169,13 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
                   {/* Watched Status */}
                   <div>
                     {isViewed ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
                         <CheckCircle2 size={12} className="text-emerald-500" />
                         <span>Completed / Watched</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black bg-orange-100 text-orange-800 border border-orange-200">
-                        <span className="w-1.5 h-1.5 rounded-full bg-orange-600 animate-pulse" />
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black bg-blue-50 text-[#0052FF] border border-blue-200">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#0052FF] animate-pulse" />
                         <span>New Replay Available</span>
                       </span>
                     )}
@@ -188,20 +184,20 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
 
                 {/* Session Content */}
                 <div className="space-y-2">
-                  <h3 className="text-lg font-black text-slate-900 dark:text-foreground">
+                  <h3 className="text-lg font-black text-slate-900 group-hover:text-[#0052FF] transition-colors">
                     {session.title}
                   </h3>
                   {cleanDescription && (
-                    <p className="text-xs text-slate-600 dark:text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                    <p className="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed">
                       {cleanDescription}
                     </p>
                   )}
                 </div>
 
                 {/* Action Bar */}
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pt-3 border-t border-orange-50 dark:border-border">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pt-3 border-t border-slate-100">
                   <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
-                    <User size={13} className="text-orange-600" />
+                    <User size={13} className="text-[#0052FF]" />
                     <span>Mentor: {session.created_by_name || 'Staff Mentor'}</span>
                   </div>
 
@@ -211,9 +207,9 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
                         href={notesLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-orange-200/80 hover:bg-orange-50/50 font-bold text-stone-700 text-xs transition-colors"
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200/80 hover:bg-blue-50/50 font-bold text-slate-700 text-xs transition-colors"
                       >
-                        <FileText size={13} className="text-orange-600" />
+                        <FileText size={13} className="text-[#0052FF]" />
                         <span>Session Notes</span>
                         <ArrowUpRight size={11} />
                       </a>
@@ -221,7 +217,7 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
 
                     <button
                       onClick={() => handleStartPlayback(session)}
-                      className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 active:scale-95 text-white font-black text-xs shadow-md shadow-orange-500/20 transition-all cursor-pointer"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-[#0052FF] hover:bg-blue-700 active:scale-95 text-white font-black text-xs shadow-md shadow-blue-600/20 transition-all cursor-pointer"
                     >
                       <Play size={13} fill="currentColor" />
                       <span>Watch Replay</span>

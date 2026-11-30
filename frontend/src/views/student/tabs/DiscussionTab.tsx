@@ -339,12 +339,12 @@ export const DiscussionTab: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-140px)] sm:h-[calc(100vh-160px)] min-h-[480px] sm:min-h-[520px] rounded-2xl overflow-hidden border border-[#EAE2D8] bg-[#F8F4EE] shadow-sm">
-      {/* ── Chat Header Bar (Warm Light Brown) ── */}
-      <div className="flex items-center justify-between px-3 sm:px-4 py-2 sm:py-3 bg-[#FAF6F0] border-b border-[#EAE2D8] shrink-0 select-none">
+    <div className="flex flex-col h-[calc(100vh-140px)] sm:h-[calc(100vh-160px)] min-h-[480px] sm:min-h-[520px] rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-xl">
+      {/* ── Chat Header Bar (Clean Modern Glass) ── */}
+      <div className="flex items-center justify-between px-3 sm:px-4 py-2 sm:py-3 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shrink-0 select-none">
         <div className="flex items-center gap-3">
           <div className="relative">
-            <div className="w-10 h-10 rounded-full bg-[#8C6D52] flex items-center justify-center text-white font-bold text-sm shadow-xs">
+            <div className="w-10 h-10 rounded-full bg-[#0052FF] flex items-center justify-center text-white font-bold text-sm shadow-xs">
               <ShieldCheck size={20} />
             </div>
             <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full"></span>
@@ -352,12 +352,12 @@ export const DiscussionTab: React.FC = () => {
 
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="font-bold text-sm text-[#2C1E14]">Mentor Support & Discussion</h2>
-              <span className="px-2 py-0.5 rounded-full bg-[#8C6D52]/10 text-[#6E5039] font-extrabold text-[10px] border border-[#8C6D52]/25">
+              <h2 className="font-bold text-sm text-[#0f172a]">Mentor Support & Discussion</h2>
+              <span className="px-2 py-0.5 rounded-full bg-[#0052FF]/10 text-[#1e293b] font-extrabold text-[10px] border border-[#0052FF]/25">
                 Official Helpdesk
               </span>
             </div>
-            <p className="text-[11px] text-[#6E5039]/80 flex items-center gap-1 font-medium">
+            <p className="text-[11px] text-[#1e293b]/80 flex items-center gap-1 font-medium">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Online • Response within 24 hours</span>
             </p>
@@ -367,7 +367,7 @@ export const DiscussionTab: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={() => refetch()}
-            className="p-2 rounded-xl text-[#6E5039] hover:text-[#2C1E14] hover:bg-[#8C6D52]/10 transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-[#1e293b] hover:text-[#0f172a] hover:bg-[#0052FF]/10 transition-colors cursor-pointer"
             title="Refresh Chat"
           >
             <RefreshCw size={15} />
@@ -375,20 +375,20 @@ export const DiscussionTab: React.FC = () => {
         </div>
       </div>
 
-      {/* ── Chat Body with Light Brown Warm Background ── */}
+      {/* ── Chat Body with Matching Modern LMS Background ── */}
       <div 
         ref={chatContainerRef}
         className="flex-1 overflow-y-auto p-4 space-y-1 relative"
         style={{
-          backgroundColor: '#F8F4EE',
-          backgroundImage: `radial-gradient(#DFD6C9 0.85px, transparent 0.85px)`,
+          backgroundColor: '#f8fafc',
+          backgroundImage: `radial-gradient(#cbd5e1 0.75px, transparent 0.75px)`,
           backgroundSize: '16px 16px',
         }}
       >
         {/* Welcome Notice */}
         <div className="max-w-md mx-auto my-3 text-center select-none">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#FAF6F0] border border-[#DFCDBA] text-[#2C1E14] text-xs font-semibold shadow-2xs">
-            <ShieldCheck size={13} className="text-[#8C6D52] shrink-0" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs">
+            <ShieldCheck size={13} className="text-[#0052FF] shrink-0" />
             <span>Messages are end-to-end secured. Your mentor receives instant notifications.</span>
           </div>
         </div>
@@ -428,11 +428,11 @@ export const DiscussionTab: React.FC = () => {
 
         {allMessages.length === 0 && !isLoading && (
           <div className="flex flex-col items-center justify-center h-full text-center p-8 select-none">
-            <div className="w-16 h-16 rounded-3xl bg-white shadow-xs flex items-center justify-center text-[#8C6D52] mb-3 border border-[#EAE2D8]">
+            <div className="w-16 h-16 rounded-3xl bg-white shadow-xs flex items-center justify-center text-[#0052FF] mb-3 border border-[#e2e8f0]">
               <ShieldCheck size={32} />
             </div>
-            <h3 className="font-bold text-base text-[#2C1E14]">No messages yet</h3>
-            <p className="text-xs text-[#6E5039] max-w-sm mt-1">
+            <h3 className="font-bold text-base text-[#0f172a]">No messages yet</h3>
+            <p className="text-xs text-[#1e293b] max-w-sm mt-1">
               Ask any question regarding your lessons, code, or assignments below. Your mentor will contact you and resolve your query within 24 hours.
             </p>
           </div>
@@ -441,8 +441,8 @@ export const DiscussionTab: React.FC = () => {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* ── Footer Input Area (Warm Light Brown) ── */}
-      <div className="p-3 bg-[#FAF6F0] border-t border-[#EAE2D8] shrink-0">
+      {/* ── Footer Input Area (Clean Modern Glass) ── */}
+      <div className="p-3 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shrink-0">
         {/* Reply Preview Bar */}
         {replyingTo && (
           <WhatsAppReplyBar
@@ -475,7 +475,7 @@ export const DiscussionTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                className="p-2.5 rounded-full text-[#6E5039] hover:text-[#2C1E14] hover:bg-[#8C6D52]/10 transition-colors cursor-pointer"
+                className="p-2.5 rounded-full text-[#1e293b] hover:text-[#0f172a] hover:bg-[#0052FF]/10 transition-colors cursor-pointer"
                 title="Insert Emoji"
               >
                 <Smile size={20} />
@@ -483,7 +483,7 @@ export const DiscussionTab: React.FC = () => {
 
               {showEmojiPicker && (
                 <div 
-                  className="absolute bottom-full left-0 mb-2 z-50 flex items-center gap-1.5 p-2 bg-white border border-[#EAE2D8] rounded-2xl shadow-xl animate-fade-in"
+                  className="absolute bottom-full left-0 mb-2 z-50 flex items-center gap-1.5 p-2 bg-white border border-[#e2e8f0] rounded-2xl shadow-xl animate-fade-in"
                   onMouseLeave={() => setShowEmojiPicker(false)}
                 >
                   {['👍', '❤️', '😂', '🔥', '🎉', '💡', '❓', '✅', '🙏'].map((emoji) => (
@@ -494,7 +494,7 @@ export const DiscussionTab: React.FC = () => {
                         setMessageText((prev) => prev + emoji);
                         setShowEmojiPicker(false);
                       }}
-                      className="text-lg p-1.5 hover:scale-125 transition-transform rounded-lg hover:bg-[#FAF6F0] cursor-pointer"
+                      className="text-lg p-1.5 hover:scale-125 transition-transform rounded-lg hover:bg-[#f8fafc] cursor-pointer"
                     >
                       {emoji}
                     </button>
@@ -514,7 +514,7 @@ export const DiscussionTab: React.FC = () => {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="p-2.5 rounded-full text-[#6E5039] hover:text-[#2C1E14] hover:bg-[#8C6D52]/10 transition-colors cursor-pointer"
+              className="p-2.5 rounded-full text-[#1e293b] hover:text-[#0f172a] hover:bg-[#0052FF]/10 transition-colors cursor-pointer"
               title="Attach File or Image"
             >
               <Paperclip size={20} />
@@ -533,7 +533,7 @@ export const DiscussionTab: React.FC = () => {
                     ? `Reply to ${replyingTo.sender}...`
                     : "Type a message or doubt here..."
                 }
-                className="w-full py-2.5 px-4 bg-white rounded-full border border-[#DFCDBA] text-xs sm:text-[13px] outline-none focus:border-[#8C6D52] shadow-2xs font-normal text-[#2C1E14] placeholder-[#8C6D52]/50"
+                className="w-full py-2.5 px-4 bg-slate-50/70 hover:bg-white focus:bg-white rounded-full border border-slate-200 text-xs sm:text-[13px] outline-none focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/10 shadow-2xs font-normal text-[#0f172a] placeholder-slate-400 transition-all"
               />
             </form>
 
@@ -543,7 +543,7 @@ export const DiscussionTab: React.FC = () => {
                 type="button"
                 onClick={handleSendText}
                 disabled={sendMessageMutation.isPending}
-                className="p-2.5 rounded-full bg-[#8C6D52] hover:bg-[#73573F] text-white shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                className="p-2.5 rounded-full bg-[#0052FF] hover:bg-[#0043d9] text-white shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
                 title={editingItem ? "Update Message" : "Send Message"}
               >
                 <Send size={18} />
@@ -552,7 +552,7 @@ export const DiscussionTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsRecordingVoice(true)}
-                className="p-2.5 rounded-full bg-[#8C6D52] hover:bg-[#73573F] text-white shadow-xs transition-all active:scale-95 cursor-pointer"
+                className="p-2.5 rounded-full bg-[#0052FF] hover:bg-[#0043d9] text-white shadow-xs transition-all active:scale-95 cursor-pointer"
                 title="Record Voice Note"
               >
                 <Mic size={18} />

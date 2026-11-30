@@ -70,11 +70,11 @@ export const CategoriesTab: React.FC<CategoriesTabProps> = ({ type: propType }) 
       setShowCatModal(false);
       return { previousCategories };
     },
-    onError: (err, variables, context) => {
+    onError: (err: any, variables, context) => {
       if (context?.previousCategories) {
         queryClient.setQueryData(['categories-list', type], context.previousCategories);
       }
-      toast.error('Failed to save category.');
+      toast.error(err.response?.data?.message || 'Failed to save category.');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories-list'] });
@@ -212,9 +212,9 @@ export const CategoriesTab: React.FC<CategoriesTabProps> = ({ type: propType }) 
       {/* Category Creation / Edit Modal */}
       <AnimatePresence>
         {showCatModal && (
-          <div onClick={() => setShowCatModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div onClick={() => setShowCatModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
             <motion.div onClick={(e) => e.stopPropagation()} initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-              className="bg-card border border-border w-full max-w-sm rounded-2xl p-6 shadow-2xl space-y-4"
+              className="bg-card border border-border w-full max-w-sm rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
             >
               <div className="flex justify-between items-center border-b border-border pb-3">
                 <h3 className="font-bold text-sm">{editingCat ? 'Edit Category' : 'Create Category'}</h3>

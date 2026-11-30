@@ -195,4 +195,15 @@ export class UsersController {
   ) {
     return this.usersService.deleteAdmin(id, user, ip);
   }
+
+  @UseGuards(RolesGuard)
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  @Delete([':id', ':id/'])
+  async deleteUser(
+    @Param('id') id: string,
+    @CurrentUser() admin: User,
+    @Ip() ip: string,
+  ) {
+    return this.usersService.deleteUser(+id, admin, ip);
+  }
 }

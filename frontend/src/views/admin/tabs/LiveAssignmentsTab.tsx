@@ -234,7 +234,7 @@ export const LiveAssignmentsTab: React.FC = () => {
         </span>
 
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={14} />
           <input
             type="text"
             value={searchQuery}
@@ -246,7 +246,7 @@ export const LiveAssignmentsTab: React.FC = () => {
                 ? 'Search student tasks...'
                 : 'Search student name, email, mentor...'
             }
-            className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500 font-medium text-xs text-slate-800"
+            className="w-full h-9 pl-10 pr-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500 font-medium text-xs text-slate-800"
           />
         </div>
       </div>
@@ -258,7 +258,7 @@ export const LiveAssignmentsTab: React.FC = () => {
         <div className="space-y-4">
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="min-w-[750px] w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500 uppercase font-bold text-[10px] tracking-wider bg-slate-50/80">
                     <th className="py-3 px-4">Task / Deliverable</th>
@@ -384,7 +384,7 @@ export const LiveAssignmentsTab: React.FC = () => {
 
               <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                  <table className="min-w-[750px] w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500 uppercase font-bold text-[10px] tracking-wider bg-slate-50/80">
                         <th className="py-3 px-4">Homework Task</th>

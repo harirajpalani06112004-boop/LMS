@@ -95,6 +95,8 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   isCollapsed = false,
 }) => {
   const { accessToken, user } = useSelector((state: RootState) => state.auth);
+  const isAdmin = user?.role === 'SUPER_ADMIN' || (user?.role as any) === 'ADMIN';
+
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
@@ -115,8 +117,11 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
       const currentLive = getActiveModeIsLive(user?.role);
       setActiveIsLive((prev) => {
         if (prev !== currentLive) {
-          // If popup notification belongs to another mode, dismiss it immediately
+          // If popup notification belongs to another mode, or is a live notification for Admin, dismiss it immediately
           setPopupNotification((curr) => {
+            if (curr && isAdmin && isLiveNotification(curr)) {
+              return null;
+            }
             if (curr && isLiveNotification(curr) !== currentLive) {
               return null;
             }
@@ -136,7 +141,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
       window.removeEventListener('popstate', handleModeSync);
       clearInterval(interval);
     };
-  }, [user?.role]);
+  }, [user?.role, isAdmin]);
 
   const fetchNotifications = async (triggerSound: boolean = false) => {
     if (!accessToken || !user?.email) return;
@@ -148,10 +153,15 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
       const res = await api.get('notifications/');
       const rawList: NotificationItem[] = Array.isArray(res.data) ? res.data : [];
 
-      // Filter strictly by the current active page/mode
+      // Live mode notifications and popups are strictly for STAFF and STUDENT only.
+      // Admin should NEVER receive or see live mode notifications or live popups.
       const currentLive = getActiveModeIsLive(user?.role);
       const fetched = rawList.filter((n) => {
         const isLive = isLiveNotification(n);
+        if (isAdmin) {
+          // Exclude ALL live mode / meeting notifications for Admin
+          return !isLive;
+        }
         return currentLive ? isLive : !isLive;
       });
 
@@ -161,7 +171,10 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
         const unreadList = fetched.filter((n) => !n.is_read && !dismissedPopupIdsRef.current.has(n.id));
         if (unreadList.length > 0) {
           const latestUnread = unreadList[0];
-          setPopupNotification(latestUnread);
+          // Admin NEVER gets live notification popups
+          if (!isAdmin || !isLiveNotification(latestUnread)) {
+            setPopupNotification(latestUnread);
+          }
         }
         fetched.forEach((n) => seenIdsRef.current.add(n.id));
       } else {
@@ -169,9 +182,13 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
         const newUnread = fetched.filter((n) => !n.is_read && !seenIdsRef.current.has(n.id) && !dismissedPopupIdsRef.current.has(n.id));
         if (newUnread.length > 0) {
           newUnread.forEach((n) => seenIdsRef.current.add(n.id));
-          setPopupNotification(newUnread[0]);
-          if (triggerSound) {
-            playChimeSound();
+          const toPopup = newUnread[0];
+          // Admin NEVER gets live notification popups
+          if (!isAdmin || !isLiveNotification(toPopup)) {
+            setPopupNotification(toPopup);
+            if (triggerSound) {
+              playChimeSound();
+            }
           }
         }
       }
@@ -353,7 +370,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
     <>
       {/* ── TOP-RIGHT LIVE NOTIFICATION POPUP (Plain, Clean & Neat) ── */}
       <AnimatePresence>
-        {popupNotification && (
+        {popupNotification && (!isAdmin || !isLiveNotification(popupNotification)) && (
           <motion.div
             initial={{ opacity: 0, x: 28, scale: 0.95 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}

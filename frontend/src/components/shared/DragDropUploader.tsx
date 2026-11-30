@@ -93,7 +93,7 @@ export const DragDropUploader: React.FC<DragDropUploaderProps> = ({
       });
 
       setUploadProgress(100);
-      const url = res.data?.local_url || res.data?.file_url || res.data?.url || '';
+      const url = res.data?.cloud_url || res.data?.file_url || res.data?.url || res.data?.local_url || '';
       onChange(url, { name: file.name, size: file.size });
       toast.success('File uploaded successfully!');
     } catch (err: any) {

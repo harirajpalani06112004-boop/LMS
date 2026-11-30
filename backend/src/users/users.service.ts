@@ -25,7 +25,22 @@ import { PasswordUtil } from '../common/password.util';
 import { EmailService } from '../common/email.service';
 import { StorageService } from '../common/storage.service';
 
-const ROOT_EMAIL = 'hadescore.apex.technologies@gmail.com';
+const MASTER_ADMIN_EMAIL = 'harirajhadescoretech@gmail.com';
+
+const ROOT_EMAILS = [
+  'hadescore.apex.technologies@gmail.com',
+  MASTER_ADMIN_EMAIL,
+];
+
+const isMasterAdmin = (email?: string): boolean => {
+  if (!email) return false;
+  return email.toLowerCase().trim() === MASTER_ADMIN_EMAIL;
+};
+
+const isRootEmail = (email?: string): boolean => {
+  if (!email) return false;
+  return ROOT_EMAILS.includes(email.toLowerCase().trim());
+};
 
 @Injectable()
 export class UsersService {
@@ -113,6 +128,8 @@ export class UsersService {
       profileData.end_date = profile?.expiration_date || '';
       profileData.notes = profile?.flag_reason || '';
       profileData.categories = categories;
+      profileData.student_type = profile?.student_type || 'COURSE';
+      profileData.is_live = profile?.student_type === 'LIVE' || profile?.student_type === 'LIVE_CLASS';
       profileData.attendance_marked = attendanceMarked;
       profileData.student_type = profile?.student_type || (profile?.enrolled_categories?.length ? 'LIVE_CLASS' : 'COURSE');
       profileData.assigned_staff_id = profile?.mentor_id || null;
@@ -349,7 +366,7 @@ export class UsersService {
       .createQueryBuilder('u')
       .leftJoinAndSelect('u.staff_profile', 'sp')
       .where('u.role = :role', { role: 'STAFF' })
-      .andWhere('u.email != :rootEmail', { rootEmail: ROOT_EMAIL })
+      .andWhere('u.email NOT IN (:...rootEmails)', { rootEmails: ROOT_EMAILS })
       .getMany();
 
     // Calculate assigned mentees count per staff member
@@ -545,31 +562,29 @@ export class UsersService {
         where: { key: 'welcome_email_staff_body' },
       });
 
-      const defaultSubject = 'Welcome to Hadescore LMS - Faculty & Mentor Account Credentials';
-      const defaultBody = `Dear {{full_name}},
+      const defaultSubject = 'Welcome to Hadescore LMS — Staff & Mentor Account Details';
+      const defaultBody = `Hi {{full_name}},
 
-Welcome to the academic team! Your Staff & Mentor account has been successfully provisioned.
+Welcome to Hadescore LMS! Your faculty account has been set up with mentor access privileges.
 
-ACCOUNT CREDENTIALS
---------------------------------------------------
-Mentor Name: {{full_name}}
-Registered Email: {{email}}
-Account Role: {{role}}
-Temporary Password: {{password}}
+Here are your login details:
+• Email: {{email}}
+• Password: {{password}}
+• Staff Portal: {{login_url}}
 
-{{login_url}}
+Please sign in and update your temporary password in Profile Settings. From your staff dashboard, you can view your assigned students, schedule live sessions, and review assignments and capstone submissions.
 
-Please sign in using the button above to access your teaching dashboard and update your password.
+If you need any administrative assistance, please feel free to reach out to us at info@hadescoretech.com.
 
 Best regards,
-Hadescore LMS Academic Team`;
+Hadescore Team`;
 
       const rawSubject = (subjectSetting?.value || defaultSubject).trim();
       const rawBody = (bodySetting?.value || defaultBody).trim();
 
       const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Staff / Mentor';
       const baseUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
-      const loginUrl = `${baseUrl}/staff/login`;
+      const loginUrl = `${baseUrl}/login`;
       const pass = rawPassword || 'hadescore123';
 
       const finalSubject = rawSubject
@@ -626,104 +641,353 @@ Hadescore LMS Academic Team`;
     };
   }
 
+  async deleteStudentCascade(id: number, currentUser: User, ip?: string) {
+    const student = await this.userRepo.findOne({ where: { id } });
+    if (!student) throw new NotFoundException('Student not found');
+
+    const email = student.email;
+    const mediaToDelete: string[] = [];
+
+    try {
+      const subs: any[] = await this.userRepo.manager.query(
+        'SELECT file_submission FROM assignment_submissions WHERE student_id = ? AND file_submission IS NOT NULL',
+        [id],
+      );
+      subs.forEach((s) => s.file_submission && mediaToDelete.push(s.file_submission));
+    } catch {}
+
+    try {
+      const pSubs: any[] = await this.userRepo.manager.query(
+        'SELECT file_url, project_cert_code, internship_cert_code, course_cert_code FROM project_submissions WHERE student_id = ?',
+        [id],
+      );
+      pSubs.forEach((p) => {
+        if (p.file_url) mediaToDelete.push(p.file_url);
+        if (p.project_cert_code) mediaToDelete.push(`certificates/${p.project_cert_code}.pdf`);
+        if (p.internship_cert_code) mediaToDelete.push(`certificates/${p.internship_cert_code}.pdf`);
+        if (p.course_cert_code) mediaToDelete.push(`certificates/${p.course_cert_code}.pdf`);
+      });
+    } catch {}
+
+    try {
+      const certs: any[] = await this.userRepo.manager.query(
+        'SELECT file_url, certificate_code FROM certificates WHERE student_id = ?',
+        [id],
+      );
+      certs.forEach((c) => {
+        if (c.file_url) mediaToDelete.push(c.file_url);
+        if (c.certificate_code) {
+          mediaToDelete.push(`certificates/${c.certificate_code}.pdf`);
+          mediaToDelete.push(`certificates/issued/${c.certificate_code}.pdf`);
+        }
+      });
+      const cleanStudentName = `${student.first_name || ''}_${student.last_name || ''}`.trim().replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').toUpperCase();
+      if (cleanStudentName) {
+        mediaToDelete.push(`certificates/${cleanStudentName}.pdf`);
+        mediaToDelete.push(`certificates/${cleanStudentName}_Project.pdf`);
+        mediaToDelete.push(`certificates/${cleanStudentName}_Internship.pdf`);
+      }
+    } catch {}
+
+    if (this.storageService && mediaToDelete.length > 0) {
+      try {
+        await this.storageService.deleteMultipleMedia(mediaToDelete);
+      } catch (fileErr: any) {
+        this.logger.warn(`Failed to delete media for student ${id}: ${fileErr?.message}`);
+      }
+    }
+
+    try {
+      await this.userRepo.manager.query('SET FOREIGN_KEY_CHECKS = 0;');
+
+      // Course Mode records
+      await this.userRepo.manager.query('DELETE FROM student_courses WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM lesson_progress WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM lesson_bookmarks WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM lesson_notes WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM quiz_attempts WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM assignment_submissions WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM assignment_students WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM project_submissions WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM project_assignments WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM certificates WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM course_reviews WHERE student_id = ?', [id]).catch(() => {});
+
+      // Course discussions & comments
+      await this.userRepo.manager.query('DELETE FROM course_discussion_comments WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query(
+        'DELETE FROM course_discussion_comments WHERE post_id IN (SELECT id FROM course_discussion_posts WHERE user_id = ?)',
+        [id],
+      ).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM course_discussion_posts WHERE user_id = ?', [id]).catch(() => {});
+
+      // Live Mode & Attendance records
+      await this.userRepo.manager.query('DELETE FROM live_class_students WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM live_class_viewed_students WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM student_attendance WHERE student_id = ?', [id]).catch(() => {});
+
+      // Meet sessions & chat
+      await this.userRepo.manager.query('DELETE FROM meet_attendance WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM meet_chat_messages WHERE sender_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query(
+        'DELETE FROM meet_invitation_jobs WHERE participant_id IN (SELECT id FROM meet_participants WHERE user_id = ?)',
+        [id],
+      ).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM meet_participants WHERE user_id = ?', [id]).catch(() => {});
+
+      // System logs & user profile
+      await this.userRepo.manager.query('DELETE FROM notifications WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM login_history WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM password_reset_otps WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM student_profiles WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM users WHERE id = ?', [id]).catch(() => {});
+    } finally {
+      await this.userRepo.manager.query('SET FOREIGN_KEY_CHECKS = 1;').catch(() => {});
+    }
+
+    await this.auditLogRepo.save({
+      user_id: currentUser.id,
+      action: `Deleted student account: ${email} and fully purged all records across Course & Live modes`,
+      ip_address: ip,
+    });
+
+    return { message: 'Student and all associated progress deleted successfully' };
+  }
+
   async deleteStaff(id: number, adminUser: User, ip?: string) {
     const user = await this.userRepo.findOne({ where: { id } });
     if (!user) throw new NotFoundException('Staff user not found.');
-    if (user.email === ROOT_EMAIL) {
+    if (isRootEmail(user.email)) {
       throw new ForbiddenException('The root administrator account cannot be deleted.');
     }
 
     const email = user.email;
 
-    // 1. Delete all courses & recorded playback sessions created by or assigned to this staff
     try {
-      const staffCourses: any[] = await this.userRepo.manager.query(
-        'SELECT id, thumbnail, thumbnail_url, banner FROM courses WHERE created_by_id = ? OR mentor_id = ?',
-        [id, id],
-      );
-      if (staffCourses.length > 0) {
-        const cIds = staffCourses.map((c) => c.id);
-        const mediaToDelete: string[] = [];
-        for (const sc of staffCourses) {
-          if (sc.thumbnail) mediaToDelete.push(sc.thumbnail);
-          if (sc.thumbnail_url) mediaToDelete.push(sc.thumbnail_url);
-          if (sc.banner) mediaToDelete.push(sc.banner);
-        }
+      await this.userRepo.manager.query('SET FOREIGN_KEY_CHECKS = 0;');
 
-        // Collect lesson files for Cloudflare cleanup
-        try {
-          const staffLessons: any[] = await this.userRepo.manager.query(
-            'SELECT video_url, pdf_ppt_url, zip_source_url, thumbnail FROM lessons WHERE module_id IN (SELECT id FROM modules WHERE course_id IN (?))',
+      // 1. Delete all courses created by or mentored by this staff
+      try {
+        const staffCourses: any[] = await this.userRepo.manager.query(
+          'SELECT id, thumbnail, thumbnail_url, banner FROM courses WHERE created_by_id = ? OR mentor_id = ?',
+          [id, id],
+        );
+        if (staffCourses.length > 0) {
+          const cIds = staffCourses.map((c) => c.id);
+          const mediaToDelete: string[] = [];
+          for (const sc of staffCourses) {
+            if (sc.thumbnail) mediaToDelete.push(sc.thumbnail);
+            if (sc.thumbnail_url) mediaToDelete.push(sc.thumbnail_url);
+            if (sc.banner) mediaToDelete.push(sc.banner);
+          }
+
+          // Collect lesson files for Cloudflare cleanup
+          try {
+            const staffLessons: any[] = await this.userRepo.manager.query(
+              'SELECT video_url, pdf_ppt_url, zip_source_url, thumbnail FROM lessons WHERE module_id IN (SELECT id FROM modules WHERE course_id IN (?))',
+              [cIds],
+            );
+            for (const sl of staffLessons) {
+              if (sl.video_url) mediaToDelete.push(sl.video_url);
+              if (sl.pdf_ppt_url) mediaToDelete.push(sl.pdf_ppt_url);
+              if (sl.zip_source_url) mediaToDelete.push(sl.zip_source_url);
+              if (sl.thumbnail) mediaToDelete.push(sl.thumbnail);
+            }
+          } catch {}
+
+          // Purge all files from Cloudflare R2 and Stream
+          if (this.storageService && mediaToDelete.length > 0) {
+            await this.storageService.deleteMultipleMedia(mediaToDelete).catch(() => {});
+          }
+
+          // Delete lesson progress, bookmarks, notes
+          await this.userRepo.manager.query(
+            'DELETE FROM lesson_progress WHERE lesson_id IN (SELECT id FROM lessons WHERE module_id IN (SELECT id FROM modules WHERE course_id IN (?)))',
             [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query(
+            'DELETE FROM lesson_bookmarks WHERE lesson_id IN (SELECT id FROM lessons WHERE module_id IN (SELECT id FROM modules WHERE course_id IN (?)))',
+            [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query(
+            'DELETE FROM lesson_notes WHERE lesson_id IN (SELECT id FROM lessons WHERE module_id IN (SELECT id FROM modules WHERE course_id IN (?)))',
+            [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query('DELETE FROM videos WHERE course_id IN (?)', [cIds]).catch(() => {});
+          await this.userRepo.manager.query(
+            'DELETE FROM lessons WHERE module_id IN (SELECT id FROM modules WHERE course_id IN (?))',
+            [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query('DELETE FROM modules WHERE course_id IN (?)', [cIds]).catch(() => {});
+
+          // Delete quizzes, questions, quiz attempts
+          await this.userRepo.manager.query(
+            'DELETE FROM quiz_attempts WHERE quiz_id IN (SELECT id FROM quizzes WHERE course_id IN (?))',
+            [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query(
+            'DELETE FROM questions WHERE quiz_id IN (SELECT id FROM quizzes WHERE course_id IN (?))',
+            [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query('DELETE FROM quizzes WHERE course_id IN (?)', [cIds]).catch(() => {});
+
+          // Delete assignments, assignment submissions, assignment students
+          await this.userRepo.manager.query(
+            'DELETE FROM assignment_submissions WHERE assignment_id IN (SELECT id FROM assignments WHERE course_id IN (?))',
+            [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query(
+            'DELETE FROM assignment_students WHERE assignment_id IN (SELECT id FROM assignments WHERE course_id IN (?))',
+            [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query('DELETE FROM assignments WHERE course_id IN (?)', [cIds]).catch(() => {});
+
+          // Delete projects, project submissions, project assignments
+          await this.userRepo.manager.query(
+            'DELETE FROM project_submissions WHERE project_id IN (SELECT id FROM projects WHERE course_id IN (?))',
+            [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query(
+            'DELETE FROM project_assignments WHERE project_id IN (SELECT id FROM projects WHERE course_id IN (?))',
+            [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query('DELETE FROM projects WHERE course_id IN (?)', [cIds]).catch(() => {});
+
+          // Delete student enrollments, certificates, reviews, discussions for these courses
+          await this.userRepo.manager.query('DELETE FROM student_courses WHERE course_id IN (?)', [cIds]).catch(() => {});
+          await this.userRepo.manager.query('DELETE FROM certificates WHERE course_id IN (?)', [cIds]).catch(() => {});
+          await this.userRepo.manager.query('DELETE FROM course_reviews WHERE course_id IN (?)', [cIds]).catch(() => {});
+          await this.userRepo.manager.query(
+            'DELETE FROM course_discussion_comments WHERE post_id IN (SELECT id FROM course_discussion_posts WHERE course_id IN (?))',
+            [cIds],
+          ).catch(() => {});
+          await this.userRepo.manager.query('DELETE FROM course_discussion_posts WHERE course_id IN (?)', [cIds]).catch(() => {});
+
+          // Delete courses
+          await this.userRepo.manager.query('DELETE FROM courses WHERE id IN (?)', [cIds]).catch(() => {});
+        }
+      } catch (courseErr: any) {
+        this.logger.warn(`Cleanup staff courses notice: ${courseErr.message}`);
+      }
+
+      // 2. Clean up live classes created/mentored by this staff
+      try {
+        await this.userRepo.manager.query(
+          'DELETE FROM live_class_viewed_students WHERE live_class_id IN (SELECT id FROM live_classes WHERE mentor_id = ? OR created_by_id = ?)',
+          [id, id],
+        ).catch(() => {});
+        await this.userRepo.manager.query(
+          'DELETE FROM live_class_students WHERE live_class_id IN (SELECT id FROM live_classes WHERE mentor_id = ? OR created_by_id = ?)',
+          [id, id],
+        ).catch(() => {});
+        await this.userRepo.manager.query(
+          'DELETE FROM live_classes WHERE mentor_id = ? OR created_by_id = ?',
+          [id, id],
+        ).catch(() => {});
+      } catch (liveErr: any) {
+        this.logger.warn(`Cleanup staff live classes notice: ${liveErr.message}`);
+      }
+
+      // 3. Clean up meet sessions where staff is assigned mentor or organizer
+      try {
+        await this.userRepo.manager.query(
+          'DELETE FROM meet_invitation_jobs WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ? OR assigned_mentor_id = ?)',
+          [id, id],
+        ).catch(() => {});
+        await this.userRepo.manager.query(
+          'DELETE FROM meet_chat_messages WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ? OR assigned_mentor_id = ?)',
+          [id, id],
+        ).catch(() => {});
+        await this.userRepo.manager.query(
+          'DELETE FROM meet_attendance WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ? OR assigned_mentor_id = ?)',
+          [id, id],
+        ).catch(() => {});
+        // Purge meet recordings from Cloudflare before deleting DB records
+        try {
+          const staffRecs: any[] = await this.userRepo.manager.query(
+            'SELECT file_path FROM meet_recordings WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ? OR assigned_mentor_id = ?)',
+            [id, id],
           );
-          for (const sl of staffLessons) {
-            if (sl.video_url) mediaToDelete.push(sl.video_url);
-            if (sl.pdf_ppt_url) mediaToDelete.push(sl.pdf_ppt_url);
-            if (sl.zip_source_url) mediaToDelete.push(sl.zip_source_url);
-            if (sl.thumbnail) mediaToDelete.push(sl.thumbnail);
+          const recFiles = staffRecs.map((r) => r.file_path).filter(Boolean);
+          if (recFiles.length > 0 && this.storageService) {
+            await this.storageService.deleteMultipleMedia(recFiles).catch(() => {});
           }
         } catch {}
 
-        // Purge all files from Cloudflare R2 and Stream
-        await this.storageService.deleteMultipleMedia(mediaToDelete);
-
-        // Delete lessons
         await this.userRepo.manager.query(
-          'DELETE FROM lessons WHERE module_id IN (SELECT id FROM modules WHERE course_id IN (?))',
-          [cIds],
-        );
-        // Delete modules
-        await this.userRepo.manager.query('DELETE FROM modules WHERE course_id IN (?)', [cIds]);
-        // Delete quizzes & assignments
-        await this.userRepo.manager.query('DELETE FROM quizzes WHERE course_id IN (?)', [cIds]);
-        await this.userRepo.manager.query('DELETE FROM assignments WHERE course_id IN (?)', [cIds]);
-        // Delete student enrollments in these courses
-        await this.userRepo.manager.query('DELETE FROM student_courses WHERE course_id IN (?)', [cIds]);
-        // Delete courses
-        await this.userRepo.manager.query('DELETE FROM courses WHERE id IN (?)', [cIds]);
+          'DELETE FROM meet_recordings WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ? OR assigned_mentor_id = ?)',
+          [id, id],
+        ).catch(() => {});
+        await this.userRepo.manager.query(
+          'DELETE FROM meet_participants WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ? OR assigned_mentor_id = ?)',
+          [id, id],
+        ).catch(() => {});
+        await this.userRepo.manager.query(
+          'DELETE FROM meet_sessions WHERE organizer_id = ? OR assigned_mentor_id = ?',
+          [id, id],
+        ).catch(() => {});
+      } catch (meetErr: any) {
+        this.logger.warn(`Cleanup staff meet sessions notice: ${meetErr.message}`);
       }
-    } catch (courseErr: any) {
-      this.logger.warn(`Cleanup staff courses notice: ${courseErr.message}`);
+
+      // 4. Staff's own meet participation & chats
+      try {
+        await this.userRepo.manager.query('DELETE FROM meet_attendance WHERE user_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query('DELETE FROM meet_chat_messages WHERE sender_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query(
+          'DELETE FROM meet_invitation_jobs WHERE participant_id IN (SELECT id FROM meet_participants WHERE user_id = ?)',
+          [id],
+        ).catch(() => {});
+        await this.userRepo.manager.query('DELETE FROM meet_participants WHERE user_id = ?', [id]).catch(() => {});
+      } catch {}
+
+      // 5. Staff's own discussions / comments
+      try {
+        await this.userRepo.manager.query('DELETE FROM course_discussion_comments WHERE user_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query(
+          'DELETE FROM course_discussion_comments WHERE post_id IN (SELECT id FROM course_discussion_posts WHERE user_id = ?)',
+          [id],
+        ).catch(() => {});
+        await this.userRepo.manager.query('DELETE FROM course_discussion_posts WHERE user_id = ?', [id]).catch(() => {});
+      } catch {}
+
+      // 6. Unassign students & other references
+      try {
+        await this.userRepo.manager.query(
+          'UPDATE student_profiles SET mentor_id = NULL, assigned_staff_id = NULL WHERE mentor_id = ? OR assigned_staff_id = ?',
+          [id, id],
+        ).catch(() => {});
+        await this.userRepo.manager.query('UPDATE project_assignments SET assigned_by_id = NULL WHERE assigned_by_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query('UPDATE project_submissions SET reviewed_by_id = NULL WHERE reviewed_by_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query('UPDATE assignment_submissions SET graded_by_id = NULL WHERE graded_by_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query('UPDATE certificates SET issued_by_id = NULL WHERE issued_by_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query('UPDATE courses SET mentor_id = NULL WHERE mentor_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query('UPDATE live_classes SET mentor_id = NULL WHERE mentor_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query('UPDATE meet_sessions SET assigned_mentor_id = NULL WHERE assigned_mentor_id = ?', [id]).catch(() => {});
+      } catch (stuErr: any) {
+        this.logger.warn(`Unassign references notice: ${stuErr.message}`);
+      }
+
+      // 7. Staff profile & user logs
+      try {
+        await this.staffProfileRepo.delete({ user_id: id }).catch(() => {});
+        await this.userRepo.manager.query('DELETE FROM notifications WHERE user_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query('DELETE FROM login_history WHERE user_id = ?', [id]).catch(() => {});
+        await this.userRepo.manager.query('DELETE FROM password_reset_otps WHERE user_id = ?', [id]).catch(() => {});
+      } catch {}
+
+      // 8. Delete user record
+      await this.userRepo.manager.query('DELETE FROM users WHERE id = ?', [id]).catch(() => {});
+    } finally {
+      await this.userRepo.manager.query('SET FOREIGN_KEY_CHECKS = 1;').catch(() => {});
     }
-
-    // 2. Clean up meet sessions where staff is assigned mentor or organizer
-    try {
-      await this.userRepo.manager.query(
-        'DELETE FROM meet_participants WHERE user_id = ?',
-        [id],
-      );
-      await this.userRepo.manager.query(
-        'DELETE FROM meet_sessions WHERE organizer_id = ? OR assigned_mentor_id = ?',
-        [id, id],
-      );
-    } catch (meetErr: any) {
-      this.logger.warn(`Cleanup staff meet sessions notice: ${meetErr.message}`);
-    }
-
-    // 3. Unassign students assigned to this mentor
-    try {
-      await this.userRepo.manager.query(
-        'UPDATE student_profiles SET mentor_id = NULL, assigned_staff_id = NULL WHERE mentor_id = ? OR assigned_staff_id = ?',
-        [id, id],
-      );
-    } catch (stuErr: any) {
-      this.logger.warn(`Unassign students notice: ${stuErr.message}`);
-    }
-
-    // 4. Delete staff profile
-    try {
-      await this.staffProfileRepo.delete({ user_id: id });
-    } catch {}
-
-    // 5. Remove user
-    await this.userRepo.remove(user);
 
     await this.auditLogRepo.save({
       user_id: adminUser.id,
-      action: `Deleted Staff user account and cascaded recorded sessions: ${email}`,
+      action: `Deleted Staff user account and cascaded all courses, meets, and activities: ${email}`,
       ip_address: ip,
     });
-    return { message: 'Staff deleted successfully' };
+    return { message: 'Staff and all associated courses, meets, and activities deleted successfully' };
   }
 
   async resetStaffPassword(id: number, password: string, adminUser: User, ip?: string) {
@@ -745,29 +1009,41 @@ Hadescore LMS Academic Team`;
     return { message: 'Password reset successfully' };
   }
 
-  // ── Admin Manager (Root only) ────────────────────────────────
+  // ── Admin Manager ─────────────────────────────────────────────
   async getAdmins(user: User) {
-    if (user.email !== ROOT_EMAIL) {
-      throw new ForbiddenException('Only the root administrator can access this endpoint.');
+    if (!isRootEmail(user.email)) {
+      throw new ForbiddenException('Only administrators can access this endpoint.');
     }
     const admins = await this.userRepo.find({
       where: { role: 'SUPER_ADMIN' },
       order: { created_at: 'ASC' },
     });
-    return admins.map((a) => ({
+
+    const isCurrentMaster = isMasterAdmin(user.email);
+
+    // If current user is not Master Admin (Hariraj), hide Hariraj from the list completely!
+    const filteredAdmins = admins.filter((a) => {
+      if (!isCurrentMaster && isMasterAdmin(a.email)) {
+        return false; // Hidden from regular root / company admin!
+      }
+      return true;
+    });
+
+    return filteredAdmins.map((a) => ({
       id: a.id,
       email: a.email,
       first_name: a.first_name,
       last_name: a.last_name,
       is_active: a.is_active,
       date_joined: a.created_at,
-      is_root: a.email === ROOT_EMAIL,
+      // For Master Admin, ONLY himself is marked as un-deletable root; all other admins can be managed!
+      is_root: isCurrentMaster ? isMasterAdmin(a.email) : isRootEmail(a.email),
     }));
   }
 
   async createAdmin(dto: any, user: User, ip?: string) {
-    if (user.email !== ROOT_EMAIL) {
-      throw new ForbiddenException('Only the root administrator can access this endpoint.');
+    if (!isRootEmail(user.email)) {
+      throw new ForbiddenException('Only administrators can access this endpoint.');
     }
     const email = (dto.email || '').trim().toLowerCase();
     if (!email || !email.includes('@')) {
@@ -795,7 +1071,7 @@ Hadescore LMS Academic Team`;
 
     await this.auditLogRepo.save({
       user_id: user.id,
-      action: `Root created new Admin account: ${email}`,
+      action: `Admin created new Admin account: ${email}`,
       ip_address: ip,
     });
 
@@ -811,12 +1087,19 @@ Hadescore LMS Academic Team`;
   }
 
   async toggleAdminStatus(id: number, user: User, ip?: string) {
-    if (user.email !== ROOT_EMAIL) {
-      throw new ForbiddenException('Only the root administrator can access this endpoint.');
+    if (!isRootEmail(user.email)) {
+      throw new ForbiddenException('Only administrators can access this endpoint.');
     }
     const admin = await this.userRepo.findOne({ where: { id, role: 'SUPER_ADMIN' } });
     if (!admin) throw new NotFoundException({ error: 'Admin not found.' });
-    if (admin.email === ROOT_EMAIL) {
+
+    // Master Admin cannot be modified by anyone
+    if (isMasterAdmin(admin.email)) {
+      throw new ForbiddenException({ error: 'Cannot modify the Master Admin account.' });
+    }
+
+    // Only Master Admin can modify other root accounts
+    if (!isMasterAdmin(user.email) && isRootEmail(admin.email)) {
       throw new ForbiddenException({ error: 'Cannot modify the root account.' });
     }
 
@@ -825,7 +1108,7 @@ Hadescore LMS Academic Team`;
 
     await this.auditLogRepo.save({
       user_id: user.id,
-      action: `Root ${admin.is_active ? 'activated' : 'deactivated'} Admin: ${admin.email}`,
+      action: `Admin ${admin.is_active ? 'activated' : 'deactivated'} Admin: ${admin.email}`,
       ip_address: ip,
     });
 
@@ -833,18 +1116,28 @@ Hadescore LMS Academic Team`;
   }
 
   async resetAdminPassword(id: number, password: string, user: User, ip?: string) {
-    if (user.email !== ROOT_EMAIL) {
-      throw new ForbiddenException('Only the root administrator can access this endpoint.');
+    if (!isRootEmail(user.email)) {
+      throw new ForbiddenException('Only administrators can access this endpoint.');
     }
     const admin = await this.userRepo.findOne({ where: { id, role: 'SUPER_ADMIN' } });
     if (!admin) throw new NotFoundException({ error: 'Admin not found.' });
+
+    // Master Admin password cannot be reset by anyone other than himself
+    if (isMasterAdmin(admin.email) && !isMasterAdmin(user.email)) {
+      throw new ForbiddenException({ error: 'Cannot reset the Master Admin password.' });
+    }
+
+    // Only Master Admin can reset other root account passwords
+    if (!isMasterAdmin(user.email) && isRootEmail(admin.email)) {
+      throw new ForbiddenException({ error: 'Cannot reset the root account password.' });
+    }
 
     admin.password = PasswordUtil.hashPassword(password);
     await this.userRepo.save(admin);
 
     await this.auditLogRepo.save({
       user_id: user.id,
-      action: `Root reset password for Admin: ${admin.email}`,
+      action: `Admin reset password for Admin: ${admin.email}`,
       ip_address: ip,
     });
 
@@ -852,25 +1145,120 @@ Hadescore LMS Academic Team`;
   }
 
   async deleteAdmin(id: number, user: User, ip?: string) {
-    if (user.email !== ROOT_EMAIL) {
-      throw new ForbiddenException('Only the root administrator can access this endpoint.');
+    if (!isRootEmail(user.email)) {
+      throw new ForbiddenException('Only administrators can access this endpoint.');
     }
     const admin = await this.userRepo.findOne({ where: { id, role: 'SUPER_ADMIN' } });
     if (!admin) throw new NotFoundException({ error: 'Admin not found.' });
-    if (admin.email === ROOT_EMAIL) {
+
+    // Master Admin cannot be deleted
+    if (isMasterAdmin(admin.email)) {
+      throw new ForbiddenException({ error: 'The Master Admin account cannot be deleted.' });
+    }
+
+    // Regular admins cannot delete root accounts, but Master Admin CAN delete any admin (including hadescore.apex...)
+    if (!isMasterAdmin(user.email) && isRootEmail(admin.email)) {
       throw new ForbiddenException({ error: 'The root account cannot be deleted.' });
     }
 
     const email = admin.email;
-    await this.userRepo.remove(admin);
+
+    try {
+      await this.userRepo.manager.query('SET FOREIGN_KEY_CHECKS = 0;');
+
+      // 1. Meet sessions organized by this admin
+      await this.userRepo.manager.query(
+        'DELETE FROM meet_invitation_jobs WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ?)',
+        [id],
+      ).catch(() => {});
+      await this.userRepo.manager.query(
+        'DELETE FROM meet_chat_messages WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ?)',
+        [id],
+      ).catch(() => {});
+      await this.userRepo.manager.query(
+        'DELETE FROM meet_attendance WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ?)',
+        [id],
+      ).catch(() => {});
+      // Purge meet recordings from Cloudflare before deleting DB records
+      try {
+        const adminRecs: any[] = await this.userRepo.manager.query(
+          'SELECT file_path FROM meet_recordings WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ?)',
+          [id],
+        );
+        const recFiles = adminRecs.map((r) => r.file_path).filter(Boolean);
+        if (recFiles.length > 0 && this.storageService) {
+          await this.storageService.deleteMultipleMedia(recFiles).catch(() => {});
+        }
+      } catch {}
+
+      await this.userRepo.manager.query(
+        'DELETE FROM meet_recordings WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ?)',
+        [id],
+      ).catch(() => {});
+      await this.userRepo.manager.query(
+        'DELETE FROM meet_participants WHERE session_id IN (SELECT id FROM meet_sessions WHERE organizer_id = ?)',
+        [id],
+      ).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM meet_sessions WHERE organizer_id = ?', [id]).catch(() => {});
+
+      // 2. Meet participation by this admin
+      await this.userRepo.manager.query('DELETE FROM meet_attendance WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM meet_chat_messages WHERE sender_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query(
+        'DELETE FROM meet_invitation_jobs WHERE participant_id IN (SELECT id FROM meet_participants WHERE user_id = ?)',
+        [id],
+      ).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM meet_participants WHERE user_id = ?', [id]).catch(() => {});
+
+      // 3. Discussion posts & comments
+      await this.userRepo.manager.query('DELETE FROM course_discussion_comments WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query(
+        'DELETE FROM course_discussion_comments WHERE post_id IN (SELECT id FROM course_discussion_posts WHERE user_id = ?)',
+        [id],
+      ).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM course_discussion_posts WHERE user_id = ?', [id]).catch(() => {});
+
+      // 4. Nullify created_by references
+      await this.userRepo.manager.query('UPDATE courses SET created_by_id = NULL WHERE created_by_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('UPDATE live_classes SET created_by_id = NULL WHERE created_by_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('UPDATE assignments SET created_by_id = NULL WHERE created_by_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('UPDATE projects SET created_by_id = NULL WHERE created_by_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('UPDATE certificates SET issued_by_id = NULL WHERE issued_by_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('UPDATE student_profiles SET mentor_id = NULL WHERE mentor_id = ?', [id]).catch(() => {});
+
+      // 5. User logs & notifications
+      await this.userRepo.manager.query('DELETE FROM notifications WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM login_history WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM password_reset_otps WHERE user_id = ?', [id]).catch(() => {});
+
+      // 6. Delete user record
+      await this.userRepo.manager.query('DELETE FROM users WHERE id = ?', [id]).catch(() => {});
+    } finally {
+      await this.userRepo.manager.query('SET FOREIGN_KEY_CHECKS = 1;').catch(() => {});
+    }
 
     await this.auditLogRepo.save({
       user_id: user.id,
-      action: `Root deleted Admin account: ${email}`,
+      action: `Admin permanently deleted Admin account: ${email}`,
       ip_address: ip,
     });
 
-    return { message: `Admin ${email} deleted.` };
+    return { message: `Admin ${email} deleted successfully.` };
+  }
+
+  async deleteUser(id: number, currentUser: User, ip?: string) {
+    const target = await this.userRepo.findOne({ where: { id } });
+    if (!target) throw new NotFoundException('User not found');
+    const role = (target.role || '').toUpperCase();
+    if (role === 'STUDENT') {
+      return this.deleteStudentCascade(id, currentUser, ip);
+    } else if (role === 'STAFF') {
+      return this.deleteStaff(id, currentUser, ip);
+    } else if (role === 'SUPER_ADMIN' || role === 'ADMIN') {
+      return this.deleteAdmin(id, currentUser, ip);
+    } else {
+      return this.deleteStudentCascade(id, currentUser, ip);
+    }
   }
 
   // ── Audit Logs (Root only) ───────────────────────────────────

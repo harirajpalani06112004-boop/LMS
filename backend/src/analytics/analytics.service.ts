@@ -171,13 +171,9 @@ export class AnalyticsService {
       }
       pendingAssignments = await pendingSubmissionsQb.getCount();
     } else {
-      // ── Course Mode: Course instructors / Staff ──
-      totalStaff = await this.userRepo.count({
-        where: { role: In(['STAFF', 'staff']) },
-      });
-      activeStaff = await this.userRepo.count({
-        where: { role: In(['STAFF', 'staff']), is_active: true },
-      });
+      // ── Course Mode: Staff / Mentors belong strictly to Live Mode ──
+      totalStaff = 0;
+      activeStaff = 0;
 
       // ── Course Mode: COURSE students only (COURSE or NULL) ──
       totalStudents = await this.userRepo
@@ -685,8 +681,15 @@ export class AnalyticsService {
     });
 
     const students = rawStudents.filter((s) => {
-      const type = (s.student_profile?.student_type || 'COURSE').toUpperCase();
-      return isLiveMode ? type === 'LIVE' : type !== 'LIVE';
+      const sp = s.student_profile;
+      const type = (sp?.student_type || '').toUpperCase();
+      const isLiveStudent =
+        type === 'LIVE' ||
+        type === 'LIVE_CLASS' ||
+        type.startsWith('LIVE') ||
+        Boolean(sp?.mentor_id) ||
+        (Array.isArray(sp?.enrolled_categories) && sp.enrolled_categories.length > 0);
+      return isLiveMode ? isLiveStudent : !isLiveStudent;
     });
 
     // 2. Fetch all courses filtered strictly by track mode (COURSE vs LIVE)
@@ -699,7 +702,7 @@ export class AnalyticsService {
 
     const allCourses = allCoursesRaw.filter((c: any) => {
       const catType = (c.category?.category_type || '').toUpperCase();
-      const isLiveCourse = Boolean(c.is_live_class || catType === 'LIVE');
+      const isLiveCourse = Boolean(c.is_mentoring_track || c.is_live_class || catType === 'LIVE');
       return isLiveMode ? isLiveCourse : !isLiveCourse;
     });
 
@@ -828,9 +831,9 @@ export class AnalyticsService {
         }
       }
 
-      // If no explicit course record, map to DATA ANALYTICS or first active course
+      // If no explicit course record, map to first active course in this track
       if (enrolledIds.size === 0 && allCourses.length > 0) {
-        const defaultCourse = allCourses.find((c) => c.title.toLowerCase().includes('data analytics')) || allCourses[0];
+        const defaultCourse = allCourses[0];
         if (defaultCourse) enrolledIds.add(defaultCourse.id);
       }
 
@@ -896,7 +899,10 @@ export class AnalyticsService {
         completed_milestones: totalCompletedMilestones,
         total_milestones: studentTotalMilestones > 0 ? studentTotalMilestones : totalTrackMilestones,
         completion_percentage: pct,
-        courses_titles: courseTitles.length > 0 ? courseTitles : ['DATA ANALYTICS'],
+        courses_titles:
+          courseTitles.length > 0
+            ? courseTitles
+            : (allCourses.length > 0 ? [allCourses[0].title] : (isLiveMode ? ['Live Mentoring Track'] : ['Course Track'])),
       };
     });
 

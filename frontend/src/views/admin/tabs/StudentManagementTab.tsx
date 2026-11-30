@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
@@ -75,13 +75,14 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
   const [showEditModal, setShowEditModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
   const [modalCourseSearch, setModalCourseSearch] = useState('');
-  const [createdCredentials, setCreatedCredentials] = useState<{
-    name: string;
-    email: string;
-    password?: string;
-    coursesCount?: number;
-  } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [createdSuccess, setCreatedSuccess] = useState(false);
+
+  useEffect(() => {
+    if (createdSuccess) {
+      const timer = setTimeout(() => setCreatedSuccess(false), 2400);
+      return () => clearTimeout(timer);
+    }
+  }, [createdSuccess]);
 
   // Form Fields
   const [email, setEmail] = useState('');
@@ -199,6 +200,7 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
     if (!file) return;
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('folder', 'certificates/templates');
     setUploadingCert(true);
     try {
       const res = await api.post('core/upload/', formData, {
@@ -325,7 +327,7 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
         queryClient.setQueryData(['students-list', liveMode], context.previousStudents);
       }
       setShowAddModal(true); // Re-open modal on error so user can fix and retry
-      const msg = err.message || err.response?.data?.email?.[0] || err.response?.data?.password?.[0] || err.response?.data?.detail || 'Failed to register student.';
+      const msg = err.response?.data?.message || (Array.isArray(err.response?.data?.email) ? err.response?.data?.email[0] : null) || err.response?.data?.detail || err.message || 'Failed to register student.';
       toast.error(msg);
     },
     onSuccess: (data, variables) => {
@@ -339,17 +341,10 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['staff-dashboard-stats'] });
 
-      // Show student login credentials popup
-      setCreatedCredentials({
-        name: `${variables.firstName} ${variables.lastName}`,
-        email: variables.email,
-        password: variables.password || 'hadescore123',
-        coursesCount: variables.courses?.length || 0
-      });
-
       setShowAddModal(false);
       resetForm();
-      toast.success('Student account enrolled.');
+      setCreatedSuccess(true);
+      toast.success('Student Created Successfully!');
     }
   });
 
@@ -849,7 +844,7 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
         
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="min-w-[850px] w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border text-muted-foreground uppercase font-bold text-[10px] tracking-wider bg-muted/20">
                   <th className="py-3 px-4">Student Profile</th>
@@ -1185,21 +1180,11 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
                   <div>
                     <div className="flex justify-between items-center mb-1">
                       <label className="block text-[11px] font-bold text-muted-foreground uppercase">Email Address / Student ID *</label>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={generateRandomStudentEmail}
-                          className="text-[10px] text-primary hover:underline font-bold flex items-center gap-1 cursor-pointer"
-                          title="Auto-generate unique Student ID"
-                        >
-                          <Sparkles size={11} /> Auto Student ID
-                        </button>
-                        {isDuplicateEmail && (
-                          <span className="text-[10px] text-destructive font-semibold flex items-center gap-1">
-                            <AlertCircle size={11} /> Email already enrolled
-                          </span>
-                        )}
-                      </div>
+                      {isDuplicateEmail && (
+                        <span className="text-[10px] text-destructive font-semibold flex items-center gap-1">
+                          <AlertCircle size={11} /> Email already enrolled
+                        </span>
+                      )}
                     </div>
                     <input
                       type="email"
@@ -1230,13 +1215,6 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
                       <label className="block text-[11px] font-bold text-muted-foreground uppercase">
                         Initial Password <span className="text-muted-foreground/60 normal-case font-normal">(Optional)</span>
                       </label>
-                      <button
-                        type="button"
-                        onClick={generateRandomPassword}
-                        className="text-[10px] text-primary hover:underline font-bold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Sparkles size={11} /> Auto Generate
-                      </button>
                     </div>
                     <div className="relative">
                       <input
@@ -1410,13 +1388,13 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
                       {/* Search courses */}
                       {courses.length > 4 && (
                         <div className="relative">
-                          <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                          <Search size={12} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                           <input
                             type="text"
                             value={modalCourseSearch}
                             onChange={(e) => setModalCourseSearch(e.target.value)}
                             placeholder="Search available courses..."
-                            className="w-full h-8 pl-8 pr-3 bg-muted/30 border border-border rounded-lg text-xs outline-none"
+                            className="w-full h-8 pl-10 pr-3 bg-muted/30 border border-border rounded-lg text-xs outline-none"
                           />
                         </div>
                       )}
@@ -1491,74 +1469,33 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
         )}
       </AnimatePresence>
 
-      {/* Student Created Credentials Modal */}
+      {/* Student Created Success Modal */}
       <AnimatePresence>
-        {createdCredentials && (
-          <div onClick={() => setCreatedCredentials(null)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        {createdSuccess && (
+          <div onClick={() => setCreatedSuccess(false)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm cursor-pointer">
             <motion.div
               onClick={(e) => e.stopPropagation()}
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-card border border-border w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4"
+              className="bg-card border border-border w-full max-w-sm rounded-2xl p-6 shadow-2xl text-center space-y-3 relative"
             >
-              <div className="flex items-start gap-3.5">
-                <div className="p-3 bg-emerald-500/10 text-emerald-500 rounded-2xl shrink-0">
-                  <CheckCircle size={24} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-base text-foreground">Student Enrolled Successfully!</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Account is active. Copy the login credentials below and share with the student.
-                  </p>
-                </div>
-                <button onClick={() => setCreatedCredentials(null)} className="text-muted-foreground hover:text-foreground p-1 cursor-pointer">
-                  <X size={18} />
-                </button>
+              <button 
+                onClick={() => setCreatedSuccess(false)} 
+                className="absolute top-3.5 right-3.5 text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+
+              <div className="w-14 h-14 mx-auto p-3.5 bg-emerald-500/10 text-emerald-500 rounded-full flex items-center justify-center">
+                <CheckCircle size={32} />
               </div>
 
-              {/* Credentials Box */}
-              <div className="p-4 bg-muted/30 border border-border rounded-xl space-y-2.5 text-xs">
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground font-medium">Student Name:</span>
-                  <span className="font-bold text-foreground">{createdCredentials.name}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground font-medium">Student Login ID / Email:</span>
-                  <span className="font-mono font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-lg border border-primary/20">{createdCredentials.email}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground font-medium">Initial Password:</span>
-                  <span className="font-mono font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">{createdCredentials.password}</span>
-                </div>
-                <div className="flex justify-between items-center pt-1 border-t border-border/50">
-                  <span className="text-muted-foreground font-medium">Portal URL:</span>
-                  <span className="font-mono text-[11px] text-foreground">https://lms.hadescoretech.com/login</span>
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const text = `🎉 Welcome to Hadescore LMS!\n\nHi ${createdCredentials.name},\nYour student account has been created.\n\n🔗 Login Portal: https://lms.hadescoretech.com/login\n📧 Login ID / Email: ${createdCredentials.email}\n🔑 Password: ${createdCredentials.password}\n\nHappy Learning!`;
-                    navigator.clipboard.writeText(text);
-                    setCopied(true);
-                    toast.success('Credentials copied to clipboard!');
-                    setTimeout(() => setCopied(false), 2000);
-                  }}
-                  className="flex-1 py-2.5 bg-primary hover:brightness-110 text-primary-foreground font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-primary/20 transition-all cursor-pointer"
-                >
-                  {copied ? <CheckCheck size={14} /> : <Copy size={14} />}
-                  <span>{copied ? 'Copied to Clipboard!' : 'Copy Login Credentials'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreatedCredentials(null)}
-                  className="px-4 py-2.5 bg-muted hover:bg-muted/80 text-foreground font-bold rounded-xl text-xs transition-colors cursor-pointer"
-                >
-                  Done
-                </button>
+              <div className="pt-1">
+                <h3 className="font-bold text-lg text-foreground">Student Created Successfully!</h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Account is active and enrolled.
+                </p>
               </div>
             </motion.div>
           </div>

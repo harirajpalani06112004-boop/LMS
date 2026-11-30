@@ -89,7 +89,7 @@ export class StudentsController {
     return this.studentsService.update(+id, dto, user, ip);
   }
 
-  @Roles('SUPER_ADMIN', 'ADMIN')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'STAFF')
   @Delete([':id', ':id/'])
   async delete(
     @Param('id') id: string,

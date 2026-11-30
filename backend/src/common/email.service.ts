@@ -38,6 +38,7 @@ export class EmailService {
     subject: string,
     textBody: string,
     htmlBody?: string,
+    attachments?: Array<{ filename: string; content: Buffer | string; contentType?: string }>,
   ): Promise<boolean> {
     const cleanTo = (to || '').trim().toLowerCase();
     const fromAddress = process.env.EMAIL_HOST_USER || 'info@apex.hadescoretech.com';
@@ -61,6 +62,12 @@ export class EmailService {
           text: textBody,
         };
         if (htmlBody) payload.html = htmlBody;
+        if (attachments && attachments.length > 0) {
+          payload.attachments = attachments.map((att) => ({
+            filename: att.filename,
+            content: Buffer.isBuffer(att.content) ? att.content.toString('base64') : att.content,
+          }));
+        }
 
         const res = await axios.post('https://api.resend.com/emails', payload, {
           headers: {
@@ -100,6 +107,7 @@ export class EmailService {
           subject,
           text: textBody,
           html: htmlBody,
+          attachments,
           headers: {
             'X-Auto-Response-Suppress': 'OOF, AutoReply',
             'Auto-Submitted': 'auto-generated',
@@ -131,206 +139,69 @@ export class EmailService {
   }
 
   /**
-   * Generates a modern, clean, executive-level HTML email optimized for 100% Primary Inbox placement
+   * Generates a clean, simple, natural email in plain HTML format
+   * Mimics an email manually typed by a real person in Gmail/Outlook
    */
   formatEmailHtml(title: string, bodyText: string): string {
-    const blocks = bodyText.split(/\n\s*\n/);
-    let ctaUrl = '';
-    let ctaLabel = 'Sign In to Portal';
+    const rawBlocks = (bodyText || '').split(/\n\s*\n/);
 
-    // First pass: extract any standalone CTA URL so we can render one prominent button
-    for (const b of blocks) {
-      const trimmed = b.trim();
-      const lines = trimmed.split('\n').map((l) => l.trim());
-      for (const l of lines) {
-        if (/^https?:\/\/[^\s]+$/i.test(l)) {
-          ctaUrl = l;
-          if (ctaUrl.includes('meet.google') || ctaUrl.includes('/meet/')) {
-            ctaLabel = 'Join Live Session';
-          } else if (ctaUrl.includes('certificate') || ctaUrl.includes('/media/certificates')) {
-            ctaLabel = 'View Certificate';
-          } else if (ctaUrl.includes('/live-student')) {
-            ctaLabel = 'Access Live Portal';
-          } else if (ctaUrl.includes('/staff')) {
-            ctaLabel = 'Sign In to Staff Portal';
-          } else {
-            ctaLabel = 'Sign In to Portal';
-          }
-          break;
-        }
-      }
-      if (ctaUrl) break;
-    }
+    const formattedParagraphs = rawBlocks
+      .map((block) => {
+        const trimmed = block.trim();
+        if (!trimmed) return '';
 
-    const formattedBlocks = blocks.map((block) => {
-      const trimmed = block.trim();
-      if (!trimmed) return '';
+        const lines = trimmed.split('\n').map((l) => l.trim()).filter(Boolean);
 
-      const lines = trimmed.split('\n').map((l) => l.trim());
+        // Check if block consists of list items (starting with • or - or number)
+        const isListBlock = lines.every((l) => /^([•\-\*]|\d+\.)\s+/.test(l));
 
-      // 1. If block has a section divider (e.g. "ACCOUNT CREDENTIALS\n------------------")
-      if (lines.length >= 2 && lines[1].startsWith('---')) {
-        const sectionTitle = lines[0].replace(/[-_:]/g, ' ').trim();
-        const contentLines = lines.slice(2);
+        if (isListBlock) {
+          const items = lines.map((l) => {
+            const cleanItem = l.replace(/^([•\-\*]|\d+\.)\s+/, '').trim();
+            const withLinks = cleanItem
+              .replace(
+                /(https?:\/\/[^\s]+)/g,
+                '<a href="$1" target="_blank" style="color: #0052FF; text-decoration: underline;">$1</a>',
+              )
+              .replace(
+                /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g,
+                '<a href="mailto:$1" style="color: #0052FF; text-decoration: underline;">$1</a>',
+              );
+            return `<li style="margin-bottom: 6px;">${withLinks}</li>`;
+          }).join('');
 
-        // Check if content is key: value pairs
-        const isKeyValueSection = contentLines.some((l) => {
-          const colonIdx = l.indexOf(':');
-          return colonIdx > 0 && colonIdx < 35 && !l.startsWith('http');
-        });
-
-        if (isKeyValueSection) {
-          const rows = contentLines
-            .map((line) => {
-              if (!line) return '';
-              const colonIdx = line.indexOf(':');
-              if (colonIdx > 0 && colonIdx < 35 && !line.startsWith('http')) {
-                const key = line.slice(0, colonIdx).trim();
-                const rawVal = line.slice(colonIdx + 1).trim();
-
-                const isPassword = key.toLowerCase().includes('password');
-                let valHtml = rawVal;
-
-                if (isPassword) {
-                  valHtml = `<span style="display: inline-block; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace; font-size: 13px; font-weight: 700; background-color: #0f172a; color: #38bdf8; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.5px;">${rawVal}</span>`;
-                } else if (/^https?:\/\/[^\s]+$/i.test(rawVal)) {
-                  valHtml = `<a href="${rawVal}" target="_blank" style="color: #009e86; font-weight: 700; text-decoration: underline; word-break: break-all;">${rawVal}</a>`;
-                } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawVal)) {
-                  valHtml = `<a href="mailto:${rawVal}" style="color: #009e86; text-decoration: none; font-weight: 600;">${rawVal}</a>`;
-                }
-
-                return `<tr>
-                  <td style="padding: 10px 14px; font-weight: 600; color: #64748b; width: 38%; font-size: 13px; border-bottom: 1px solid #eef2f6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">${key}</td>
-                  <td style="padding: 10px 14px; color: #0f172a; font-weight: 700; font-size: 13px; border-bottom: 1px solid #eef2f6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">${valHtml}</td>
-                </tr>`;
-              }
-              return '';
-            })
-            .join('');
-
-          return `
-            <div style="margin: 18px 0; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
-              <div style="background-color: #f1f5f9; padding: 8px 14px; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: #475569; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                ${sectionTitle}
-              </div>
-              <table width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation" style="width: 100%; border-collapse: collapse;">
-                ${rows}
-              </table>
-            </div>
-          `;
+          return `<ul style="margin: 0 0 16px 0; padding-left: 20px; color: #111827; font-size: 14px; line-height: 1.6;">${items}</ul>`;
         }
 
-        // Section with pure URL
-        if (contentLines.some((l) => /^https?:\/\/[^\s]+$/i.test(l))) {
-          return ''; // Will be cleanly rendered by central prominent CTA button
-        }
-
-        // Section with instructions / steps
-        const stepItems = contentLines
-          .map((line) => {
-            if (!line) return '';
-            const linked = line.replace(
+        // Regular paragraph with line-breaks preserved and clickable links
+        const withLinks = lines.map((line) => {
+          return line
+            .replace(
               /(https?:\/\/[^\s]+)/g,
-              '<a href="$1" target="_blank" style="color: #009e86; font-weight: 700; text-decoration: underline;">$1</a>'
+              '<a href="$1" target="_blank" style="color: #0052FF; text-decoration: underline; word-break: break-all;">$1</a>',
+            )
+            .replace(
+              /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g,
+              '<a href="mailto:$1" style="color: #0052FF; text-decoration: underline;">$1</a>',
             );
-            return `<div style="margin: 6px 0; font-size: 13px; line-height: 1.6; color: #475569; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">${linked}</div>`;
-          })
-          .join('');
+        }).join('<br/>');
 
-        return `
-          <div style="margin: 16px 0 20px;">
-            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; margin-bottom: 8px;">
-              ${sectionTitle}
-            </div>
-            ${stepItems}
-          </div>
-        `;
-      }
-
-      // 2. Pure URL line (omit here, rendered cleanly below)
-      if (/^https?:\/\/[^\s]+$/i.test(trimmed)) {
-        return '';
-      }
-
-      // 3. Regular paragraph
-      const linkedParagraph = trimmed.replace(
-        /(https?:\/\/[^\s]+)/g,
-        '<a href="$1" target="_blank" style="color: #009e86; font-weight: 700; text-decoration: underline; word-break: break-all;">$1</a>'
-      );
-      return `<p style="margin: 0 0 14px; line-height: 1.65; color: #334155; font-size: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">${linkedParagraph.replace(/\n/g, '<br/>')}</p>`;
-    }).filter(Boolean).join('');
-
-    // Primary CTA Button block
-    const buttonBlock = ctaUrl
-      ? `
-        <div style="text-align: center; margin: 28px 0 20px;">
-          <table border="0" cellpadding="0" cellspacing="0" role="presentation" style="margin: 0 auto;">
-            <tr>
-              <td align="center" style="border-radius: 8px; background-color: #009e86;">
-                <a href="${ctaUrl}" target="_blank" style="display: inline-block; background-color: #009e86; color: #ffffff; text-decoration: none; padding: 13px 32px; font-weight: 700; font-size: 14px; border-radius: 8px; letter-spacing: 0.3px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">${ctaLabel} &rarr;</a>
-              </td>
-            </tr>
-          </table>
-          <div style="font-size: 11px; color: #94a3b8; margin-top: 10px; word-break: break-all;">
-            Direct link: <a href="${ctaUrl}" target="_blank" style="color: #009e86; text-decoration: underline;">${ctaUrl}</a>
-          </div>
-        </div>
-      `
-      : '';
+        return `<p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.6; color: #111827;">${withLinks}</p>`;
+      })
+      .filter(Boolean)
+      .join('\n');
 
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title || 'Hadescore LMS Notification'}</title>
+  <title>${title || 'Hadescore LMS'}</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
-  <!-- Hidden Preheader Preview Snippet -->
-  <div style="display:none;font-size:1px;color:#f8fafc;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;mso-hide:all;">
-    Official Hadescore LMS student account access details and credentials.
+<body style="margin: 0; padding: 24px 20px; background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #111827; -webkit-font-smoothing: antialiased;">
+  <div style="max-width: 620px; margin: 0; text-align: left;">
+${formattedParagraphs}
   </div>
-
-  <table width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation" style="width: 100%; background-color: #f8fafc; margin: 0; padding: 32px 0;">
-    <tr>
-      <td align="center" style="padding: 0 16px;">
-        <table width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 580px; background-color: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
-          <!-- Branded Executive Header -->
-          <tr>
-            <td style="background-color: #0f172a; padding: 22px 28px; color: #ffffff; border-bottom: 3px solid #009e86;">
-              <table width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation">
-                <tr>
-                  <td>
-                    <h1 style="color: #ffffff; margin: 0; font-size: 18px; font-weight: 800; letter-spacing: 0.5px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                      HADESCOR<span style="color: #009e86;">E</span> <span style="font-size: 14px; font-weight: 500; color: #94a3b8;">LMS</span>
-                    </h1>
-                  </td>
-                  <td align="right" style="font-size: 11px; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
-                    Official Notice
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <!-- Main Content -->
-          <tr>
-            <td style="padding: 28px 28px 20px; font-size: 14px; color: #1e293b; line-height: 1.6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-              ${formattedBlocks}
-              ${buttonBlock}
-            </td>
-          </tr>
-          <!-- Verified Anti-Spam Compliance Footer -->
-          <tr>
-            <td style="background-color: #f8fafc; padding: 18px 28px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; line-height: 1.6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-              <p style="margin: 0 0 4px 0; font-weight: 700; color: #334155; font-size: 12px;">© ${new Date().getFullYear()} Hadescore Technologies. All rights reserved.</p>
-              <p style="margin: 0 0 4px 0; color: #64748b;">Hadescore Technologies • Academic Administration & Educational Systems</p>
-              <p style="margin: 0; color: #94a3b8; font-size: 11px;">You received this verified transactional email regarding your official account on Hadescore LMS. Inquiries: <a href="mailto:support@hadescoretech.com" style="color: #009e86; font-weight: 600; text-decoration: underline;">support@hadescoretech.com</a></p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
 </body>
 </html>`;
   }
@@ -338,12 +209,136 @@ export class EmailService {
   /**
    * Fire-and-forget background email sender
    */
-  sendEmailAsync(to: string, subject: string, textBody: string, htmlBody?: string) {
+  sendEmailAsync(
+    to: string,
+    subject: string,
+    textBody: string,
+    htmlBody?: string,
+    attachments?: Array<{ filename: string; content: Buffer | string; contentType?: string }>,
+  ) {
     const finalHtml = htmlBody || this.formatEmailHtml(subject, textBody);
     setImmediate(() => {
-      this.sendEmail(to, subject, textBody, finalHtml).catch((e) =>
+      this.sendEmail(to, subject, textBody, finalHtml, attachments).catch((e) =>
         this.logger.error(`Async email failed: ${e.message}`),
       );
     });
+  }
+
+  sendProjectCompletionEmail(
+    to: string,
+    studentName: string,
+    projectTitle: string,
+    certCode: string,
+    verifyUrl?: string,
+    pdfBuffer?: Buffer,
+  ) {
+    const subject = `Official Certificate of Project Completion: ${projectTitle}`;
+    const textBody = `Hi ${studentName},
+
+Congratulations! Your technical capstone project, "${projectTitle}", has been reviewed and approved by the Hadescore evaluation board.
+
+Project Details:
+• Student Name: ${studentName}
+• Project: ${projectTitle}
+
+Your official PDF certificate is attached directly to this email for your records and career portfolio. You can also verify it online at: ${verifyUrl || 'https://hadescore.com'}
+
+If you have any questions or need any guidance, feel free to reply to this email or reach us at info@hadescoretech.com.
+
+Best regards,
+Hadescore Certification Board`;
+
+    const cleanName = studentName.trim().replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').toUpperCase() || 'STUDENT';
+    const attachments = pdfBuffer
+      ? [
+          {
+            filename: `${cleanName}_Project.pdf`,
+            content: pdfBuffer,
+            contentType: 'application/pdf',
+          },
+        ]
+      : undefined;
+
+    this.sendEmailAsync(to, subject, textBody, undefined, attachments);
+  }
+
+  sendInternshipCompletionEmail(
+    to: string,
+    studentName: string,
+    projectTitle: string,
+    certCode: string,
+    verifyUrl?: string,
+    pdfBuffer?: Buffer,
+    startDate?: string,
+    endDate?: string,
+  ) {
+    const subject = `Official Certificate of Internship Completion: ${projectTitle}`;
+    const textBody = `Hi ${studentName},
+
+Congratulations! We are pleased to issue your official Certificate of Internship Completion from Hadescore Technologies for successfully completing your training in "${projectTitle}".
+
+Internship Details:
+• Intern Name: ${studentName}
+• Specialization: ${projectTitle}
+${startDate && endDate ? `• Duration: ${startDate} to ${endDate}\n` : ''}
+Your official verified PDF certificate is attached directly to this email for your records and career portfolio. You can also verify it online at: ${verifyUrl || 'https://hadescore.com'}
+
+If you have any questions or need any guidance, feel free to reply to this email or reach us at info@hadescoretech.com.
+
+Best regards,
+Hadescore Certification Board`;
+
+    const cleanName = studentName.trim().replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').toUpperCase() || 'STUDENT';
+    const attachments = pdfBuffer
+      ? [
+          {
+            filename: `${cleanName}_Internship.pdf`,
+            content: pdfBuffer,
+            contentType: 'application/pdf',
+          },
+        ]
+      : undefined;
+
+    this.sendEmailAsync(to, subject, textBody, undefined, attachments);
+  }
+
+  sendCourseCompletionEmail(
+    to: string,
+    studentName: string,
+    courseTitle: string,
+    certCode: string,
+    verifyUrl?: string,
+    pdfBuffer?: Buffer,
+    startDate?: string,
+    endDate?: string,
+  ) {
+    const subject = `Official Certificate of Course Completion: ${courseTitle}`;
+    const textBody = `Hi ${studentName},
+
+Congratulations on successfully completing all academic modules, checkpoints, and evaluations for "${courseTitle}"!
+
+Course Details:
+• Student Name: ${studentName}
+• Course: ${courseTitle}
+${startDate && endDate ? `• Duration: ${startDate} to ${endDate}\n` : ''}
+Your official PDF certificate is attached directly to this email for your records and career portfolio. You can also verify it online at: ${verifyUrl || 'https://hadescore.com'}
+
+If you have any questions or need any guidance, feel free to reply to this email or reach us at info@hadescoretech.com.
+
+Best regards,
+Hadescore Certification Board`;
+
+    const cleanCourseStudentName = studentName.trim().replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').toUpperCase() || 'STUDENT';
+    const attachments = pdfBuffer
+      ? [
+          {
+            filename: `${cleanCourseStudentName}.pdf`,
+            content: pdfBuffer,
+            contentType: 'application/pdf',
+          },
+        ]
+      : undefined;
+
+    this.sendEmailAsync(to, subject, textBody, undefined, attachments);
   }
 }

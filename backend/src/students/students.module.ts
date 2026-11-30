@@ -3,6 +3,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { StudentsService } from './students.service';
 import { StudentsController } from './students.controller';
 import { EmailService } from '../common/email.service';
+import { StorageService } from '../common/storage.service';
+import { PdfService } from '../common/pdf.service';
 import {
   User,
   StudentProfile,
@@ -35,7 +37,7 @@ import {
       Category,
     ]),
   ],
-  providers: [StudentsService, EmailService],
+  providers: [StudentsService, EmailService, StorageService, PdfService],
   controllers: [StudentsController],
   exports: [StudentsService],
 })

@@ -387,7 +387,7 @@ export const StaffManagementTab: React.FC = () => {
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
         
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="min-w-[850px] w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border text-muted-foreground uppercase font-bold text-[10px] tracking-wider bg-muted/20">
                   <th className="py-3 px-4">Operator Email</th>
@@ -534,15 +534,8 @@ export const StaffManagementTab: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="flex justify-between items-center mb-1">
+                  <div className="mb-1">
                     <label className="block text-[10px] text-muted-foreground uppercase font-bold">Initial Password <span className="text-muted-foreground/60 normal-case font-normal">(Optional)</span></label>
-                    <button
-                      type="button"
-                      onClick={generateRandomPassword}
-                      className="text-[10px] text-primary hover:underline font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <Sparkles size={11} /> Auto Generate
-                    </button>
                   </div>
                   <div className="relative">
                     <input 

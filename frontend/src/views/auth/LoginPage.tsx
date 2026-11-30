@@ -355,27 +355,33 @@ const LoginPage: React.FC<LoginPageProps> = ({ role, mode }) => {
   }, [otp, newPassword, confirmPassword, resetEmail, setValue]);
 
   return (
-    <div className="min-h-screen lg:h-screen w-full flex bg-[#f8fafc] text-slate-800 antialiased selection:bg-teal-500/20 selection:text-teal-900 overflow-x-hidden lg:overflow-hidden relative">
+    <div className="min-h-screen lg:h-screen w-full flex flex-col lg:flex-row bg-[#f8fafc] text-slate-800 antialiased selection:bg-teal-500/20 selection:text-teal-900 overflow-x-hidden lg:overflow-hidden relative">
       
-      {/* ── TOP-LEFT BRAND LOGO (CLEAN HD, PROPORTIONATELY SIZED) ── */}
-      <div className="absolute top-5 left-5 sm:top-7 sm:left-7 z-30 select-none bg-transparent flex items-center gap-3">
-        <img
-          src={branding.logo_url || '/logo.png?v=4'}
-          alt={branding.title || 'Brand Logo'}
-          className="h-10 sm:h-12 md:h-14 w-auto object-contain pointer-events-none bg-transparent drop-shadow-sm"
-          loading="eager"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = '/logo.png?v=4';
-          }}
-        />
-        <div className="flex flex-col justify-center">
-          <span className="font-display font-black text-lg sm:text-xl md:text-2xl tracking-wider uppercase text-slate-900 leading-tight">
-            {branding.title || 'HADESCORE'}
-          </span>
-          <span className="text-[11px] sm:text-xs md:text-[13px] font-semibold text-[#009e86] tracking-tight mt-0.5">
-            {branding.subtitle || 'Learn • Build • Grow'}
-          </span>
-        </div>
+      {/* ── TOP-LEFT BRAND LOGO ── */}
+      <div className="relative lg:absolute top-0 lg:top-7 left-0 lg:left-7 z-30 select-none bg-transparent flex items-center justify-center lg:justify-start gap-2.5 sm:gap-3 pt-6 pb-2 px-4 sm:p-6 lg:p-0 w-full lg:w-auto shrink-0">
+        <Link 
+          to="/" 
+          title="Back to Hadescore Academy Home"
+          className="flex items-center gap-2.5 sm:gap-3 group hover:opacity-90 transition-all cursor-pointer"
+        >
+          <img
+            src={branding.logo_url || '/logo.png?v=4'}
+            alt={branding.title || 'Brand Logo'}
+            className="h-9 sm:h-12 md:h-14 w-auto object-contain bg-transparent drop-shadow-sm group-hover:scale-105 transition-transform"
+            loading="eager"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = '/logo.png?v=4';
+            }}
+          />
+          <div className="flex flex-col justify-center">
+            <span className="font-display font-black text-base sm:text-xl md:text-2xl tracking-wider uppercase text-slate-900 leading-tight">
+              {branding.title || 'HADESCORE'}
+            </span>
+            <span className="text-[10px] sm:text-xs md:text-[13px] font-semibold text-[#009e86] tracking-tight mt-0.5">
+              {branding.subtitle || 'Learn • Build • Grow'}
+            </span>
+          </div>
+        </Link>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════ */}
@@ -395,19 +401,19 @@ const LoginPage: React.FC<LoginPageProps> = ({ role, mode }) => {
       {/* ═══════════════════════════════════════════════════════════════ */}
       {/* RIGHT COLUMN: FULL HEIGHT CLEAN AUTHENTICATION VIEW           */}
       {/* ═══════════════════════════════════════════════════════════════ */}
-      <div className="w-full lg:w-[50%] xl:w-[48%] h-full min-h-screen lg:min-h-0 flex items-center justify-center p-6 sm:p-10 relative bg-transparent">
+      <div className="w-full lg:w-[50%] xl:w-[48%] flex-1 lg:h-full flex items-center justify-center px-4 py-8 sm:p-10 relative bg-transparent overflow-y-auto lg:overflow-visible">
         
         {/* Outer container grouping Mascots (behind) and Card (in front) */}
-        <div className="relative w-full max-w-[440px] mt-32 sm:mt-36">
+        <div className="relative w-full max-w-[440px] mt-24 sm:mt-28 lg:mt-32 mb-6 lg:mb-0">
           
-          {/* ── 4 SQUAD MASCOTS STANDING BEHIND THE CARD (LIFTED HIGH & FULLY VISIBLE) ── */}
-          <div className="absolute -top-[124px] sm:-top-[134px] left-1/2 -translate-x-1/2 z-0 pointer-events-none">
+          {/* ── 4 SQUAD MASCOTS STANDING BEHIND THE CARD (RESPONSIVELY SCALED) ── */}
+          <div className="absolute -top-[105px] sm:-top-[125px] lg:-top-[134px] left-1/2 -translate-x-1/2 z-0 pointer-events-none">
             <BrandQuadMascots reaction={mascotReaction} />
           </div>
 
           {/* Centered Glass Border Card (z-10 sits steady in-front of the mascots) */}
           <div
-            className="relative z-10 w-full bg-white/95 backdrop-blur-xl rounded-[28px] p-7 sm:p-9 pt-8 sm:pt-9 border border-white/90 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.08),0_4px_20px_rgba(15,23,42,0.03)] ring-1 ring-slate-900/[0.05]"
+            className="relative z-10 w-full bg-white/95 backdrop-blur-xl rounded-2xl sm:rounded-[28px] p-5 sm:p-9 pt-7 sm:pt-9 border border-white/90 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.08),0_4px_20px_rgba(15,23,42,0.03)] ring-1 ring-slate-900/[0.05]"
           >
             {/* Header */}
             <div className="mb-6 text-center">

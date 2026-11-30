@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger, Optional, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { StorageService } from '../common/storage.service';
+import { CertificatesService } from '../certificates/certificates.service';
 import {
   Module as CourseModule,
   Lesson,
@@ -15,6 +16,8 @@ import {
 
 @Injectable()
 export class CurriculumService {
+  private readonly logger = new Logger(CurriculumService.name);
+
   constructor(
     @InjectRepository(CourseModule)
     private moduleRepo: Repository<CourseModule>,
@@ -31,6 +34,9 @@ export class CurriculumService {
     @InjectRepository(AuditLog)
     private auditLogRepo: Repository<AuditLog>,
     private storageService: StorageService,
+    @Optional()
+    @Inject(forwardRef(() => CertificatesService))
+    private certificatesService?: CertificatesService,
   ) {}
 
   // ── Modules ──────────────────────────────────────────────────
@@ -75,22 +81,61 @@ export class CurriculumService {
   }
 
   async createModule(dto: any, user: User, ip?: string) {
+    const courseId = dto.course || dto.course_id;
+    let targetOrder = dto.order !== undefined && dto.order !== null ? Number(dto.order) : null;
+
+    if (courseId) {
+      if (targetOrder !== null && targetOrder > 0) {
+        // Shift any existing modules in this course with order >= targetOrder by +1
+        await this.moduleRepo
+          .createQueryBuilder()
+          .update(CourseModule)
+          .set({ order: () => '`order` + 1' })
+          .where('course_id = :courseId AND `order` >= :targetOrder', { courseId, targetOrder })
+          .execute();
+      } else {
+        const maxModule = await this.moduleRepo.findOne({
+          where: { course_id: courseId },
+          order: { order: 'DESC' },
+        });
+        targetOrder = (maxModule?.order || 0) + 1;
+      }
+    } else {
+      targetOrder = targetOrder || 1;
+    }
+
     const module = this.moduleRepo.create({
       title: dto.title,
       description: dto.description || '',
-      course_id: dto.course || dto.course_id,
-      order: dto.order || 0,
+      course_id: courseId,
+      order: targetOrder,
       is_active: dto.is_active !== undefined ? dto.is_active : true,
     });
     await this.moduleRepo.save(module);
 
     await this.auditLogRepo.save({
       user_id: user.id,
-      action: `Created Module: ${module.title}`,
+      action: `Created Module: ${module.title} (Order: ${targetOrder})`,
       ip_address: ip,
     });
 
     return module;
+  }
+
+  async reorderModules(courseId: number, moduleOrders: { id: number; order: number }[], user: User, ip?: string) {
+    if (Array.isArray(moduleOrders)) {
+      for (const item of moduleOrders) {
+        await this.moduleRepo.update(item.id, { order: item.order });
+      }
+    }
+
+    await this.auditLogRepo.save({
+      user_id: user.id,
+      action: `Reordered ${moduleOrders?.length || 0} modules for course ${courseId}`,
+      ip_address: ip,
+    });
+
+    return { message: 'Modules reordered successfully' };
   }
 
   async updateModule(id: number, dto: any, user: User, ip?: string) {
@@ -254,14 +299,36 @@ export class CurriculumService {
     const lesson = await this.lessonRepo.findOne({ where: { id } });
     if (!lesson) throw new NotFoundException('Lesson not found');
 
+    const mediaToDelete: string[] = [];
+
     if (dto.title !== undefined) lesson.title = dto.title;
     if (dto.content !== undefined) lesson.content = dto.content;
     const vid = dto.video_url !== undefined ? dto.video_url : dto.cf_stream_id;
-    if (vid !== undefined) lesson.video_url = vid;
+    if (vid !== undefined && vid !== lesson.video_url) {
+      if (lesson.video_url) mediaToDelete.push(lesson.video_url);
+      lesson.video_url = vid;
+    }
     const pdf = dto.pdf_ppt_url !== undefined ? dto.pdf_ppt_url : dto.pdf;
-    if (pdf !== undefined) lesson.pdf_ppt_url = pdf;
+    if (pdf !== undefined && pdf !== lesson.pdf_ppt_url) {
+      if (lesson.pdf_ppt_url) mediaToDelete.push(lesson.pdf_ppt_url);
+      lesson.pdf_ppt_url = pdf;
+    }
     const zip = dto.zip_source_url !== undefined ? dto.zip_source_url : dto.zip;
-    if (zip !== undefined) lesson.zip_source_url = zip;
+    if (zip !== undefined && zip !== lesson.zip_source_url) {
+      if (lesson.zip_source_url) mediaToDelete.push(lesson.zip_source_url);
+      lesson.zip_source_url = zip;
+    }
+    if (dto.thumbnail !== undefined && dto.thumbnail !== (lesson as any).thumbnail) {
+      if ((lesson as any).thumbnail) mediaToDelete.push((lesson as any).thumbnail);
+      (lesson as any).thumbnail = dto.thumbnail;
+    }
+
+    if (mediaToDelete.length > 0) {
+      await this.storageService.deleteMultipleMedia(mediaToDelete).catch((err) => {
+        this.logger.warn(`Failed to delete replaced lesson media from Cloudflare: ${err?.message}`);
+      });
+    }
+
     if (dto.duration !== undefined) lesson.duration = dto.duration;
     if (dto.order !== undefined) lesson.order = dto.order;
     if (dto.is_preview !== undefined) lesson.is_preview = dto.is_preview;
@@ -326,7 +393,10 @@ export class CurriculumService {
 
     if (completed) {
       try {
-        const lesson = await this.lessonRepo.findOne({ where: { id: lessonId } });
+        const lesson = await this.lessonRepo.findOne({
+          where: { id: lessonId },
+          relations: { module: true } as any,
+        });
         const studentName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email;
         await this.auditLogRepo.save({
           user_id: user.id,
@@ -334,6 +404,12 @@ export class CurriculumService {
           target_model: 'Lesson',
           target_id: String(lessonId),
         });
+
+        // Automatically issue Course Completion certificate if this completion brings course progress to 100%
+        const courseId = (lesson as any)?.module?.course_id;
+        if (courseId && this.certificatesService) {
+          await this.certificatesService.checkAndIssueCourseCertificate(user.id, courseId);
+        }
       } catch {
         // non-blocking
       }

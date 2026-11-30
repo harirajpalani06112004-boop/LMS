@@ -28,6 +28,7 @@ const ProfileTab = lazy(() => import('./tabs/ProfileTab').then(m => ({ default: 
 const SettingsTab = lazy(() => import('./tabs/SettingsTab').then(m => ({ default: m.SettingsTab })));
 const MentorMeetTab = lazy(() => import('./tabs/MentorMeetTab').then(m => ({ default: m.MentorMeetTab })));
 const LiveRecordingsTab = lazy(() => import('./tabs/LiveRecordingsTab').then(m => ({ default: m.LiveRecordingsTab || m.default })));
+const StaffProjectsTab = lazy(() => import('./tabs/StaffProjectsTab').then(m => ({ default: m.StaffProjectsTab })));
 
 const DashboardTabWrapper: React.FC = () => {
   const navigate = useNavigate();
@@ -62,6 +63,7 @@ const StaffDashboard: React.FC = () => {
           <Route path="live" element={<MentorMeetTab />} />
           <Route path="recordings" element={<LiveRecordingsTab />} />
           <Route path="live-assignments" element={<LiveAssignmentsTab />} />
+          <Route path="projects" element={<StaffProjectsTab />} />
           <Route path="attendance" element={<AttendanceTab />} />
           <Route path="announcements" element={<AnnouncementsTab />} />
           <Route path="forum" element={<ForumTab type="LIVE" />} />

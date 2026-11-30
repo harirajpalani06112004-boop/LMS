@@ -39,6 +39,13 @@ export class StorageService {
   }
 
   /**
+   * Check whether Cloudflare R2 is configured and active
+   */
+  isR2Configured(): boolean {
+    return this.s3Client !== null;
+  }
+
+  /**
    * Robust key extractor from any Cloudflare R2 URL, proxy path, or raw key
    */
   extractR2Key(keyOrUrl: string): string {
@@ -57,8 +64,8 @@ export class StorageService {
       key = key.split(`${this.bucket}/`)[1];
     }
 
-    // Strip leading /media/ or /uploads/ or /
-    key = key.replace(/^\/?(media|uploads)\//, '');
+    // Strip leading /media/ or /
+    key = key.replace(/^\/?media\//, '');
     key = key.replace(/^\/+/, '');
     try {
       key = decodeURIComponent(key);
@@ -71,6 +78,19 @@ export class StorageService {
     buffer: Buffer,
     contentType: string = 'application/octet-stream',
   ): Promise<string> {
+    // 1. Save local copy to server disk (uploads/ folder) for instant local access
+    try {
+      const localPath = path.join(process.cwd(), 'uploads', key);
+      const dir = path.dirname(localPath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.writeFileSync(localPath, buffer);
+    } catch (diskErr: any) {
+      this.logger.warn(`Could not save local disk backup: ${diskErr.message}`);
+    }
+
+    // 2. Upload to Cloudflare R2 Cloud Storage
     if (this.s3Client) {
       const { Upload } = require('@aws-sdk/lib-storage');
       const parallelUpload = new Upload({
@@ -78,6 +98,7 @@ export class StorageService {
         params: {
           Bucket: this.bucket,
           Key: key,
+          Body: buffer,
           ContentType: contentType,
         },
         queueSize: 6, // 6 concurrent part uploads for maximum throughput
@@ -112,6 +133,23 @@ export class StorageService {
         }),
       );
       this.logger.log(`Deleted object from Cloudflare R2: ${key}`);
+
+      // If key doesn't start with 'uploads/' or 'courses/' or 'live_recordings/' or 'assignments/', try 'uploads/' prefix as fallback
+      if (
+        !key.startsWith('uploads/') &&
+        !key.startsWith('courses/') &&
+        !key.startsWith('live_recordings/') &&
+        !key.startsWith('assignments/')
+      ) {
+        try {
+          await this.s3Client.send(
+            new DeleteObjectCommand({
+              Bucket: this.bucket,
+              Key: `uploads/${key}`,
+            }),
+          );
+        } catch {}
+      }
       return true;
     } catch (err: any) {
       this.logger.warn(`Failed to delete object from R2: ${err.message}`);
@@ -182,6 +220,8 @@ export class StorageService {
           path.resolve(__dirname, '../../../frontend/public/uploads', filename),
           path.resolve(__dirname, '../../uploads', filename),
           path.resolve(process.cwd(), 'uploads', filename),
+          path.resolve(process.cwd(), 'uploads/certificates', filename),
+          path.resolve(process.cwd(), 'uploads/certificates/issued', filename),
           path.resolve(process.cwd(), '../frontend/public/uploads', filename),
         ];
         for (const p of pathsToCheck) {

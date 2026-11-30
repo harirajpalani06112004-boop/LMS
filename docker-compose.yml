@@ -19,10 +19,13 @@ services:
       dockerfile: Dockerfile
     container_name: hadescore_lms_backend
     restart: always
+    env_file:
+      - ./backend/.env
     environment:
       PORT: 8000
       DB_HOST: mysql
       DB_PORT: 3306
+      DB_USER: root
       DB_USERNAME: root
       DB_PASSWORD: root
       DB_NAME: apex_lms

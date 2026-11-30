@@ -10,8 +10,11 @@ import {
   Res,
   UseGuards,
   Headers,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { FileInterceptor } from '@nestjs/platform-express';
 import axios from 'axios';
 import { VideosService } from './videos.service';
 import { JwtAuthGuard, Public } from '../common/jwt-auth.guard';
@@ -34,8 +37,13 @@ export class VideosController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('SUPER_ADMIN', 'ADMIN', 'STAFF')
   @Post(['', '/'])
-  async create(@Body() dto: any, @CurrentUser() user: User) {
-    return this.videosService.create(dto, user);
+  @UseInterceptors(FileInterceptor('file'))
+  async create(
+    @Body() dto: any,
+    @CurrentUser() user: User,
+    @UploadedFile() file?: any,
+  ) {
+    return this.videosService.create(dto, user, file);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

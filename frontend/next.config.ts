@@ -5,13 +5,18 @@ import os from "os";
 const getLocalDevOrigins = (): string[] => {
   const origins: string[] = [
     'localhost',
-    'localhost:3000',
     '127.0.0.1',
-    '127.0.0.1:3000',
     '0.0.0.0',
-    '0.0.0.0:3000',
     '*.loca.lt',
+    '*.ngrok-free.app',
   ];
+
+  // Whitelist all common local subnet IPs (192.168.1.x, 192.168.0.x, 10.0.0.x) without ports
+  for (let i = 1; i <= 254; i++) {
+    origins.push(`192.168.1.${i}`);
+    origins.push(`192.168.0.${i}`);
+    origins.push(`10.0.0.${i}`);
+  }
 
   try {
     const interfaces = os.networkInterfaces();
@@ -19,14 +24,11 @@ const getLocalDevOrigins = (): string[] => {
       for (const iface of interfaces[name] || []) {
         if (iface.family === 'IPv4' && !iface.internal) {
           origins.push(iface.address);
-          origins.push(`${iface.address}:3000`);
         }
       }
     }
   } catch {}
 
-  // Fallback & common IPs
-  origins.push('192.168.1.111', '192.168.1.111:3000', '192.168.1.106', '192.168.1.113', '192.168.1.110');
   return Array.from(new Set(origins));
 };
 
@@ -39,10 +41,11 @@ const nextConfig: NextConfig = {
     proxyTimeout: 300000, // 5 minutes timeout for large video/file uploads via proxy
   },
   async rewrites() {
+    const backendUrl = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
     return [
       {
         source: '/api/:path*',
-        destination: 'http://127.0.0.1:8000/api/:path*',
+        destination: `${backendUrl}/api/:path*`,
       },
     ];
   },

@@ -472,8 +472,9 @@ export class QuizzesService {
     difficulty?: string;
     custom_topic?: string;
   }) {
+    const customTopic = dto.custom_topic?.trim();
     let courseTitle = 'Engineering Track';
-    let moduleTitle = dto.custom_topic || 'Core Module';
+    let moduleTitle = customTopic || 'Core Module';
     let moduleDescription = '';
     let lessonTitles: string[] = [];
 
@@ -483,7 +484,9 @@ export class QuizzesService {
         relations: { course: true, lessons: true } as any,
       });
       if (mod) {
-        moduleTitle = mod.title;
+        if (!customTopic) {
+          moduleTitle = mod.title;
+        }
         moduleDescription = mod.description || '';
         courseTitle = mod.course?.title || courseTitle;
         if (mod.lessons && mod.lessons.length > 0) {
@@ -494,7 +497,9 @@ export class QuizzesService {
       const c = await this.courseRepo.findOne({ where: { id: dto.course_id } });
       if (c) {
         courseTitle = c.title;
-        moduleTitle = dto.custom_topic || `${c.title} Comprehensive Review`;
+        if (!customTopic) {
+          moduleTitle = `${c.title} Comprehensive Review`;
+        }
       }
     }
 
@@ -505,7 +510,7 @@ export class QuizzesService {
       lessonTitles,
       count: dto.count || 5,
       difficulty: dto.difficulty || 'Intermediate',
-      customTopic: dto.custom_topic,
+      customTopic,
     });
 
     return {

@@ -147,6 +147,7 @@ export const LiveAssignmentsTab: React.FC = () => {
     setIsUploadingFile(true);
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('folder', 'assignments/tasks');
     try {
       const res = await api.post('core/upload/', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -426,23 +427,6 @@ export const LiveAssignmentsTab: React.FC = () => {
     }
   });
 
-  const [isAiGrading, setIsAiGrading] = useState(false);
-  const handleAiAutoGrade = async (subId: number) => {
-    try {
-      setIsAiGrading(true);
-      const res = await api.post(`assignments/submissions/${subId}/ai-grade/`);
-      toast.success(`AI Evaluated! Score: ${res.data.score}%`);
-      setGradeInput(String(res.data.score));
-      setFeedbackInput(res.data.feedback || '');
-      setGradeAction('grade');
-      queryClient.invalidateQueries({ queryKey: ['staff-live-submissions-list'] });
-    } catch {
-      toast.error('AI Auto-Grading failed.');
-    } finally {
-      setIsAiGrading(false);
-    }
-  };
-
   const deleteSubmissionMutation = useMutation({
     mutationFn: async (id: number) => {
       await api.delete(`assignments/submissions/${id}/`);
@@ -617,7 +601,7 @@ export const LiveAssignmentsTab: React.FC = () => {
 
               <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                  <table className="min-w-[750px] w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border text-muted-foreground uppercase font-bold text-[10px] tracking-wider bg-muted/20">
                         <th className="py-3 px-4">Homework Task</th>
@@ -908,13 +892,13 @@ export const LiveAssignmentsTab: React.FC = () => {
                       {/* Search Bar & Select All */}
                       <div className="flex items-center gap-2">
                         <div className="relative flex-1">
-                          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                          <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                           <input
                             type="text"
                             value={menteeSearchTerm}
                             onChange={(e) => setMenteeSearchTerm(e.target.value)}
                             placeholder="Search student by name..."
-                            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-primary font-medium"
+                            className="w-full pl-10 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-primary font-medium"
                           />
                         </div>
                         <button
@@ -1202,25 +1186,8 @@ export const LiveAssignmentsTab: React.FC = () => {
                 className="bg-card border border-border w-full max-w-sm rounded-2xl p-6 shadow-2xl space-y-4 my-auto max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex justify-between items-center border-b border-border pb-3">
-                  <h3 className="font-extrabold text-sm">Grading Evaluation</h3>
+                  <h3 className="font-extrabold text-sm">Staff Manual Evaluation</h3>
                   <button type="button" onClick={() => setShowGradeModal(false)} className="p-1 text-muted-foreground hover:text-foreground cursor-pointer"><X size={16} /></button>
-                </div>
-
-                {/* AI Auto-Evaluate Quick Action */}
-                <div className="flex items-center justify-between p-3 bg-gradient-to-r from-violet-500/10 to-indigo-500/10 border border-violet-500/25 rounded-xl">
-                  <div className="flex items-center gap-2">
-                    <Sparkles size={15} className="text-violet-600 dark:text-violet-400" />
-                    <span className="text-xs font-bold text-violet-700 dark:text-violet-300">AI Auto-Grader</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleAiAutoGrade(selectedSub.id)}
-                    disabled={isAiGrading}
-                    className="px-3 py-1 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all disabled:opacity-50 cursor-pointer"
-                  >
-                    {isAiGrading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-                    <span>Evaluate with AI</span>
-                  </button>
                 </div>
 
                 <div className="space-y-4">

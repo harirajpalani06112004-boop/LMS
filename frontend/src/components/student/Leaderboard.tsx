@@ -48,7 +48,7 @@ const Leaderboard: React.FC = () => {
 
       {/* 2-Column Responsive Workspace: Podium on Left, Directory on Right */}
       <div className="grid gap-3.5 lg:grid-cols-12 items-start">
-        {/* 🏆 3D Animated Podium Display (4 Columns) */}
+        {/* Animated Podium Display (Top 3) */}
         {board.length > 0 && (
           <div className="lg:col-span-5 p-4 rounded-2xl cyber-glass-card shadow-2xs space-y-3">
             <h3 className="font-extrabold text-xs text-slate-900 flex items-center gap-1.5 border-b border-emerald-500/20 pb-2">

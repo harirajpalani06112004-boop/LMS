@@ -1,9 +1,10 @@
 # ==============================================================================
-# Apex LMS - Robots Configuration
+# Hadescore LMS - Robots Configuration
 # ==============================================================================
 
 User-agent: *
 Allow: /
+Allow: /login
 Allow: /student/login
 Allow: /course-login
 Allow: /live-login

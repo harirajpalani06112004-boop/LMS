@@ -292,10 +292,6 @@ export const MentorMeetTab: React.FC = () => {
       toast.error('Please specify a date.');
       return;
     }
-    if (selectedStudentIds.length === 0) {
-      toast.error('Please select at least one assigned mentee.');
-      return;
-    }
 
     let hourNum = parseInt(timeHour, 10);
     if (timePeriod === 'PM' && hourNum < 12) hourNum += 12;
@@ -819,13 +815,13 @@ export const MentorMeetTab: React.FC = () => {
               {/* Search Bar & Select All */}
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
-                  <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
                     type="text"
                     value={menteeSearch}
                     onChange={(e) => setMenteeSearch(e.target.value)}
                     placeholder="Search mentee by name or email..."
-                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 font-medium"
+                    className="w-full pl-10 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 font-medium"
                   />
                 </div>
                 <button
@@ -890,7 +886,7 @@ export const MentorMeetTab: React.FC = () => {
 
             <button
               type="submit"
-              disabled={createMentorMeetingMutation.isPending || selectedStudentIds.length === 0}
+              disabled={createMentorMeetingMutation.isPending}
               className="px-5 py-2.5 bg-[#009e86] hover:bg-[#008773] disabled:opacity-40 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer"
             >
               {createMentorMeetingMutation.isPending ? 'Scheduling & Dispatching...' : 'Schedule & Dispatch Email Invites'}
@@ -1078,13 +1074,13 @@ export const MentorMeetTab: React.FC = () => {
                   {/* Search & Select All */}
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
-                      <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <Search size={12} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                       <input
                         type="text"
                         value={editMenteeSearch}
                         onChange={(e) => setEditMenteeSearch(e.target.value)}
                         placeholder="Search assigned mentees..."
-                        className="w-full pl-7 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 font-medium"
+                        className="w-full pl-10 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 font-medium"
                       />
                     </div>
                     <button

@@ -95,19 +95,13 @@ const TopHeader: React.FC<TopHeaderProps> = ({ sidebarOpen, setSidebarOpen }) =>
 
   const handleLogout = () => {
     dispatch(logout());
-    const role = user?.role;
-    // Unified logout routing: Staff goes to /staff/login, everyone else to /login
-    if (role === 'STAFF') {
-      navigate('/staff/login');
-    } else {
-      navigate('/login');
-    }
+    navigate('/login');
   };
 
   const profilePath = user?.role === 'SUPER_ADMIN' ? '/admin/profile'
     : user?.role === 'STAFF' ? '/staff/profile' : '/student/profile';
   const isRoot = user?.role === 'SUPER_ADMIN' &&
-    user?.email?.toLowerCase().trim() === 'hadescore.apex.technologies@gmail.com';
+    ['hadescore.apex.technologies@gmail.com', 'harirajhadescoretech@gmail.com'].includes(user?.email?.toLowerCase().trim() || '');
   const roleLabel   = getDisplayRole(user, isRoot);
   const fullName    = cleanDisplayName(user, branding.title || 'Hadescore');
 
@@ -144,11 +138,11 @@ const TopHeader: React.FC<TopHeaderProps> = ({ sidebarOpen, setSidebarOpen }) =>
       {/* Centre — search */}
       <div className="flex-1 max-w-sm mx-4 hidden lg:block">
         <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             style={{ color: '#9ca3af' }} />
           <input
             type="text" placeholder="Search…"
-            className="w-full h-9 pl-9 pr-4 text-[13px] outline-none transition-all"
+            className="w-full h-9 pl-10 pr-4 text-[13px] outline-none transition-all"
             style={{ background: '#f5f6f8', border: '1px solid #e8eaed', borderRadius: '10px', color: '#1a1d23' }}
             onFocus={e => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.borderColor = '#009e86'; }}
             onBlur={e  => { e.currentTarget.style.background = '#f5f6f8'; e.currentTarget.style.borderColor = '#e8eaed'; }}

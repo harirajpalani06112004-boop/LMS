@@ -29,6 +29,7 @@ const CodeSandboxTab = lazy(() => import('./tabs/CodeSandboxTab'));
 const AITutorDrawer = lazy(() => import('./tabs/AITutorDrawer').then(m => ({ default: m.AITutorDrawer })));
 const StudentMeetingsTab = lazy(() => import('./tabs/StudentMeetingsTab').then(m => ({ default: m.StudentMeetingsTab || m.default })));
 const LiveRecordingsTimelineTab = lazy(() => import('./tabs/LiveRecordingsTimelineTab').then(m => ({ default: m.LiveRecordingsTimelineTab || m.default })));
+const StudentProjectsTab = lazy(() => import('./tabs/StudentProjectsTab').then(m => ({ default: m.StudentProjectsTab })));
 
 // Reusable components
 const StudentProfile = lazy(() => import('../../components/student/StudentProfile'));
@@ -60,6 +61,7 @@ const StudentDashboard: React.FC = () => {
     import('./tabs/LiveRecordingsTimelineTab');
     import('./tabs/CoursePlayer');
     import('./tabs/StudentMeetingsTab');
+    import('./tabs/StudentProjectsTab');
     import('./tabs/AssignmentsTab');
     import('./tabs/CertificatesTab');
     import('./tabs/DiscussionTab');
@@ -76,8 +78,6 @@ const StudentDashboard: React.FC = () => {
   const isLive = 
     studentType === 'LIVE' || 
     studentType === 'LIVE_CLASS' || 
-    Boolean((user as any)?.enrolled_categories?.length) ||
-    Boolean((user as any)?.student_profile?.enrolled_categories?.length) ||
     localStorage.getItem('studentLiveMode') === 'true' ||
     isLiveRoute;
 
@@ -89,12 +89,10 @@ const StudentDashboard: React.FC = () => {
       navigate(`${prefix}/meetings`);
     } else if (path === 'assignments') {
       navigate(`${prefix}/assignments`);
+    } else if (path === 'projects' || path === 'internship') {
+      navigate(`${prefix}/projects`);
     } else if (path === 'certificates') {
-      if (isLive) {
-        navigate('/live-student');
-      } else {
-        navigate('/student/certificates');
-      }
+      navigate(`${prefix}/certificates`);
     } else if (path === 'sandbox' || path === 'ide') {
       navigate(`${prefix}/sandbox`);
     } else if (path === 'forum' || path === 'community') {
@@ -151,21 +149,16 @@ const StudentDashboard: React.FC = () => {
       case '/student/assignments':
       case '/live-student/assignments':
         return <AssignmentsTab />;
+
+      // Capstone Projects & Internship
+      case '/student/projects':
+      case '/live-student/projects':
+        return <StudentProjectsTab isLive={isLive} />;
       
-      // Certificates (Course students)
+      // Certificates (Track isolated: Course track vs Live track)
       case '/student/certificates':
       case '/live-student/certificates':
-        return isLive ? (
-          <DashboardTab 
-            onNavigate={handleNavigate}
-            onOpenCourse={(cId) => {
-              api.get(`courses/list/${cId}/`).then(res => {
-                setActiveCourse(res.data);
-                navigate('/student/courses');
-              });
-            }}
-          />
-        ) : <CertificatesTab />;
+        return <CertificatesTab mode={isLive ? 'LIVE' : 'COURSE'} />;
 
       // Interactive Multi-Language Code Sandbox & IDE
       case '/sandbox':

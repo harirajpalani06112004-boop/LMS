@@ -156,6 +156,7 @@ export const AssignmentsTab: React.FC = () => {
 
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('folder', `assignments/submissions/task_${assignId}`);
 
     setUploadingId(assignId);
     try {

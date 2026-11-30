@@ -237,13 +237,13 @@ export const AuditLogsTab: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {/* Search Input */}
           <div className="relative">
-            <Search size={14} className="absolute left-3 top-3 text-muted-foreground" />
+            <Search size={14} className="absolute left-3.5 top-3 text-muted-foreground pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
               placeholder="Search user, email, action, IP..."
-              className="w-full h-10 pl-9 pr-3 bg-background border border-border rounded-xl text-xs outline-none focus:border-primary/50 transition-all"
+              className="w-full h-10 pl-10 pr-3 bg-background border border-border rounded-xl text-xs outline-none focus:border-primary/50 transition-all"
             />
           </div>
 
@@ -318,7 +318,7 @@ export const AuditLogsTab: React.FC = () => {
       {/* ── AUDIT LOGS TABLE ── */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="min-w-[700px] w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/40 text-muted-foreground uppercase text-[10px] font-extrabold tracking-wider">
                 <th className="py-3 px-4">Timestamp (Date & Time)</th>

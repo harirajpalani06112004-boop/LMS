@@ -53,7 +53,7 @@ export const ImageLightboxModal: React.FC<{
         <button
           type="button"
           onClick={() => downloadFileDirectly('image_attachment.jpg', imageUrl)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#8C6D52] hover:bg-[#73573F] text-white font-bold text-xs transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0052FF] hover:bg-[#0043d9] text-white font-bold text-xs transition-colors cursor-pointer"
           title="Download Image"
         >
           <Download size={14} />
@@ -168,14 +168,14 @@ export const VoiceNotePlayer: React.FC<VoiceNotePlayerProps> = ({ src, durationL
   return (
     <div className={`flex items-center gap-2.5 p-2 px-3 rounded-2xl w-60 sm:w-68 select-none ${
       isMe 
-        ? 'bg-[#E3D6C8]/60 text-[#2C1E14]' 
-        : 'bg-stone-100 text-stone-900 border border-[#E8DFD5]'
+        ? 'bg-[#dbeafe]/80 text-[#0f172a] border border-blue-200/60' 
+        : 'bg-slate-100 text-slate-900 border border-slate-200'
     }`}>
       {/* Play/Pause Button */}
       <button
         type="button"
         onClick={togglePlay}
-        className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 shadow-xs cursor-pointer transition-transform active:scale-95 bg-[#8C6D52] hover:bg-[#73573F] text-white"
+        className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 shadow-xs cursor-pointer transition-transform active:scale-95 bg-[#0052FF] hover:bg-[#0043d9] text-white"
       >
         {isPlaying ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
       </button>
@@ -189,14 +189,14 @@ export const VoiceNotePlayer: React.FC<VoiceNotePlayerProps> = ({ src, durationL
             const clickPos = (e.clientX - rect.left) / rect.width;
             audioRef.current.currentTime = clickPos * duration;
           }}
-          className="h-2 bg-[#D4C3B2]/70 rounded-full overflow-hidden cursor-pointer relative"
+          className="h-2 bg-slate-200 rounded-full overflow-hidden cursor-pointer relative"
         >
           <div 
-            className="h-full transition-all duration-100 bg-[#8C6D52]"
+            className="h-full transition-all duration-100 bg-[#0052FF]"
             style={{ width: `${progress}%` }}
           />
         </div>
-        <div className="flex justify-between items-center text-[10px] text-[#6E5039] font-mono">
+        <div className="flex justify-between items-center text-[10px] text-[#1e293b] font-mono">
           <span>{isPlaying ? formatSec(currentTime) : (durationLabel || formatSec(duration))}</span>
           <button
             type="button"
@@ -285,7 +285,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({ onSendVoic
   const timerFormatted = `${m}:${s < 10 ? '0' : ''}${s}`;
 
   return (
-    <div className="flex items-center justify-between w-full p-2 px-4 rounded-2xl bg-[#F6EFE7] border border-[#DFCDBA] text-[#2C1E14] shadow-xs animate-fade-in">
+    <div className="flex items-center justify-between w-full p-2 px-4 rounded-2xl bg-[#f1f5f9] border border-[#cbd5e1] text-[#0f172a] shadow-xs animate-fade-in">
       <div className="flex items-center gap-3">
         <span className="relative flex h-3 w-3">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
@@ -309,7 +309,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({ onSendVoic
         <button
           type="button"
           onClick={handleFinishAndSend}
-          className="px-4 py-2 rounded-xl bg-[#8C6D52] hover:bg-[#73573F] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+          className="px-4 py-2 rounded-xl bg-[#0052FF] hover:bg-[#0043d9] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
         >
           <Send size={13} />
           <span>Send Voice Note</span>
@@ -349,10 +349,10 @@ export const renderMessageContent = (
       {replyPart && (
         <div className={`p-2 px-3 rounded-lg border-l-4 text-[11px] mb-1 font-medium ${
           isMe 
-            ? 'bg-[#E3D6C8]/60 border-[#8C6D52] text-[#2C1E14]' 
-            : 'bg-stone-100 border-[#8C6D52] text-[#2C1E14]'
+            ? 'bg-[#dbeafe]/70 border-[#0052FF] text-[#0f172a]' 
+            : 'bg-slate-100 border-[#0052FF] text-[#0f172a]'
         }`}>
-          <div className="flex items-center gap-1 font-bold text-[10px] text-[#8C6D52] mb-0.5">
+          <div className="flex items-center gap-1 font-bold text-[10px] text-[#0052FF] mb-0.5">
             <Reply size={10} />
             <span>Quoted Message</span>
           </div>
@@ -361,7 +361,7 @@ export const renderMessageContent = (
       )}
 
       {/* 0. Video Doubt format */}
-      {mainContent.includes('⏱️ [DOUBT @') ? (
+      {mainContent.includes('[DOUBT @') ? (
         (() => {
           const lines = mainContent.split('\n');
           const headerLine = lines[0];
@@ -370,9 +370,9 @@ export const renderMessageContent = (
             <div className="space-y-2">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 text-[11px] font-bold">
                 <Clock size={11} className="text-amber-800" />
-                <span>{headerLine.replace('⏱️', '').trim()}</span>
+                <span>{headerLine.replace('⏱️', '').replace('[DOUBT @', 'Doubt @').replace(']', '').trim()}</span>
               </div>
-              <p className="whitespace-pre-wrap leading-relaxed text-xs sm:text-[13px] font-normal break-words text-[#2C1E14]">
+              <p className="whitespace-pre-wrap leading-relaxed text-xs sm:text-[13px] font-normal break-words text-[#0f172a]">
                 {rest}
               </p>
             </div>
@@ -388,7 +388,7 @@ export const renderMessageContent = (
         (() => {
           const imgUrl = mainContent.replace('[IMAGE]:', '');
           return (
-            <div className="relative group/img rounded-xl overflow-hidden max-w-xs border border-[#DFCDBA] my-1 shadow-2xs">
+            <div className="relative group/img rounded-xl overflow-hidden max-w-xs border border-[#cbd5e1] my-1 shadow-2xs">
               <img 
                 src={imgUrl} 
                 alt="Shared Attachment" 
@@ -413,17 +413,17 @@ export const renderMessageContent = (
           return (
             <div 
               onClick={() => downloadFileDirectly(fileName, fileData)}
-              className="inline-flex items-center gap-2.5 p-2.5 px-3 rounded-xl bg-white/90 hover:bg-white border border-[#DFCDBA] text-[#2C1E14] text-xs font-bold transition-all shadow-2xs cursor-pointer group"
+              className="inline-flex items-center gap-2.5 p-2.5 px-3 rounded-xl bg-white/90 hover:bg-white border border-[#cbd5e1] text-[#0f172a] text-xs font-bold transition-all shadow-2xs cursor-pointer group"
               title="Click to Download File"
             >
-              <div className="w-8 h-8 rounded-lg bg-[#FAF6F0] border border-[#E8DFD5] flex items-center justify-center text-[#8C6D52] group-hover:scale-105 transition-transform">
+              <div className="w-8 h-8 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] flex items-center justify-center text-[#0052FF] group-hover:scale-105 transition-transform">
                 <FileText size={17} />
               </div>
               <div className="flex flex-col text-left pr-2">
-                <span className="truncate max-w-[200px] text-[12px] group-hover:text-[#8C6D52] transition-colors">
+                <span className="truncate max-w-[200px] text-[12px] group-hover:text-[#0052FF] transition-colors">
                   {fileName || 'Attached Document'}
                 </span>
-                <span className="text-[10px] text-[#8C6D52] font-semibold flex items-center gap-1">
+                <span className="text-[10px] text-[#0052FF] font-semibold flex items-center gap-1">
                   <Download size={10} />
                   <span>Click to Download</span>
                 </span>
@@ -432,7 +432,7 @@ export const renderMessageContent = (
           );
         })()
       ) : (
-        <p className="whitespace-pre-wrap leading-relaxed text-xs sm:text-[13px] font-normal break-words text-[#2C1E14]">
+        <p className="whitespace-pre-wrap leading-relaxed text-xs sm:text-[13px] font-normal break-words text-[#0f172a]">
           {mainContent}
         </p>
       )}
@@ -455,7 +455,7 @@ export const WhatsAppDateDivider: React.FC<{ dateStr: string }> = ({ dateStr }) 
 
   return (
     <div className="flex justify-center my-3 select-none">
-      <span className="px-3.5 py-1 rounded-full bg-white/95 shadow-2xs border border-[#EAE2D8] text-[10px] font-black uppercase tracking-wider text-[#6E5039]">
+      <span className="px-3.5 py-1 rounded-full bg-white/95 shadow-2xs border border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-600">
         {label}
       </span>
     </div>
@@ -544,7 +544,7 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
 
       <div className={`group relative flex flex-col mb-2 ${isMe ? 'items-end' : 'items-start'}`}>
         {/* Floating Action Menu on hover */}
-        <div className={`absolute top-0 z-20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white border border-[#EAE2D8] rounded-full shadow-md px-1.5 py-0.5 ${
+        <div className={`absolute top-0 z-20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white border border-slate-200 rounded-full shadow-md px-1.5 py-0.5 ${
           isMe ? 'right-0 -translate-y-6' : 'left-0 -translate-y-6'
         }`}>
           {/* Emoji reaction button */}
@@ -553,7 +553,7 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
               <button
                 type="button"
                 onClick={() => setShowReactionPicker(!showReactionPicker)}
-                className="p-1 text-stone-500 hover:text-amber-700 rounded-full hover:bg-stone-100 transition-colors cursor-pointer"
+                className="p-1 text-slate-500 hover:text-amber-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
                 title="React"
               >
                 <Smile size={13} />
@@ -562,7 +562,7 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
               {/* Quick Emoji Picker Bar */}
               {showReactionPicker && (
                 <div 
-                  className="absolute bottom-full left-0 mb-1 z-30 flex items-center gap-1 bg-white border border-[#EAE2D8] rounded-full p-1 shadow-lg animate-scale-in"
+                  className="absolute bottom-full left-0 mb-1 z-30 flex items-center gap-1 bg-white border border-slate-200 rounded-full p-1 shadow-lg animate-scale-in"
                   onMouseLeave={() => setShowReactionPicker(false)}
                 >
                   {QUICK_EMOJIS.map((emoji) => (
@@ -573,7 +573,7 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
                         onReact(id, emoji);
                         setShowReactionPicker(false);
                       }}
-                      className="hover:scale-125 transition-transform text-base p-1 rounded-full hover:bg-stone-100 cursor-pointer"
+                      className="hover:scale-125 transition-transform text-base p-1 rounded-full hover:bg-slate-100 cursor-pointer"
                     >
                       {emoji}
                     </button>
@@ -588,7 +588,7 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
             <button
               type="button"
               onClick={() => onReply(displaySenderName, cleanText)}
-              className="p-1 text-stone-500 hover:text-[#8C6D52] rounded-full hover:bg-stone-100 transition-colors cursor-pointer"
+              className="p-1 text-slate-500 hover:text-[#0052FF] rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
               title="Reply"
             >
               <Reply size={13} />
@@ -599,7 +599,7 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
           <button
             type="button"
             onClick={handleCopy}
-            className="p-1 text-stone-500 hover:text-[#8C6D52] rounded-full hover:bg-stone-100 transition-colors cursor-pointer"
+            className="p-1 text-slate-500 hover:text-[#0052FF] rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
             title="Copy Text"
           >
             <Copy size={12} />
@@ -610,7 +610,7 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
             <button
               type="button"
               onClick={() => onEdit(id, cleanText)}
-              className="p-1 text-stone-500 hover:text-indigo-600 rounded-full hover:bg-stone-100 transition-colors cursor-pointer"
+              className="p-1 text-slate-500 hover:text-[#0052FF] rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
               title="Edit Message"
             >
               <Edit2 size={12} />
@@ -622,7 +622,7 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
             <button
               type="button"
               onClick={() => onDelete(id)}
-              className="p-1 text-stone-500 hover:text-rose-600 rounded-full hover:bg-stone-100 transition-colors cursor-pointer"
+              className="p-1 text-slate-500 hover:text-rose-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
               title="Delete Message"
             >
               <Trash2 size={12} />
@@ -630,35 +630,35 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
           )}
         </div>
 
-        {/* Message Bubble (Light Brown Palette) */}
+        {/* Message Bubble (LMS Modern Theme - Ice Blue & Crisp White) */}
         <div 
           className={`relative max-w-[88%] sm:max-w-[78%] md:max-w-[68%] px-3.5 py-2.5 rounded-2xl shadow-2xs transition-all ${
             isBot
-              ? 'bg-[#FAF6F0] border border-[#DFCDBA] text-[#2C1E14] rounded-tl-none'
+              ? 'bg-[#f8fafc] border border-slate-200 text-[#0f172a] rounded-tl-none shadow-2xs'
               : isMe
-              ? 'bg-[#EFE8DE] text-[#2C1E14] border border-[#DDD0C0] rounded-tr-none'
-              : 'bg-white text-[#2C1E14] border border-[#EAE2D8] rounded-tl-none'
+              ? 'bg-[#eff6ff] text-[#0f172a] border border-[#bfdbfe] rounded-tr-none shadow-xs'
+              : 'bg-white text-[#0f172a] border border-slate-200/90 rounded-tl-none shadow-2xs'
           }`}
         >
           {/* Sender Name & Role */}
           <div className="flex items-center gap-1.5 mb-1 select-none">
             {isBot ? (
-              <span className="flex items-center gap-1.5 text-[11px] font-black text-[#8C6D52]">
-                <ShieldCheck size={14} className="text-[#8C6D52]" />
+              <span className="flex items-center gap-1.5 text-[11px] font-black text-[#0052FF]">
+                <ShieldCheck size={14} className="text-[#0052FF]" />
                 <span>Mentor Support</span>
-                <span className="px-1.5 py-0.2 rounded-md bg-[#8C6D52]/15 text-[#6E5039] text-[9px] font-bold">
+                <span className="px-1.5 py-0.2 rounded-md bg-[#0052FF]/15 text-[#1e293b] text-[9px] font-bold">
                   Automated
                 </span>
               </span>
             ) : (
               <>
                 <span className={`text-[11px] font-extrabold ${
-                  isMe ? 'text-[#6E5039]' : isPrivilegedStaff ? 'text-[#8C6D52]' : 'text-blue-800'
+                  isMe ? 'text-[#1e293b]' : isPrivilegedStaff ? 'text-[#0052FF]' : 'text-blue-800'
                 }`}>
                   {displaySenderName}
                 </span>
                 {isPrivilegedStaff && (
-                  <span className="px-1.5 py-0.2 rounded-md bg-[#8C6D52] text-white text-[9px] font-bold tracking-wide">
+                  <span className="px-1.5 py-0.2 rounded-md bg-[#0052FF] text-white text-[9px] font-bold tracking-wide">
                     Mentor
                   </span>
                 )}
@@ -667,12 +667,12 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
           </div>
 
           {/* Body Content */}
-          <div className="text-[#2C1E14]">
+          <div className="text-[#0f172a]">
             {renderMessageContent(content, isMe, (url) => setActiveLightboxImg(url))}
           </div>
 
           {/* Footer: Time + Edited Indicator + Ticks */}
-          <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-[#8C6D52]/80 font-mono select-none">
+          <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-[#0052FF]/80 font-mono select-none">
             {isEdited && (
               <span className="text-[9px] italic text-stone-400 mr-0.5">(edited)</span>
             )}
@@ -689,7 +689,7 @@ export const WhatsAppMessageBubble: React.FC<WhatsAppMessageBubbleProps> = ({
 
           {/* Emoji Reactions Pill at bottom right */}
           {reactions && Object.keys(reactions).length > 0 && (
-            <div className="absolute -bottom-2.5 right-2 flex items-center gap-0.5 bg-white border border-[#DFCDBA] rounded-full px-1.5 py-0.5 shadow-2xs text-[11px]">
+            <div className="absolute -bottom-2.5 right-2 flex items-center gap-0.5 bg-white border border-[#cbd5e1] rounded-full px-1.5 py-0.5 shadow-2xs text-[11px]">
               {Object.entries(reactions).map(([emoji, userIds]) => (
                 <span 
                   key={emoji}
@@ -716,9 +716,9 @@ export const WhatsAppReplyBar: React.FC<{
   text: string;
   onCancel: () => void;
 }> = ({ sender, text, onCancel }) => (
-  <div className="flex items-center justify-between p-2.5 px-3.5 bg-[#FAF6F0] border-l-4 border-[#8C6D52] rounded-xl mb-2 text-xs shadow-2xs animate-fade-in select-none">
+  <div className="flex items-center justify-between p-2.5 px-3.5 bg-[#f8fafc] border-l-4 border-[#0052FF] rounded-xl mb-2 text-xs shadow-2xs animate-fade-in select-none">
     <div className="min-w-0 pr-2">
-      <div className="flex items-center gap-1.5 font-bold text-[#8C6D52] text-[11px]">
+      <div className="flex items-center gap-1.5 font-bold text-[#0052FF] text-[11px]">
         <Reply size={12} />
         <span>Replying to {sender}</span>
       </div>
@@ -738,8 +738,8 @@ export const WhatsAppReplyBar: React.FC<{
 export const WhatsAppEditBar: React.FC<{
   onCancel: () => void;
 }> = ({ onCancel }) => (
-  <div className="flex items-center justify-between p-2 px-3.5 bg-[#F6EFE7] border-l-4 border-[#8C6D52] rounded-xl mb-2 text-xs shadow-2xs animate-fade-in select-none">
-    <div className="flex items-center gap-1.5 font-bold text-[#8C6D52] text-[11px]">
+  <div className="flex items-center justify-between p-2 px-3.5 bg-[#f1f5f9] border-l-4 border-[#0052FF] rounded-xl mb-2 text-xs shadow-2xs animate-fade-in select-none">
+    <div className="flex items-center gap-1.5 font-bold text-[#0052FF] text-[11px]">
       <Edit2 size={12} />
       <span>Editing message</span>
     </div>

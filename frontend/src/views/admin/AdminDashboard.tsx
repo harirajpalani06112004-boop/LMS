@@ -45,6 +45,7 @@ const AdminManagerTab = lazy(() => import('./tabs/AdminAccountsTab').then(m => (
 const CodeSandboxTab = lazy(() => import('../student/tabs/CodeSandboxTab').then(m => ({ default: m.CodeSandboxTab || m.default })));
 const MeetTab = lazy(() => import('./tabs/MeetTab').then(m => ({ default: m.MeetTab || m.default })));
 const LiveRecordingsTab = lazy(() => import('./tabs/LiveRecordingsTab').then(m => ({ default: m.LiveRecordingsTab || m.default })));
+const AdminProjectsTab = lazy(() => import('./tabs/AdminProjectsTab').then(m => ({ default: m.AdminProjectsTab })));
 
 const DashboardTabWrapper: React.FC = () => {
   const navigate = useNavigate();
@@ -64,11 +65,22 @@ const DashboardTabWrapper: React.FC = () => {
 
 const RootSettingsGuard: React.FC = () => {
   const { user } = useSelector((state: RootState) => state.auth);
-  const isRoot = user?.role === 'SUPER_ADMIN' && user?.email?.toLowerCase().trim() === 'hadescore.apex.technologies@gmail.com';
+  const isRoot = user?.role === 'SUPER_ADMIN' && 
+    ['hadescore.apex.technologies@gmail.com', 'harirajhadescoretech@gmail.com'].includes(user?.email?.toLowerCase().trim() || '');
   if (!isRoot) {
     return <Navigate to="/admin" replace />;
   }
   return <SystemSettingsTab />;
+};
+
+const RootAdminManagerGuard: React.FC = () => {
+  const { user } = useSelector((state: RootState) => state.auth);
+  const isRoot = user?.role === 'SUPER_ADMIN' && 
+    ['hadescore.apex.technologies@gmail.com', 'harirajhadescoretech@gmail.com'].includes(user?.email?.toLowerCase().trim() || '');
+  if (!isRoot) {
+    return <Navigate to="/admin" replace />;
+  }
+  return <AdminManagerTab />;
 };
 
 const RootRedirect: React.FC = () => {
@@ -127,13 +139,14 @@ const AdminDashboard: React.FC = () => {
           <Route path="course/meet" element={<MeetTab mode="COURSE" />} />
           <Route path="course/quizzes" element={<QuizTab />} />
           <Route path="course/assignments" element={<AssignmentTab />} />
-          <Route path="course/certificates" element={<CertificateTab />} />
+          <Route path="course/projects" element={<AdminProjectsTab mode="COURSE" />} />
+          <Route path="course/certificates" element={<CertificateTab mode="COURSE" />} />
           <Route path="course/forum" element={<DiscussionTab type="COURSE" />} />
           <Route path="course/reports" element={<ReportsTab mode="COURSE" />} />
           <Route path="course/audit-logs" element={<AuditLogsTab />} />
           <Route path="course/email-templates" element={<EmailTemplatesTab />} />
           <Route path="course/notifications" element={<Navigate to="/admin/course/students" replace />} />
-          <Route path="course/admin-manager" element={<AdminManagerTab />} />
+          <Route path="course/admin-manager" element={<RootAdminManagerGuard />} />
           <Route path="course/sandbox" element={<CodeSandboxTab />} />
           <Route path="course/settings" element={<RootSettingsGuard />} />
 
@@ -147,6 +160,8 @@ const AdminDashboard: React.FC = () => {
           <Route path="live/meet" element={<MeetTab mode="LIVE" />} />
           <Route path="live/recordings" element={<LiveRecordingsTab isAdmin={true} />} />
           <Route path="live/assignments" element={<LiveAssignmentsTab />} />
+          <Route path="live/projects" element={<AdminProjectsTab mode="LIVE" />} />
+          <Route path="live/certificates" element={<CertificateTab mode="LIVE" />} />
           <Route path="live/attendance" element={<AttendanceTab type="LIVE" />} />
           <Route path="live/mentor-assignments" element={<MentorAssignmentsTab />} />
           <Route path="live/forum" element={<DiscussionTab type="LIVE" />} />

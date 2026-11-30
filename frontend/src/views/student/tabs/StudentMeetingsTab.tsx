@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -30,7 +30,9 @@ export const StudentMeetingsTab: React.FC = () => {
   const isLive =
     (user as any)?.student_type === 'LIVE' ||
     (user as any)?.student_type === 'LIVE_CLASS' ||
+    location.pathname.startsWith('/live-student') ||
     location.pathname.startsWith('/live');
+  const targetMode = isLive ? 'LIVE' : 'COURSE';
 
   const formatMentorDisplay = (name?: string, mentor?: string) => {
     let chosen = mentor || name || 'Hadescore Team';
@@ -46,15 +48,22 @@ export const StudentMeetingsTab: React.FC = () => {
   };
 
   const { data: meetings = [], isLoading } = useQuery<StudentMeetingItem[]>({
-    queryKey: ['student-meetings-list'],
+    queryKey: ['student-meetings-list', targetMode],
     queryFn: async () => {
-      const res = await api.get('meet/student/meetings/');
-      return res.data;
+      const res = await api.get('meet/student/meetings/', {
+        params: { mode: targetMode }
+      });
+      return res.data || [];
     },
     refetchInterval: 8000,
   });
 
-  const now = Date.now();
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Meetings stay strictly in LIVE until the scheduled end time has genuinely passed
   const liveMeetings = meetings.filter((m) => {
@@ -83,9 +92,9 @@ export const StudentMeetingsTab: React.FC = () => {
   return (
     <div className="space-y-6 select-none font-sans text-slate-800">
       {/* ── HEADER ── */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="p-4 sm:p-6 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white/92 backdrop-blur-xl border border-white/95 shadow-[0_8px_24px_-4px_rgba(20,60,140,0.06)]">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs flex-shrink-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-white flex items-center justify-center shadow-xs flex-shrink-0 bg-[#0052FF]">
             <Video size={18} strokeWidth={2} />
           </div>
           <div>
@@ -101,7 +110,7 @@ export const StudentMeetingsTab: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[10px] sm:text-xs font-bold text-slate-500 bg-slate-100 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200">
+          <span className="text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-xl border text-blue-900 bg-blue-50 border-blue-200">
             Authorized Access Only
           </span>
         </div>
@@ -163,7 +172,7 @@ export const StudentMeetingsTab: React.FC = () => {
       )}
 
       {/* ── UPCOMING SCHEDULED SESSIONS ── */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200/90 space-y-4">
+      <div className="p-6 rounded-2xl space-y-4 bg-white/92 backdrop-blur-xl border border-white/95 shadow-[0_8px_24px_-4px_rgba(20,60,140,0.06)]">
         <div className="border-b border-slate-200 pb-3 flex justify-between items-center">
           <div>
             <h3 className="text-base font-bold text-slate-900">Upcoming Scheduled Meetings</h3>
@@ -256,8 +265,8 @@ export const StudentMeetingsTab: React.FC = () => {
           <p className="text-xs text-slate-500">Record of past video sessions you attended</p>
         </div>
 
-        <div className="overflow-x-auto -mx-6 sm:mx-0">
-          <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto w-full">
+          <table className="min-w-[550px] w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
               <tr>
                 <th className="py-3 px-3 sm:px-4 whitespace-nowrap">Meeting ID</th>

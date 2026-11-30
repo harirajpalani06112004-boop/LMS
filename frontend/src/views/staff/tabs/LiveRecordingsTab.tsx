@@ -19,11 +19,7 @@ import UniversalVideoPlayer from '../../../components/UniversalVideoPlayer';
 
 const resolveMediaUrl = (url?: string | null): string => {
   if (!url) return '';
-  const trimmed = url.trim();
-  if (trimmed.includes('.r2.dev/')) {
-    return '/' + trimmed.split('.r2.dev/')[1];
-  }
-  return trimmed;
+  return url.trim();
 };
 
 interface StudentInfo {
@@ -358,13 +354,13 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
       {/* ── FILTER & SEARCH BAR ── */}
       <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div className="relative flex-1 w-full sm:max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={14} />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={isAdmin ? "Search by session, topic, or staff mentor name..." : "Search by session title or topic..."}
-            className="w-full h-10 pl-9 pr-4 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border text-xs text-slate-900 dark:text-foreground outline-none focus:border-[#009e86]"
+            className="w-full h-10 pl-10 pr-4 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border text-xs text-slate-900 dark:text-foreground outline-none focus:border-[#009e86]"
           />
         </div>
 
@@ -649,6 +645,9 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                     onChange={(url) => setRecordingUrl(url)}
                     accept="video/*"
                     maxSizeMB={1024}
+                    cohortName="live_classes"
+                    sessionTitle={title || `session_${sessionDate}`}
+                    folder="live_recordings"
                     label="Upload Replay Video (.mp4, .mov, .webm up to 1GB)"
                     helperText="Drag & drop class recording here, or click to browse"
                   />
@@ -664,6 +663,9 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                     onChange={(url) => setNotesUrl(url)}
                     accept=".pdf,.ppt,.pptx,.zip"
                     maxSizeMB={50}
+                    cohortName="live_classes"
+                    sessionTitle={title || `session_${sessionDate}`}
+                    folder="live_recordings"
                     label="Upload Notes PDF / PPT"
                     helperText="Drag & drop presentation slides or reference PDF"
                   />

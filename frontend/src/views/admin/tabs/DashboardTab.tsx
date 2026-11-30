@@ -179,9 +179,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, liveMode
       ]
     : [
         { label: 'Categories', value: stats?.total_categories ?? 0, icon: Layers },
+        { label: 'Videos', value: stats?.total_videos ?? 0, icon: Video },
         { label: 'Quizzes', value: stats?.total_quizzes ?? 0, icon: FileCheck },
         { label: 'Assignments', value: stats?.total_assignments ?? 0, icon: FileCheck },
-        { label: 'Staff', value: stats?.total_staff ?? 0, icon: Users },
         { label: 'Certificates', value: stats?.certificates_issued ?? 0, icon: Award },
       ];
 

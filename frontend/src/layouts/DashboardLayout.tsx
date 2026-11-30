@@ -23,8 +23,6 @@ const DashboardLayout: React.FC = () => {
   const isLiveStudent = isStudent && (
     studentType === 'LIVE' || 
     studentType === 'LIVE_CLASS' || 
-    Boolean((user as any)?.enrolled_categories?.length) ||
-    Boolean((user as any)?.student_profile?.enrolled_categories?.length) ||
     (typeof window !== 'undefined' && localStorage.getItem('studentLiveMode') === 'true') ||
     isLiveRoute
   );
@@ -63,13 +61,11 @@ const DashboardLayout: React.FC = () => {
 
   return (
     <div className={`min-h-screen overflow-x-clip relative ${
-      isLiveStudent
-        ? 'student-live-sunrise-bg'
-        : isStudent 
-          ? 'student-ambient-bg' 
-          : isStaff 
-            ? 'staff-live-ambient-bg' 
-            : 'admin-ambient-bg'
+      isStudent 
+        ? 'student-ambient-bg' 
+        : isStaff 
+          ? 'staff-live-ambient-bg' 
+          : 'admin-ambient-bg'
     }`}>
 
       {/* Staff & Admin Modern Floating 4-Corner Curved Glass Sidebar */}
@@ -80,18 +76,6 @@ const DashboardLayout: React.FC = () => {
           isCollapsed={isCollapsed}
           setIsCollapsed={toggleCollapsed}
         />
-      )}
-
-      {/* Mobile Floating Button */}
-      {!isStudent && !sidebarOpen && (
-        <button
-          onClick={() => setSidebarOpen(true)}
-          className="fixed top-4 left-4 z-30 md:hidden p-2 rounded-xl shadow-sm transition-all cursor-pointer"
-          style={{ background: '#fff', border: '1px solid #e4e6ea', color: '#374151' }}
-          title="Open Menu"
-        >
-          <Menu size={18} />
-        </button>
       )}
 
       {/* Main Content Area */}
@@ -105,10 +89,12 @@ const DashboardLayout: React.FC = () => {
         {isStudent ? (
           <div className="w-full flex-1 flex flex-col bg-transparent">
             <StudentCyberHeader />
+            {/* Height spacer for fixed top navbar */}
+            <div className="h-16 sm:h-[72px] shrink-0" aria-hidden="true" />
             <LiveClassReminderBanner />
-            <div className="flex-1 w-full flex items-start px-3 sm:px-6 lg:px-8 py-2">
+            <div className="flex-1 w-full flex items-start px-2 sm:px-6 lg:px-8 pt-6 sm:pt-9 pb-8">
               <StudentVerticalDock />
-              <main className="flex-1 min-w-0 pb-24 sm:pb-6 sm:pl-16 lg:pl-20">
+              <main className="flex-1 min-w-0 pb-24 sm:pb-6 sm:pl-16 lg:pl-20 max-w-full overflow-x-hidden">
                 <Outlet />
               </main>
             </div>
@@ -116,14 +102,14 @@ const DashboardLayout: React.FC = () => {
         ) : (
           <div className="w-full flex-1 flex flex-col min-w-0">
             {/* Top Action Header Bar for Admin / Staff with Sleek Minimalist Notification Button */}
-            <header className="w-full px-6 sm:px-8 py-2 flex items-center justify-between bg-transparent border-0 sticky top-0 z-20 pointer-events-none select-none">
+            <header className="w-full px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between bg-white/80 md:bg-transparent backdrop-blur-md md:backdrop-blur-none border-b border-stone-200/60 md:border-0 sticky top-0 z-20 select-none">
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setSidebarOpen(true)}
-                  className="md:hidden p-1.5 rounded-lg bg-white/90 border border-stone-200 text-stone-700 hover:text-stone-900 transition-colors pointer-events-auto shadow-2xs cursor-pointer"
+                  className="md:hidden p-2 rounded-xl bg-white border border-stone-200 text-stone-700 hover:text-stone-900 transition-colors pointer-events-auto shadow-xs cursor-pointer flex items-center justify-center"
                   title="Open Sidebar"
                 >
-                  <Menu size={15} />
+                  <Menu size={17} />
                 </button>
                 {isStaff && (
                   <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[#006b5b] text-[10px] font-extrabold uppercase tracking-wider shadow-2xs pointer-events-auto">
@@ -141,10 +127,10 @@ const DashboardLayout: React.FC = () => {
                     customTrigger={(unreadCount, toggleOpen) => (
                       <button
                         onClick={toggleOpen}
-                        className="relative w-7 h-7 rounded-full bg-white/95 border border-stone-200/90 flex items-center justify-center text-stone-700 hover:text-stone-900 hover:bg-stone-50 transition-all cursor-pointer shadow-2xs"
+                        className="relative w-8 h-8 rounded-full bg-white border border-stone-200/90 flex items-center justify-center text-stone-700 hover:text-stone-900 hover:bg-stone-50 transition-all cursor-pointer shadow-xs"
                         title="Notifications"
                       >
-                        <Bell size={13} />
+                        <Bell size={14} />
                         {unreadCount > 0 && (
                           <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-slate-900 text-white text-[8px] font-black flex items-center justify-center shadow-xs border-2 border-white">
                             {unreadCount > 99 ? '99+' : unreadCount}
@@ -157,7 +143,7 @@ const DashboardLayout: React.FC = () => {
               </div>
             </header>
 
-            <main className="flex-1 w-full px-6 sm:px-8 py-6">
+            <main className="flex-1 w-full px-3 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-full overflow-x-hidden">
               <Outlet />
             </main>
           </div>

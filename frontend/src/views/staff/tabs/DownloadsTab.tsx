@@ -48,6 +48,7 @@ export const DownloadsTab: React.FC = () => {
 
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('folder', 'resources/downloads');
 
     setUploading(true);
     try {

@@ -15,8 +15,12 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('should return API status object', () => {
+      expect(appController.getHello()).toEqual({
+        status: 'ok',
+        name: 'Hadescore LMS API',
+        version: '2.0.0',
+      });
     });
   });
 });

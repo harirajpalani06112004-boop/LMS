@@ -67,7 +67,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ events }) => {
 
   return (
     <div className="w-full grid gap-4 lg:grid-cols-12 animate-fade-in text-xs select-none">
-      {/* 🗓️ Left Column - Calendar Layout (7 cols) */}
+      {/* Left Column - Calendar Layout (7 cols) */}
       <div className="lg:col-span-7 p-5 rounded-3xl bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] space-y-4 text-stone-900">
         {/* Navigation header */}
         <div className="flex items-center justify-between border-b border-stone-200/60 pb-3">
@@ -157,7 +157,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ events }) => {
         </div>
       </div>
 
-      {/* 🗓️ Right Column - Selected Day details (5 cols) */}
+      {/* Right Column - Selected Day details (5 cols) */}
       <div className="lg:col-span-5 p-5 rounded-3xl bg-white/75 backdrop-blur-2xl border-[1.5px] border-white/90 shadow-[0_8px_20px_-4px_rgba(120,105,90,0.06),inset_0_1px_1px_rgba(255,255,255,1)] space-y-3 text-stone-900 flex flex-col">
         <h3 className="text-xs font-black border-b border-stone-200/60 pb-2.5 text-stone-900 flex items-center justify-between">
           <span>{selectedDate ? `Schedule: ${formatDisplayDate(selectedDate.toISOString())}` : 'Select a Date'}</span>

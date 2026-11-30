@@ -102,38 +102,39 @@ export class MeetService implements OnModuleInit {
     const course = await this.courseRepo.findOne({ where: { id: dto.course_id } });
     if (!course) throw new NotFoundException('Course not found');
 
-    if (!dto.student_ids || dto.student_ids.length === 0) {
-      throw new BadRequestException('At least one enrolled student must be selected.');
-    }
+    const studentIds = Array.isArray(dto.student_ids) ? dto.student_ids : [];
+    let students: User[] = [];
 
-    // Verify all selected students are genuinely enrolled in this course
-    const enrollments = await this.studentCourseRepo.find({
-      where: {
-        course_id: dto.course_id,
-        student_id: In(dto.student_ids),
-      },
-      relations: { student: true } as any,
-    });
+    if (studentIds.length > 0) {
+      // Verify all selected students are genuinely enrolled in this course
+      const enrollments = await this.studentCourseRepo.find({
+        where: {
+          course_id: dto.course_id,
+          student_id: In(studentIds),
+        },
+        relations: { student: true } as any,
+      });
 
-    const validStudentIds = new Set(enrollments.map((e) => e.student_id).filter(Boolean));
-    const unauthorizedIds = dto.student_ids.filter((id) => !validStudentIds.has(id));
+      const validStudentIds = new Set(enrollments.map((e) => e.student_id).filter(Boolean));
+      const unauthorizedIds = studentIds.filter((id) => !validStudentIds.has(id));
 
-    if (unauthorizedIds.length > 0) {
-      for (const unauthId of unauthorizedIds) {
-        try {
-          const autoEnr = this.studentCourseRepo.create({
-            course_id: dto.course_id,
-            student_id: unauthId,
-            enrolled_at: new Date(),
-          });
-          await this.studentCourseRepo.save(autoEnr);
-        } catch {}
+      if (unauthorizedIds.length > 0) {
+        for (const unauthId of unauthorizedIds) {
+          try {
+            const autoEnr = this.studentCourseRepo.create({
+              course_id: dto.course_id,
+              student_id: unauthId,
+              enrolled_at: new Date(),
+            });
+            await this.studentCourseRepo.save(autoEnr);
+          } catch {}
+        }
       }
-    }
 
-    const students = await this.userRepo.find({
-      where: { id: In(dto.student_ids), is_active: true },
-    });
+      students = await this.userRepo.find({
+        where: { id: In(studentIds), is_active: true },
+      });
+    }
 
     const meetingId = this.generateMeetingId();
     const secureRoomId = randomUUID();
@@ -222,7 +223,9 @@ export class MeetService implements OnModuleInit {
       title: savedSession.title,
       scheduled_start_at: savedSession.scheduled_start_at,
       participants_count: students.length,
-      message: `Course Live meeting created. Email invitations queued for ${students.length} students.`,
+      message: students.length > 0
+        ? `Course Live meeting created. Email invitations queued for ${students.length} students.`
+        : 'Course Live meeting created as an open session.',
     };
   }
 
@@ -234,16 +237,17 @@ export class MeetService implements OnModuleInit {
       throw new ForbiddenException('Only Super Admin can access this operation.');
     }
 
-    if (!dto.student_ids || dto.student_ids.length === 0) {
-      throw new BadRequestException('Please select at least one student.');
-    }
+    const studentIds = Array.isArray(dto.student_ids) ? dto.student_ids : [];
+    let students: User[] = [];
 
-    const students = await this.userRepo.find({
-      where: { id: In(dto.student_ids), is_active: true },
-    });
+    if (studentIds.length > 0) {
+      students = await this.userRepo.find({
+        where: { id: In(studentIds), is_active: true },
+      });
 
-    if (students.length !== dto.student_ids.length) {
-      throw new BadRequestException('One or more selected students do not exist or are inactive.');
+      if (students.length !== studentIds.length) {
+        throw new BadRequestException('One or more selected students do not exist or are inactive.');
+      }
     }
 
     let mentor: User | null = null;
@@ -373,7 +377,9 @@ export class MeetService implements OnModuleInit {
       title: savedSession.title,
       scheduled_start_at: savedSession.scheduled_start_at,
       participants_count: students.length,
-      message: `Student Live session scheduled. Invitations sent to ${students.length} students.`,
+      message: students.length > 0
+        ? `Student Live session scheduled. Invitations sent to ${students.length} students.`
+        : 'Live session scheduled as an open meeting.',
     };
   }
 
@@ -385,32 +391,33 @@ export class MeetService implements OnModuleInit {
       throw new ForbiddenException('Only Staff/Mentors can create mentoring sessions.');
     }
 
-    if (!dto.student_ids || dto.student_ids.length === 0) {
-      throw new BadRequestException('Please select at least one assigned student.');
-    }
+    const studentIds = Array.isArray(dto.student_ids) ? dto.student_ids : [];
+    let students: User[] = [];
 
-    // Verify authorized student scope: students must be assigned to THIS mentor
-    if (mentorUser.role === 'STAFF') {
-      const assignedProfiles = await this.studentProfileRepo.find({
-        where: {
-          mentor_id: mentorUser.id,
-          user_id: In(dto.student_ids),
-        },
-      });
+    if (studentIds.length > 0) {
+      // Verify authorized student scope: students must be assigned to THIS mentor
+      if (mentorUser.role === 'STAFF') {
+        const assignedProfiles = await this.studentProfileRepo.find({
+          where: {
+            mentor_id: mentorUser.id,
+            user_id: In(studentIds),
+          },
+        });
 
-      const assignedStudentIds = new Set(assignedProfiles.map((p) => p.user_id));
-      const unauthorized = dto.student_ids.filter((id) => !assignedStudentIds.has(id));
+        const assignedStudentIds = new Set(assignedProfiles.map((p) => p.user_id));
+        const unauthorized = studentIds.filter((id) => !assignedStudentIds.has(id));
 
-      if (unauthorized.length > 0) {
-        throw new ForbiddenException(
-          `Unauthorized: You can only schedule sessions for students assigned to you. Unauthorized IDs: [${unauthorized.join(', ')}]`,
-        );
+        if (unauthorized.length > 0) {
+          throw new ForbiddenException(
+            `Unauthorized: You can only schedule sessions for students assigned to you. Unauthorized IDs: [${unauthorized.join(', ')}]`,
+          );
+        }
       }
-    }
 
-    const students = await this.userRepo.find({
-      where: { id: In(dto.student_ids), is_active: true },
-    });
+      students = await this.userRepo.find({
+        where: { id: In(studentIds), is_active: true },
+      });
+    }
 
     const meetingId = this.generateMeetingId();
     const secureRoomId = randomUUID();
@@ -436,7 +443,10 @@ export class MeetService implements OnModuleInit {
         secure_room_id: secureRoomId,
         title: dto.title.trim(),
         description: dto.description?.trim(),
-        meeting_type: dto.meeting_type || 'LIVE_CLASS',
+        meeting_type: dto.meeting_type === 'LIVE_CLASS' || dto.meeting_type === 'MENTOR_GROUP' || dto.meeting_type === 'MENTOR_DOUBT'
+          ? dto.meeting_type
+          : (dto.student_ids && dto.student_ids.length > 1 ? 'MENTOR_GROUP' : 'MENTOR_DOUBT'),
+        course_id: undefined, // Staff sessions strictly have no course_id (Live Mode only)
         organizer_id: mentorUser.id,
         assigned_mentor_id: mentorUser.id,
         scheduled_start_at: schedStart,
@@ -598,9 +608,9 @@ export class MeetService implements OnModuleInit {
       } catch {}
     }
 
-    // Only log attendance for actual STUDENTS (Admins & Staff/Mentors are hosts, not attendees)
+    // Log join attendance for participants entering the room
     let savedAttendance: any = null;
-    if (user.role?.toUpperCase() === 'STUDENT' || user.role === 'student') {
+    if (user && user.id) {
       try {
         const attendance = this.attendanceRepo.create({
           session_id: session.id,
@@ -938,11 +948,17 @@ export class MeetService implements OnModuleInit {
         );
       }
 
-      // Update session meeting_type accordingly
-      if (validStudents.length > 1) {
-        session.meeting_type = 'MENTOR_GROUP';
+      // Update session meeting_type accordingly - strictly preserving mode isolation
+      const isCourseMode =
+        dto.mode === 'COURSE' ||
+        session.meeting_type === 'COURSE_LIVE' ||
+        session.meeting_type === 'COURSE_DOUBT' ||
+        Boolean(session.course_id);
+
+      if (isCourseMode) {
+        session.meeting_type = 'COURSE_LIVE';
       } else {
-        session.meeting_type = 'MENTOR_DOUBT';
+        session.meeting_type = validStudents.length > 1 ? 'MENTOR_GROUP' : 'MENTOR_DOUBT';
       }
     }
 
@@ -1113,14 +1129,20 @@ export class MeetService implements OnModuleInit {
   }
 
   async listMentorMeetings(mentorUser: User) {
-    const sessions = await this.sessionRepo.find({
-      where: [
-        { organizer_id: mentorUser.id },
-        { assigned_mentor_id: mentorUser.id },
-      ],
-      relations: { course: true, organizer: true, assigned_mentor: true, recordings: true, participants: { user: true } } as any,
-      order: { scheduled_start_at: 'DESC' },
-    });
+    // Strictly Live Mode: Staff/Mentors only see Live Classes and Mentoring Sessions, NEVER Course Doubt Sessions
+    const sessions = await this.sessionRepo
+      .createQueryBuilder('s')
+      .leftJoinAndSelect('s.course', 'c')
+      .leftJoinAndSelect('s.organizer', 'o')
+      .leftJoinAndSelect('s.assigned_mentor', 'm')
+      .leftJoinAndSelect('s.recordings', 'rec')
+      .leftJoinAndSelect('s.participants', 'p')
+      .leftJoinAndSelect('p.user', 'pu')
+      .where('(s.organizer_id = :userId OR s.assigned_mentor_id = :userId)', { userId: mentorUser.id })
+      .andWhere("s.meeting_type IN ('LIVE_CLASS', 'LIVE_MODE', 'MENTOR_DOUBT', 'MENTOR_GROUP', 'STUDENT_LIVE')")
+      .andWhere("s.meeting_type NOT IN ('COURSE_LIVE', 'COURSE_DOUBT')")
+      .orderBy('s.scheduled_start_at', 'DESC')
+      .getMany();
 
     return sessions.map((s) => {
       const startMs = s.scheduled_start_at ? new Date(s.scheduled_start_at).getTime() : 0;
@@ -1175,7 +1197,7 @@ export class MeetService implements OnModuleInit {
     });
   }
 
-  async listStudentMeetings(studentUser: User) {
+  async listStudentMeetings(studentUser: User, requestedMode?: string) {
     const now = new Date();
 
     // 1. Auto-complete expired sessions whose scheduled end time has passed
@@ -1254,21 +1276,28 @@ export class MeetService implements OnModuleInit {
       }
     } catch {}
 
-    const isLiveStudent =
+    const reqMode = (requestedMode || '').toUpperCase().trim();
+    const isLiveStudent = reqMode === 'LIVE' || (!reqMode && (
       studentProfile?.student_type === 'LIVE' ||
       studentProfile?.student_type === 'LIVE_CLASS' ||
-      Boolean(studentProfile?.enrolled_categories?.length);
+      Boolean(studentProfile?.enrolled_categories?.length)
+    ));
 
     const trackFilteredSessions = allSessions.filter((s) => {
       if (!s) return false;
       const isCourseSession =
         s.meeting_type === 'COURSE_LIVE' ||
-        s.meeting_type === 'COURSE_DOUBT' ||
-        (Boolean(s.course_id) && s.course?.is_mentoring_track === false);
+        s.meeting_type === 'COURSE_DOUBT';
+      const isLiveSession =
+        s.meeting_type === 'LIVE_CLASS' ||
+        s.meeting_type === 'LIVE_MODE' ||
+        s.meeting_type === 'MENTOR_DOUBT' ||
+        s.meeting_type === 'MENTOR_GROUP' ||
+        s.meeting_type === 'STUDENT_LIVE';
 
       if (isLiveStudent) {
-        if (isCourseSession) return false;
-        // Strictly only show meetings from their assigned mentor or Admin (never other staff mentors)
+        // STRICT LIVE ISOLATION: Never include Course Mode sessions
+        if (isCourseSession || !isLiveSession) return false;
         if (mentorId) {
           return (
             s.assigned_mentor_id === mentorId ||
@@ -1279,7 +1308,8 @@ export class MeetService implements OnModuleInit {
           return Boolean(s.organizer && (s.organizer.role === 'SUPER_ADMIN' || s.organizer.role === 'ADMIN'));
         }
       } else {
-        return isCourseSession;
+        // STRICT COURSE ISOLATION: Only Course Mode Doubt Sessions, Never Staff Live classes
+        return isCourseSession && !isLiveSession;
       }
     });
 
@@ -1370,6 +1400,79 @@ export class MeetService implements OnModuleInit {
       connection_status: a.connection_status,
       ip_address: a.ip_address,
     }));
+  }
+
+  async getAdminLiveLogs(mode: 'COURSE' | 'LIVE', search?: string) {
+    const isLive = mode === 'LIVE';
+
+    const qb = this.attendanceRepo
+      .createQueryBuilder('a')
+      .innerJoinAndSelect('a.session', 's')
+      .leftJoinAndSelect('a.user', 'u')
+      .leftJoinAndSelect('s.course', 'c')
+      .leftJoinAndSelect('s.organizer', 'o')
+      .leftJoinAndSelect('s.assigned_mentor', 'm')
+      .orderBy('a.joined_at', 'DESC')
+      .take(200);
+
+    if (isLive) {
+      qb.andWhere(
+        "((s.meeting_type IN ('LIVE_CLASS', 'LIVE_MODE', 'MENTOR_DOUBT', 'MENTOR_GROUP', 'STUDENT_LIVE') AND s.course_id IS NULL) OR s.meeting_type = 'LIVE_CLASS')",
+      );
+    } else {
+      qb.andWhere(
+        "(s.meeting_type IN ('COURSE_LIVE', 'COURSE_DOUBT') OR s.course_id IS NOT NULL)",
+      );
+    }
+
+    if (search && search.trim()) {
+      const term = `%${search.trim().toLowerCase()}%`;
+      qb.andWhere(
+        '(LOWER(u.first_name) LIKE :term OR LOWER(u.last_name) LIKE :term OR LOWER(u.email) LIKE :term OR LOWER(s.title) LIKE :term OR LOWER(s.meeting_id) LIKE :term)',
+        { term },
+      );
+    }
+
+    const attendances = await qb.getMany();
+    const now = new Date();
+
+    return attendances.map((a) => {
+      const isStillActive =
+        a.connection_status === 'ACTIVE' &&
+        (!a.left_at || (a.last_heartbeat_at && (now.getTime() - new Date(a.last_heartbeat_at).getTime()) < 60000));
+
+      const durSec = a.duration_seconds || (isStillActive ? Math.floor((now.getTime() - new Date(a.joined_at).getTime()) / 1000) : 0);
+      const mins = Math.floor(durSec / 60);
+      const secs = durSec % 60;
+      const formattedDur = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+
+      const studentName = a.user
+        ? `${a.user.first_name || ''} ${a.user.last_name || ''}`.trim() || a.user.email || 'Student'
+        : 'Participant';
+
+      return {
+        id: a.id,
+        session_id: a.session_id,
+        meeting_id: a.session?.meeting_id || 'HC-MEET',
+        secure_room_id: a.session?.secure_room_id || '',
+        meeting_title: a.session?.title || 'Session',
+        meeting_type: a.session?.meeting_type,
+        course_id: a.session?.course_id || null,
+        course_title: a.session?.course?.title || null,
+        mode: a.session?.course_id ? 'COURSE' : 'LIVE',
+        user_id: a.user_id,
+        user_name: studentName,
+        user_email: a.user?.email || 'N/A',
+        user_role: a.user?.role || 'STUDENT',
+        joined_at: a.joined_at,
+        left_at: a.left_at || null,
+        duration_seconds: durSec,
+        duration_formatted: formattedDur,
+        is_online: isStillActive,
+        connection_status: isStillActive ? 'ACTIVE' : (a.connection_status || 'COMPLETED'),
+        ip_address: a.ip_address || '',
+      };
+    });
   }
 
   async listEmailDelivery(sessionId?: number) {
@@ -1499,21 +1602,25 @@ export class MeetService implements OnModuleInit {
     const filename = `${session.meeting_id}_${Date.now()}.webm`;
     const key = `recordings/sessions/${session.meeting_id}/${filename}`;
 
-    const fs = require('fs');
-    const path = require('path');
-    const recordingDir = path.resolve(__dirname, `../../../../frontend/public/recordings/sessions/${session.meeting_id}`);
-    try {
-      if (!fs.existsSync(recordingDir)) await fs.promises.mkdir(recordingDir, { recursive: true });
-      await fs.promises.writeFile(path.join(recordingDir, filename), file.buffer);
-    } catch (e) {
-      // Safe ignore
+    let r2Url = '';
+    if (this.storageService.isR2Configured()) {
+      r2Url = await this.storageService.uploadBuffer(
+        key,
+        file.buffer,
+        file.mimetype || 'video/webm',
+      );
+    } else {
+      const fs = require('fs');
+      const path = require('path');
+      const recordingDir = path.resolve(process.cwd(), `uploads/recordings/sessions/${session.meeting_id}`);
+      try {
+        if (!fs.existsSync(recordingDir)) await fs.promises.mkdir(recordingDir, { recursive: true });
+        await fs.promises.writeFile(path.join(recordingDir, filename), file.buffer);
+      } catch (e) {
+        // Safe ignore
+      }
+      r2Url = `/media/${key}`;
     }
-
-    const r2Url = await this.storageService.uploadBuffer(
-      key,
-      file.buffer,
-      file.mimetype || 'video/webm',
-    );
 
     const recording = this.recordingRepo.create({
       session_id: session.id,
@@ -1550,7 +1657,7 @@ export class MeetService implements OnModuleInit {
     return { success: true, has_recording: session.has_recording };
   }
 
-  async getMeetingRecordings(search?: string) {
+  async getMeetingRecordings(search?: string, mode?: string) {
     const qb = this.recordingRepo
       .createQueryBuilder('r')
       .innerJoinAndSelect('r.session', 's')
@@ -1562,6 +1669,12 @@ export class MeetService implements OnModuleInit {
       qb.andWhere('(s.title LIKE :search OR s.meeting_id LIKE :search)', {
         search: `%${search.trim()}%`,
       });
+    }
+
+    if (mode && mode.toUpperCase() === 'COURSE') {
+      qb.andWhere("s.meeting_type IN ('COURSE_LIVE', 'COURSE_DOUBT')");
+    } else if (mode && mode.toUpperCase() === 'LIVE') {
+      qb.andWhere("s.meeting_type IN ('LIVE_CLASS', 'LIVE_MODE', 'MENTOR_DOUBT', 'MENTOR_GROUP', 'STUDENT_LIVE')");
     }
 
     const recordings = await qb.getMany();

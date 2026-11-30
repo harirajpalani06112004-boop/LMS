@@ -22,7 +22,6 @@ interface AuthState {
   loginPath: string;
 }
 
-const rawStoredUser = typeof window !== 'undefined' && localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')!) : null;
 const formatUserName = (u: any) => {
   if (!u) return null;
   let first = (u.first_name || '').trim();
@@ -47,19 +46,41 @@ const formatUserName = (u: any) => {
   u.name = clean;
   return u;
 };
-const storedUser = formatUserName(rawStoredUser);
+
+const getStoredUser = (): User | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem('user');
+    if (!raw || raw === 'undefined' || raw === 'null') return null;
+    return formatUserName(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+};
+
+const getStoredToken = (key: string): string | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const rawStoredUser = getStoredUser();
+const storedUser = rawStoredUser;
 if (typeof window !== 'undefined' && storedUser) {
   try {
     localStorage.setItem('user', JSON.stringify(storedUser));
   } catch {}
 }
-const storedLoginPath = typeof window !== 'undefined' ? (localStorage.getItem('loginPath') || '/login') : '/login';
+const storedLoginPath = (typeof window !== 'undefined' && getStoredToken('loginPath')) || '/login';
 
 const initialState: AuthState = {
   user: storedUser,
-  accessToken: localStorage.getItem('accessToken'),
-  refreshToken: localStorage.getItem('refreshToken'),
-  isAuthenticated: !!localStorage.getItem('accessToken'),
+  accessToken: getStoredToken('accessToken'),
+  refreshToken: getStoredToken('refreshToken'),
+  isAuthenticated: !!getStoredToken('accessToken'),
   loginPath: storedLoginPath,
 };
 

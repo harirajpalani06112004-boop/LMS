@@ -719,13 +719,13 @@ export const LiveClassesTab: React.FC<{ defaultFilter?: 'ALL' | 'UPCOMING' | 'LI
                   {/* Search Bar for Students */}
                   {studentsList.length > 0 && (
                     <div className="relative">
-                      <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                       <input
                         type="text"
                         placeholder="Enter student name or email to search..."
                         value={studentSearch}
                         onChange={(e) => setStudentSearch(e.target.value)}
-                        className="w-full h-8 pl-8 pr-7 bg-muted/40 border border-border rounded-lg text-xs outline-none focus:border-primary transition-all"
+                        className="w-full h-8 pl-10 pr-7 bg-muted/40 border border-border rounded-lg text-xs outline-none focus:border-primary transition-all"
                       />
                       {studentSearch && (
                         <button

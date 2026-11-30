@@ -3,6 +3,12 @@ import { store } from '../store';
 import { loginSuccess, logout } from '../features/authSlice';
 
 export const getBaseURL = () => {
+  // Explicitly configured API URL (e.g. Koyeb / Render / Production backend) has highest priority
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    const url = process.env.NEXT_PUBLIC_API_URL;
+    return url.endsWith('/') ? url : `${url}/`;
+  }
+
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname;
     const protocol = window.location.protocol;
@@ -24,15 +30,10 @@ export const getBaseURL = () => {
       return `${protocol}//${hostname}:8000/api/`;
     }
 
-    if (!hostname.includes('hadescoretech.com') && !hostname.includes('onrender.com')) {
-      return '/api/';
-    }
+    return '/api/';
   }
-  if (typeof process !== 'undefined' && process.env && process.env.NEXT_PUBLIC_API_URL) {
-    const url = process.env.NEXT_PUBLIC_API_URL;
-    return url.endsWith('/') ? url : `${url}/`;
-  }
-  return 'https://lms-student-v2lg.onrender.com/api/';
+
+  return 'http://localhost:8000/api/';
 };
 
 const api = axios.create({

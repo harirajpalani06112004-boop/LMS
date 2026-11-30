@@ -114,12 +114,12 @@ const VideoTile: React.FC<VideoTileProps> = ({
 
   return (
     <div
-      className={`group relative w-full h-full min-h-[140px] sm:min-h-[160px] md:min-h-[180px] bg-[#f5f2eb] dark:bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center transition-all duration-200 border ${
+      className={`group relative w-full h-full min-h-[140px] sm:min-h-[160px] md:min-h-[180px] bg-[#f1f5f9] dark:bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center transition-all duration-200 border ${
         isSpeaking
-          ? 'border-[#8C6D52] ring-2 ring-[#8C6D52]/60 shadow-lg shadow-[#8C6D52]/20'
+          ? 'border-[#0052FF] ring-2 ring-[#0052FF]/60 shadow-lg shadow-[#0052FF]/20'
           : isPinned
           ? 'border-amber-400/80 ring-2 ring-amber-400/40 shadow-md'
-          : 'border-[#ede8df] dark:border-white/10 shadow-xs'
+          : 'border-[#e2e8f0] dark:border-white/10 shadow-xs'
       }`}
     >
       {/* ── Top-Right Hover Controls (Pin & 3-Dots Host Action Menu) ── */}
@@ -130,7 +130,7 @@ const VideoTile: React.FC<VideoTileProps> = ({
             title={isPinned ? 'Unpin participant' : 'Pin participant'}
             className={`p-1.5 rounded-lg shadow-sm backdrop-blur-md transition cursor-pointer ${
               isPinned
-                ? 'bg-[#8C6D52] text-white'
+                ? 'bg-[#0052FF] text-white'
                 : 'bg-slate-900/75 hover:bg-slate-900 text-white/90'
             }`}
           >
@@ -197,28 +197,29 @@ const VideoTile: React.FC<VideoTileProps> = ({
           autoPlay
           playsInline
           muted={true}
+          style={{ imageRendering: 'crisp-edges' }}
           className="w-full h-full object-cover relative z-10"
         />
       )}
 
       {/* Centered Clean Avatar when Camera Inactive */}
       {!hasLiveVideo && (
-        <div className="flex flex-col items-center justify-center space-y-2 sm:space-y-3 bg-[#faf8f5] dark:bg-slate-900 w-full h-full">
+        <div className="flex flex-col items-center justify-center space-y-2 sm:space-y-3 bg-[#f8fafc] dark:bg-slate-900 w-full h-full">
           <div
             className={`w-14 h-14 sm:w-20 sm:h-20 rounded-full flex items-center justify-center text-lg sm:text-xl font-bold shadow-sm transition ${
               isSpeaking
                 ? 'bg-emerald-100 text-emerald-700 ring-4 ring-emerald-400/50 animate-pulse'
-                : 'bg-white border-2 border-[#ede8df] text-[#8C6D52]'
+                : 'bg-white border-2 border-[#e2e8f0] text-[#0052FF]'
             }`}
           >
             {initials || 'HC'}
           </div>
           <div className="flex items-center space-x-1.5 max-w-[85%] px-2">
-            <span className="text-[11px] sm:text-xs text-[#7c776e] font-medium tracking-wide truncate">
+            <span className="text-[11px] sm:text-xs text-[#64748b] font-medium tracking-wide truncate">
               {displayName}
             </span>
             {isHost && (
-              <span className="px-1.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold tracking-wider bg-[#8C6D52] text-white uppercase shrink-0 shadow-2xs">
+              <span className="px-1.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold tracking-wider bg-[#0052FF] text-white uppercase shrink-0 shadow-2xs">
                 HOST
               </span>
             )}
@@ -235,7 +236,7 @@ const VideoTile: React.FC<VideoTileProps> = ({
             <span className="text-amber-300 text-[9px] sm:text-[10px] font-bold tracking-wider shrink-0">(You)</span>
           )}
           {isHost && (
-            <span className="px-1.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold tracking-wider bg-[#8C6D52] text-white uppercase shrink-0 shadow-2xs">
+            <span className="px-1.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold tracking-wider bg-[#0052FF] text-white uppercase shrink-0 shadow-2xs">
               HOST
             </span>
           )}
@@ -479,10 +480,10 @@ export const MeetRoom: React.FC = () => {
           : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 
         const videoOpts: any = selectedVideoInput
-          ? { deviceId: { ideal: selectedVideoInput }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          ? { deviceId: { ideal: selectedVideoInput }, width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 30, min: 24 } }
           : cams[0]
-          ? { deviceId: { ideal: cams[0].deviceId }, width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }
-          : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } };
+          ? { deviceId: { ideal: cams[0].deviceId }, width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 30, min: 24 }, facingMode: 'user' }
+          : { facingMode: 'user', width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 30, min: 24 } };
 
         let previewStream: MediaStream | null = null;
         try {
@@ -558,8 +559,8 @@ export const MeetRoom: React.FC = () => {
     } else {
       try {
         const videoOpts: any = selectedVideoInput
-          ? { deviceId: { ideal: selectedVideoInput }, width: { ideal: 1280 }, height: { ideal: 720 } }
-          : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } };
+          ? { deviceId: { ideal: selectedVideoInput }, width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 30, min: 24 } }
+          : { facingMode: 'user', width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 30, min: 24 } };
         const newStream = await navigator.mediaDevices.getUserMedia({ video: videoOpts });
         const newTrack = newStream.getVideoTracks()[0];
         if (newTrack) {
@@ -637,7 +638,7 @@ export const MeetRoom: React.FC = () => {
 
   // ── 1. Interactive Whiteboard State & Handlers ──
   const [isWhiteboardOpen, setIsWhiteboardOpen] = useState(false);
-  const [whiteboardColor, setWhiteboardColor] = useState('#1a1d23');
+  const [whiteboardColor, setWhiteboardColor] = useState('#0f172a');
   const [whiteboardSize, setWhiteboardSize] = useState(3);
   const [whiteboardEraser, setWhiteboardEraser] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -701,7 +702,7 @@ export const MeetRoom: React.FC = () => {
       ctx.beginPath();
       ctx.moveTo(x0 * w, y0 * h);
       ctx.lineTo(x1 * w, y1 * h);
-      ctx.strokeStyle = isEraser ? '#fbf8f4' : color;
+      ctx.strokeStyle = isEraser ? '#f0f6fc' : color;
       ctx.lineWidth = size * (isEraser ? 4 : 1) * dpr;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -736,6 +737,13 @@ export const MeetRoom: React.FC = () => {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
+  const recordingCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const recordingAnimFrameRef = useRef<number | null>(null);
+  const recordingIntervalRef = useRef<any>(null);
+  const recordingVideoCacheRef = useRef<Map<string, HTMLVideoElement>>(new Map());
+  const recordingAudioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const highpassProcessorRef = useRef<BiquadFilterNode | null>(null);
+  const recordingConnectedAudioTracksRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let timer: any = null;
@@ -839,6 +847,42 @@ export const MeetRoom: React.FC = () => {
       handleRemoteWhiteboardClear();
     },
   });
+
+  const selfName = user
+    ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email
+    : (sessionData?.user?.name && sessionData.user.name !== 'Mentor' && sessionData.user.name !== 'Participant')
+    ? sessionData.user.name
+    : guestName || (isHost ? (sessionData?.session?.hostName || 'Host') : 'You');
+
+  const resolvePeerName = (p: { userName?: string; isHost?: boolean }) => {
+    if (p.userName && p.userName !== 'Mentor' && p.userName !== 'Participant' && p.userName !== 'Course Mentor') {
+      return p.userName;
+    }
+    if (p.isHost) {
+      return sessionData?.session?.hostName || 'Host';
+    }
+    return p.userName || 'Participant';
+  };
+
+  // Up-to-date state refs for the Whole-Meeting Studio Compositor
+  const peersRef = useRef(peers);
+  peersRef.current = peers;
+  const localStreamRef = useRef(localStream);
+  localStreamRef.current = localStream;
+  const screenStreamRef = useRef(screenStream);
+  screenStreamRef.current = screenStream;
+  const isScreenSharingRef = useRef(isScreenSharing);
+  isScreenSharingRef.current = isScreenSharing;
+  const isWhiteboardOpenRef = useRef(isWhiteboardOpen);
+  isWhiteboardOpenRef.current = isWhiteboardOpen;
+  const localSpeakingRef = useRef(localSpeaking);
+  localSpeakingRef.current = localSpeaking;
+  const audioEnabledRef = useRef(audioEnabled);
+  audioEnabledRef.current = audioEnabled;
+  const videoEnabledRef = useRef(videoEnabled);
+  videoEnabledRef.current = videoEnabled;
+  const pinnedPeerIdRef = useRef(pinnedPeerId);
+  pinnedPeerIdRef.current = pinnedPeerId;
 
   // Dynamic audio input device detection with automatic auto-switching upon insertion
   useEffect(() => {
@@ -1092,7 +1136,231 @@ export const MeetRoom: React.FC = () => {
     link.click();
   };
 
-  // Recording handlers: Strictly Host-Only with Multi-Party Audio Mixing & Cloud Storage
+  // ── Helper to draw rounded rectangle on canvas ──
+  const drawCanvasRoundRect = (
+    c: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number
+  ) => {
+    const radius = Math.min(r, Math.max(0, w / 2), Math.max(0, h / 2));
+    c.beginPath();
+    c.moveTo(x + radius, y);
+    c.arcTo(x + w, y, x + w, y + h, radius);
+    c.arcTo(x + w, y + h, x, y + h, radius);
+    c.arcTo(x, y + h, x, y, radius);
+    c.arcTo(x, y, x + w, y, radius);
+    c.closePath();
+  };
+
+  // ── Render Participant Tile in Exact Oatmeal Theme (Matches Live In-Call Screen) ──
+  const renderRecordingParticipantTile = (
+    ctx: CanvasRenderingContext2D,
+    p: {
+      id: string;
+      name: string;
+      stream: MediaStream | null | undefined;
+      isSelf: boolean;
+      isHost: boolean;
+      isSpeaking?: boolean;
+      isMuted?: boolean;
+      isVideoOff?: boolean;
+      isPinned?: boolean;
+    },
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    getVideoEl: (id: string, s: MediaStream | null | undefined) => HTMLVideoElement | null
+  ) => {
+    if (w <= 0 || h <= 0) return;
+
+    // 1. Card Container: Background #f8fafc (warm oatmeal cream) & border #e2e8f0
+    ctx.fillStyle = '#f8fafc';
+    drawCanvasRoundRect(ctx, x, y, w, h, 20);
+    ctx.fill();
+
+    // Active speaking border: #0052FF (warm brown accent)
+    if (p.isSpeaking) {
+      ctx.strokeStyle = '#0052FF';
+      ctx.lineWidth = 3.5;
+    } else {
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+    }
+    ctx.stroke();
+
+    // 2. Video Frame if camera is enabled and playing
+    const vEl = !p.isVideoOff && p.stream ? getVideoEl(p.id, p.stream) : null;
+    let videoDrawn = false;
+    if (vEl && vEl.videoWidth > 0 && !vEl.paused) {
+      try {
+        ctx.save();
+        drawCanvasRoundRect(ctx, x + 2, y + 2, w - 4, h - 4, 18);
+        ctx.clip();
+        const vW = vEl.videoWidth;
+        const vH = vEl.videoHeight;
+        const scale = Math.max((w - 4) / vW, (h - 4) / vH);
+        const rW = vW * scale;
+        const rH = vH * scale;
+        const rX = x + 2 + (w - 4 - rW) / 2;
+        const rY = y + 2 + (h - 4 - rH) / 2;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(vEl, rX, rY, rW, rH);
+        ctx.restore();
+        videoDrawn = true;
+      } catch {}
+    }
+
+    // 3. Camera Inactive: Render Center Avatar (Exact Match to Screenshot!)
+    if (!videoDrawn) {
+      const cx = x + w / 2;
+      const cy = y + h / 2 - 18;
+      const rad = Math.min(68, Math.max(34, Math.min(w, h) * 0.16));
+
+      // Circular Avatar Container: White circle with #e2e8f0 outline
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = p.isSpeaking ? '#0052FF' : '#e2e8f0';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Initials in avatar (e.g. "HP", "HT")
+      const nameParts = (p.name || 'Participant').trim().split(/\s+/).filter(Boolean);
+      const initials = nameParts.length >= 2
+        ? (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase()
+        : (nameParts[0] ? nameParts[0].slice(0, 2).toUpperCase() : (p.isHost ? 'H' : 'HC'));
+
+      ctx.fillStyle = '#0052FF';
+      ctx.font = `bold ${Math.round(rad * 0.65)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(initials, cx, cy);
+
+      // Name text below avatar
+      const labelName = p.name || 'Participant';
+      ctx.fillStyle = '#64748b';
+      ctx.font = `bold ${Math.min(18, Math.max(12, Math.round(w * 0.035)))}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const textY = cy + rad + 24;
+      if (p.isHost) {
+        // Measure name + host badge
+        const nW = ctx.measureText(labelName).width;
+        const badgeW = 44;
+        const totalW = nW + 8 + badgeW;
+        const startX = cx - totalW / 2;
+
+        ctx.textAlign = 'left';
+        ctx.fillText(labelName, startX, textY);
+
+        // Brown Host Pill Badge
+        const bX = startX + nW + 8;
+        const bY = textY - 11;
+        ctx.fillStyle = '#0052FF';
+        drawCanvasRoundRect(ctx, bX, bY, badgeW, 20, 5);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('HOST', bX + badgeW / 2, textY);
+      } else {
+        ctx.fillText(labelName, cx, textY);
+      }
+    }
+
+    // 4. Bottom-Left Dark Pill (Exact Match: Name + (You) + HOST)
+    const displayName = p.name || 'Participant';
+    const tagH = 30;
+    const tagX = x + 16;
+    const tagY = y + h - tagH - 16;
+
+    ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const nameMeasure = ctx.measureText(displayName).width;
+    let pillW = nameMeasure + 24;
+    if (p.isSelf) pillW += 40;
+    if (p.isHost) pillW += 44;
+    pillW = Math.min(w - 70, pillW);
+
+    ctx.fillStyle = 'rgba(26, 29, 35, 0.9)'; // Dark oatmeal slate
+    drawCanvasRoundRect(ctx, tagX, tagY, pillW, tagH, 10);
+    ctx.fill();
+
+    let curTextX = tagX + 12;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(displayName, curTextX, tagY + tagH / 2);
+    curTextX += nameMeasure + 8;
+
+    if (p.isSelf && curTextX + 32 < tagX + pillW) {
+      ctx.fillStyle = '#fcd34d'; // Amber (You)
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText('(You)', curTextX, tagY + tagH / 2);
+      curTextX += 34;
+    }
+
+    if (p.isHost && curTextX + 40 < tagX + pillW) {
+      const hBadgeW = 36;
+      const hBadgeH = 16;
+      ctx.fillStyle = '#0052FF';
+      drawCanvasRoundRect(ctx, curTextX, tagY + (tagH - hBadgeH) / 2, hBadgeW, hBadgeH, 4);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('HOST', curTextX + hBadgeW / 2, tagY + tagH / 2);
+    }
+
+    // 5. Bottom-Right Red Mute Badge (Red circle with white mic off slash)
+    if (p.isMuted) {
+      const muteX = x + w - 28;
+      const muteY = y + h - 28;
+      ctx.beginPath();
+      ctx.arc(muteX, muteY, 11, 0, Math.PI * 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+
+      // White slash across
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(muteX - 5, muteY + 5);
+      ctx.lineTo(muteX + 5, muteY - 5);
+      ctx.stroke();
+    }
+
+    // 6. Top-Right Pin Icon if pinned or host
+    if (p.isPinned || p.isHost) {
+      const pinX = x + w - 28;
+      const pinY = y + 28;
+      ctx.beginPath();
+      ctx.arc(pinX, pinY, 11, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(26, 29, 35, 0.8)';
+      ctx.fill();
+
+      // Small pin shape
+      ctx.strokeStyle = '#ffffff';
+      ctx.fillStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(pinX, pinY - 3, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(pinX, pinY);
+      ctx.lineTo(pinX, pinY + 5);
+      ctx.stroke();
+    }
+  };
+
+  // ── Recording handlers: Whole-Meeting Studio Compositor ──
   const handleStartRecording = async () => {
     if (!isHost) {
       toast.error('Access Denied: Only the meeting host can record this live session.');
@@ -1100,80 +1368,536 @@ export const MeetRoom: React.FC = () => {
     }
 
     try {
-      const activeVideoStream = isScreenSharing && screenStream ? screenStream : localStream;
-      if (!activeVideoStream || activeVideoStream.getVideoTracks().length === 0) {
-        toast.error('Cannot start recording: No active camera or screen stream.');
-        return;
+      // 1. Prepare 1920x1080 Full HD Studio Compositor Canvas
+      const canvas = document.createElement('canvas');
+      canvas.width = 1920;
+      canvas.height = 1080;
+      recordingCanvasRef.current = canvas;
+      const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+      if (!ctx) {
+        throw new Error('Canvas 2D context not available');
       }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
-      // Multi-Party Web Audio Mixing for crystal-clear host + participant audio
-      const combined = new MediaStream();
-      activeVideoStream.getVideoTracks().forEach((vt) => combined.addTrack(vt));
-
+      // 2. Studio-Grade Low-Latency Web Audio Mixing with Noise Cancellation & Voice Presence
       let audioContext: AudioContext | null = null;
+      let destination: MediaStreamAudioDestinationNode | null = null;
       try {
         const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
         if (AudioCtx) {
-          audioContext = new AudioCtx();
+          // Interactive latencyHint minimizes internal audio buffers to <15ms to eliminate late audio/desync
+          audioContext = new AudioCtx({ latencyHint: 'interactive', sampleRate: 48000 });
           if (audioContext.state === 'suspended') {
             await audioContext.resume();
           }
+          destination = audioContext.createMediaStreamDestination();
+
+          // 1. Studio Highpass Filter (85Hz, Q=0.7) - Cuts mic rumble, desk taps, AC and laptop fan drone
+          const highpass = audioContext.createBiquadFilter();
+          highpass.type = 'highpass';
+          highpass.frequency.setValueAtTime(85, audioContext.currentTime);
+          highpass.Q.setValueAtTime(0.7, audioContext.currentTime);
+
+          // 2. Vocal Presence Booster (2400Hz, +2.5dB, Q=1.0) - Boosts vocal speech clarity for student listening
+          const presence = audioContext.createBiquadFilter();
+          presence.type = 'peaking';
+          presence.frequency.setValueAtTime(2400, audioContext.currentTime);
+          presence.gain.setValueAtTime(2.5, audioContext.currentTime);
+          presence.Q.setValueAtTime(1.0, audioContext.currentTime);
+
+          // 3. Studio Dynamics Compressor / Limiter - Prevents distortion when speaking loud, elevates quiet voices
+          const compressor = audioContext.createDynamicsCompressor();
+          compressor.threshold.setValueAtTime(-24, audioContext.currentTime);
+          compressor.knee.setValueAtTime(10, audioContext.currentTime);
+          compressor.ratio.setValueAtTime(4, audioContext.currentTime);
+          compressor.attack.setValueAtTime(0.003, audioContext.currentTime); // 3ms instant response
+          compressor.release.setValueAtTime(0.15, audioContext.currentTime); // 150ms smooth recovery
+
+          // Wire processing chain: input -> highpass -> presence -> compressor -> destination
+          highpass.connect(presence);
+          presence.connect(compressor);
+          compressor.connect(destination);
+
+          highpassProcessorRef.current = highpass;
+
+          // Continuous silent carrier to keep destination clock synchronized and prevent timestamp drift
+          const osc = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          gain.gain.setValueAtTime(0, audioContext.currentTime);
+          osc.connect(gain);
+          gain.connect(destination);
+          osc.start();
         }
       } catch (audioCtxErr) {
         console.warn('AudioContext initialization fallback:', audioCtxErr);
       }
 
       audioContextRef.current = audioContext;
+      recordingAudioDestRef.current = destination;
+      recordingConnectedAudioTracksRef.current = new Set();
 
-      if (audioContext) {
-        const destination = audioContext.createMediaStreamDestination();
-
-        // 1. Host mic audio (connect direct stream to preserve active track)
-        if (localStream && localStream.getAudioTracks().length > 0) {
-          try {
-            const hostSource = audioContext.createMediaStreamSource(localStream);
-            hostSource.connect(destination);
-          } catch (e) {
-            console.warn('Failed to mix host audio track:', e);
-          }
+      // Audio track mixer helper that routes any stream track through our noise-cancellation pipeline
+      const connectTrackToMixer = (track: MediaStreamTrack | null | undefined) => {
+        if (!track || track.readyState === 'ended' || recordingConnectedAudioTracksRef.current.has(track.id)) {
+          return;
         }
-
-        // 2. Screen share system / tab audio (if sharing presentation / browser tab with audio)
-        if (isScreenSharing && screenStream && screenStream.getAudioTracks().length > 0) {
-          try {
-            const screenSource = audioContext.createMediaStreamSource(screenStream);
-            screenSource.connect(destination);
-          } catch (e) {
-            console.warn('Failed to mix screen share audio:', e);
-          }
+        if (!audioContextRef.current || !highpassProcessorRef.current) return;
+        try {
+          const src = audioContextRef.current.createMediaStreamSource(new MediaStream([track]));
+          src.connect(highpassProcessorRef.current);
+          recordingConnectedAudioTracksRef.current.add(track.id);
+        } catch (e) {
+          console.warn('Could not connect audio track to recording mixer:', e);
         }
+      };
 
-        // 3. All connected participants' incoming audio
-        peers.forEach((p) => {
-          if (p.stream && p.stream.getAudioTracks().length > 0) {
-            try {
-              const peerSource = audioContext.createMediaStreamSource(p.stream);
-              peerSource.connect(destination);
-            } catch (e) {
-              console.warn('Failed to mix peer audio track:', e);
-            }
-          }
-        });
-
-        // Add the mixed high-fidelity audio stream to the recorder
-        destination.stream.getAudioTracks().forEach((at) => combined.addTrack(at));
+      // Connect Initial Tracks (Host mic & Screen Audio)
+      if (localStreamRef.current) {
+        localStreamRef.current.getAudioTracks().forEach(connectTrackToMixer);
+      }
+      if (screenStreamRef.current) {
+        screenStreamRef.current.getAudioTracks().forEach(connectTrackToMixer);
       }
 
-      // Fallback: If no audio track was added from destination, ensure direct local audio track is attached
-      if (combined.getAudioTracks().length === 0) {
-        if (localStream && localStream.getAudioTracks().length > 0) {
-          localStream.getAudioTracks().forEach((at) => combined.addTrack(at));
+      // Helper to retrieve or create hardware-accelerated video elements for video streams
+      const getVideoElement = (id: string, stream: MediaStream | null | undefined): HTMLVideoElement | null => {
+        if (!stream) return null;
+        const vTracks = stream.getVideoTracks();
+        if (vTracks.length === 0 || !vTracks[0].enabled) return null;
+
+        let el = recordingVideoCacheRef.current.get(id);
+        if (!el) {
+          el = document.createElement('video');
+          el.muted = true;
+          el.playsInline = true;
+          el.autoplay = true;
+          el.setAttribute('playsinline', 'true');
+          el.setAttribute('webkit-playsinline', 'true');
+          recordingVideoCacheRef.current.set(id, el);
         }
-        peers.forEach((p) => {
-          if (p.stream) {
-            p.stream.getAudioTracks().forEach((at) => combined.addTrack(at));
+        if (el.srcObject !== stream) {
+          el.srcObject = stream;
+          el.play().catch(() => {});
+        }
+        return el;
+      };
+
+      const formatTime = (secs: number) => {
+        const m = Math.floor(secs / 60);
+        const s = secs % 60;
+        return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+      };
+
+      // ── Main Compositor Stage Renderer ──
+      let frameCount = 0;
+      const renderStage = () => {
+        frameCount++;
+
+        // Dynamically connect any newly arrived or unmuted audio tracks on EVERY frame (0ms latency)
+        if (audioContextRef.current && highpassProcessorRef.current) {
+          // 1. Host/Staff mic (picks up immediately when host unmutes or changes mic)
+          if (localStreamRef.current) {
+            localStreamRef.current.getAudioTracks().forEach(connectTrackToMixer);
           }
-        });
+          // 2. Screen share system audio
+          if (screenStreamRef.current) {
+            screenStreamRef.current.getAudioTracks().forEach(connectTrackToMixer);
+          }
+          // 3. All student & participant audio
+          peersRef.current.forEach((peer) => {
+            if (peer.stream) {
+              peer.stream.getAudioTracks().forEach(connectTrackToMixer);
+            }
+          });
+        }
+
+        // Clear canvas with exact meeting room backdrop (#f0f6fc Oatmeal Theme)
+        ctx.fillStyle = '#f0f6fc';
+        ctx.fillRect(0, 0, 1920, 1080);
+
+        // ── TOP HEADER BAR (56px height, Clean White Oatmeal Style) ──
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 1920, 56);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, 56);
+        ctx.lineTo(1920, 56);
+        ctx.stroke();
+
+        // Logo "H" box
+        drawCanvasRoundRect(ctx, 20, 10, 36, 36, 10);
+        ctx.fillStyle = '#0052FF';
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('H', 38, 28);
+
+        // Title
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'left';
+        const sessionTitle = sessionData?.session?.title || 'Hadescore Live Session';
+        const displayTitle = sessionTitle.length > 50 ? sessionTitle.slice(0, 48) + '...' : sessionTitle;
+        ctx.fillText(displayTitle, 68, 28);
+
+        // LIVE Green Badge
+        const titleW = ctx.measureText(displayTitle).width;
+        drawCanvasRoundRect(ctx, 80 + titleW, 16, 46, 24, 12);
+        ctx.fillStyle = '#ecfdf5';
+        ctx.fill();
+        ctx.strokeStyle = '#a7f3d0';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#047857';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('LIVE', 80 + titleW + 23, 28);
+
+        // Meeting Duration Timer
+        ctx.fillStyle = '#0052FF';
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'left';
+        const timerText = formatTime(recordingDurationRef.current);
+        ctx.fillText(`• ${timerText}`, 138 + titleW, 28);
+
+        // Right side: REC Indicator pill
+        drawCanvasRoundRect(ctx, 1750, 14, 146, 28, 14);
+        ctx.fillStyle = '#fff1f2';
+        ctx.fill();
+        ctx.strokeStyle = '#fecdd3';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        const isBlinkOn = Math.floor(frameCount / 25) % 2 === 0;
+        ctx.beginPath();
+        ctx.arc(1766, 28, 5, 0, Math.PI * 2);
+        ctx.fillStyle = isBlinkOn ? '#e11d48' : '#fda4af';
+        ctx.fill();
+
+        ctx.fillStyle = '#be123c';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`REC ${timerText}`, 1778, 28);
+
+        // ── STAGE AREA (Y: 72 to 1060, Height: 988px) ──
+        const currentPeers = peersRef.current;
+        const currentScreenSharer = currentPeers.find((p) => p.isScreenSharing);
+        const isSharing = Boolean(
+          isScreenSharingRef.current ||
+          currentScreenSharer ||
+          (isWhiteboardOpenRef.current && canvasRef.current)
+        );
+
+        const pinnedId = pinnedPeerIdRef.current;
+        const isSpotlight = Boolean(pinnedId && !isSharing);
+
+        if (isSharing) {
+          // ── MODE A: SPOTLIGHT PRESENTATION WITH SIDE FILMSTRIP ──
+          // Maximize presentation area for razor-sharp code & text readability in 1080p
+          const stageX = 20;
+          const stageY = 72;
+          const stageW = 1460;
+          const stageH = 988;
+
+          ctx.fillStyle = '#f8fafc';
+          drawCanvasRoundRect(ctx, stageX, stageY, stageW, stageH, 18);
+          ctx.fill();
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Draw Screen Share or Whiteboard
+          if (isWhiteboardOpenRef.current && canvasRef.current) {
+            ctx.save();
+            drawCanvasRoundRect(ctx, stageX + 2, stageY + 2, stageW - 4, stageH - 4, 16);
+            ctx.clip();
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(canvasRef.current, stageX + 2, stageY + 2, stageW - 4, stageH - 4);
+            ctx.restore();
+          } else {
+            const screenEl = isScreenSharingRef.current && screenStreamRef.current
+              ? getVideoElement('host-screen', screenStreamRef.current)
+              : currentScreenSharer?.stream
+              ? getVideoElement('peer-screen', currentScreenSharer.stream)
+              : null;
+
+            if (screenEl && screenEl.videoWidth > 0) {
+              const sW = screenEl.videoWidth;
+              const sH = screenEl.videoHeight;
+              const scale = Math.min((stageW - 12) / sW, (stageH - 12) / sH);
+              const rW = sW * scale;
+              const rH = sH * scale;
+              const rX = stageX + (stageW - rW) / 2;
+              const rY = stageY + (stageH - rH) / 2;
+              ctx.save();
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(screenEl, rX, rY, rW, rH);
+              ctx.restore();
+            } else {
+              ctx.fillStyle = '#6b7280';
+              ctx.font = '16px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('Displaying presentation stream...', stageX + stageW / 2, stageY + stageH / 2);
+            }
+          }
+
+          // Presenter pill on presentation stage
+          const presenterName = isScreenSharingRef.current
+            ? 'You are presenting'
+            : isWhiteboardOpenRef.current
+            ? 'Live Collaborative Whiteboard'
+            : `${currentScreenSharer?.userName || 'Participant'} is presenting`;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+          const textW = ctx.measureText(presenterName).width;
+          drawCanvasRoundRect(ctx, stageX + 20, stageY + 20, textW + 44, 32, 10);
+          ctx.fill();
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = '#0052FF';
+          ctx.font = 'bold 14px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(`${presenterName} (Screen)`, stageX + 32, stageY + 36);
+
+          // Side Filmstrip: Stacked Participants in Oatmeal theme
+          const stripX = 1500;
+          const stripY = 72;
+          const stripW = 400;
+          const stripH = 988;
+
+          const allParts = [
+            {
+              id: 'self',
+              name: selfName,
+              stream: localStreamRef.current,
+              isSelf: true,
+              isHost: true,
+              isSpeaking: localSpeakingRef.current,
+              isMuted: !audioEnabledRef.current,
+              isVideoOff: !videoEnabledRef.current,
+              isPinned: pinnedPeerId === 'self',
+            },
+            ...currentPeers.map((p) => ({
+              id: p.peerId,
+              name: resolvePeerName(p),
+              stream: p.stream,
+              isSelf: false,
+              isHost: p.isHost,
+              isSpeaking: p.isSpeaking,
+              isMuted: p.isMuted,
+              isVideoOff: p.isVideoOff,
+              isPinned: pinnedPeerId === p.peerId,
+            })),
+          ];
+
+          const maxVisible = Math.min(allParts.length, 4);
+          const gap = 14;
+          const tileH = Math.floor((stripH - (maxVisible - 1) * gap) / maxVisible);
+
+          for (let i = 0; i < maxVisible; i++) {
+            const p = allParts[i];
+            const pY = stripY + i * (tileH + gap);
+            renderRecordingParticipantTile(ctx, p, stripX, pY, stripW, tileH, getVideoElement);
+          }
+        } else if (isSpotlight) {
+          // ── MODE B: SPOTLIGHT PINNED PARTICIPANT (LARGE STAGE) ──
+          const stageX = 20;
+          const stageY = 72;
+          const stageW = 1460;
+          const stageH = 988;
+
+          const spotlightPart = pinnedId === 'self'
+            ? {
+                id: 'self',
+                name: selfName,
+                stream: localStreamRef.current,
+                isSelf: true,
+                isHost: true,
+                isSpeaking: localSpeakingRef.current,
+                isMuted: !audioEnabledRef.current,
+                isVideoOff: !videoEnabledRef.current,
+                isPinned: true,
+              }
+            : (() => {
+                const peer = currentPeers.find((p) => p.peerId === pinnedId);
+                return peer
+                  ? {
+                      id: peer.peerId,
+                      name: resolvePeerName(peer),
+                      stream: peer.stream,
+                      isSelf: false,
+                      isHost: peer.isHost,
+                      isSpeaking: peer.isSpeaking,
+                      isMuted: peer.isMuted,
+                      isVideoOff: peer.isVideoOff,
+                      isPinned: true,
+                    }
+                  : null;
+              })();
+
+          if (spotlightPart) {
+            renderRecordingParticipantTile(ctx, spotlightPart, stageX, stageY, stageW, stageH, getVideoElement);
+          }
+
+          // Side Strip for non-pinned participants
+          const sideParts = [
+            ...(pinnedId !== 'self' ? [{
+              id: 'self',
+              name: selfName,
+              stream: localStreamRef.current,
+              isSelf: true,
+              isHost: true,
+              isSpeaking: localSpeakingRef.current,
+              isMuted: !audioEnabledRef.current,
+              isVideoOff: !videoEnabledRef.current,
+              isPinned: false,
+            }] : []),
+            ...currentPeers.filter((p) => p.peerId !== pinnedId).map((p) => ({
+              id: p.peerId,
+              name: resolvePeerName(p),
+              stream: p.stream,
+              isSelf: false,
+              isHost: p.isHost,
+              isSpeaking: p.isSpeaking,
+              isMuted: p.isMuted,
+              isVideoOff: p.isVideoOff,
+              isPinned: false,
+            })),
+          ];
+
+          const stripX = 1500;
+          const stripY = 72;
+          const stripW = 400;
+          const stripH = 988;
+          const maxVisible = Math.min(sideParts.length, 4);
+          const gap = 14;
+          const tileH = Math.floor((stripH - (maxVisible - 1) * gap) / maxVisible);
+
+          for (let i = 0; i < maxVisible; i++) {
+            const p = sideParts[i];
+            const pY = stripY + i * (tileH + gap);
+            renderRecordingParticipantTile(ctx, p, stripX, pY, stripW, tileH, getVideoElement);
+          }
+        } else {
+          // ── MODE C: MULTI-PARTY GRID (EXACT LIVE ROOM VIEW - MATCHES SCREENSHOT) ──
+          const allParts = [
+            {
+              id: 'self',
+              name: selfName,
+              stream: localStreamRef.current,
+              isSelf: true,
+              isHost: true,
+              isSpeaking: localSpeakingRef.current,
+              isMuted: !audioEnabledRef.current,
+              isVideoOff: !videoEnabledRef.current,
+              isPinned: pinnedPeerId === 'self',
+            },
+            ...currentPeers.map((p) => ({
+              id: p.peerId,
+              name: resolvePeerName(p),
+              stream: p.stream,
+              isSelf: false,
+              isHost: p.isHost,
+              isSpeaking: p.isSpeaking,
+              isMuted: p.isMuted,
+              isVideoOff: p.isVideoOff,
+              isPinned: pinnedPeerId === p.peerId,
+            })),
+          ];
+
+          const count = allParts.length;
+
+          if (count === 1) {
+            // Single participant centered
+            const cellW = 1280;
+            const cellH = 960;
+            const cellX = (1920 - cellW) / 2;
+            const cellY = 78;
+            renderRecordingParticipantTile(ctx, allParts[0], cellX, cellY, cellW, cellH, getVideoElement);
+          } else if (count === 2) {
+            // EXACT SCREENSHOT LAYOUT: 2 Equal Cards Side-by-Side in 1080p!
+            const gap = 24;
+            const gridX = 24;
+            const gridW = 1872;
+            const cellW = Math.floor((gridW - gap) / 2); // 924px each
+            const cellH = 976;
+            const cellY = 76;
+
+            renderRecordingParticipantTile(ctx, allParts[0], gridX, cellY, cellW, cellH, getVideoElement);
+            renderRecordingParticipantTile(ctx, allParts[1], gridX + cellW + gap, cellY, cellW, cellH, getVideoElement);
+          } else {
+            // 3 or more participants
+            let cols = 2;
+            let rows = 2;
+            if (count <= 4) { cols = 2; rows = 2; }
+            else if (count <= 6) { cols = 3; rows = 2; }
+            else if (count <= 9) { cols = 3; rows = 3; }
+            else { cols = 4; rows = 3; }
+
+            const gridX = 24;
+            const gridY = 76;
+            const gridW = 1872;
+            const gridH = 980;
+            const gap = 16;
+
+            const cellW = Math.floor((gridW - (cols - 1) * gap) / cols);
+            const cellH = Math.floor((gridH - (rows - 1) * gap) / rows);
+
+            for (let i = 0; i < Math.min(count, cols * rows); i++) {
+              const c = i % cols;
+              const r = Math.floor(i / cols);
+              const cellX = gridX + c * (cellW + gap);
+              const cellY = gridY + r * (cellH + gap);
+              renderRecordingParticipantTile(ctx, allParts[i], cellX, cellY, cellW, cellH, getVideoElement);
+            }
+          }
+        }
+      };
+
+      // ── DUAL-CLOCK FRAME ENGINE: Prevents Audio/Video Lag & Timestamp Desynchronization ──
+      let lastRenderTime = performance.now();
+      const FRAME_MS = 1000 / 30; // 33.33ms (steady 30fps)
+
+      const tick = () => {
+        if (!mediaRecorderRef.current || mediaRecorderRef.current.state !== 'recording') return;
+        const now = performance.now();
+        if (now - lastRenderTime >= FRAME_MS - 3) {
+          lastRenderTime = now;
+          renderStage();
+        }
+      };
+
+      // 1. Foreground smooth sync with display refresh
+      const animLoop = () => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+          tick();
+          recordingAnimFrameRef.current = requestAnimationFrame(animLoop);
+        }
+      };
+      recordingAnimFrameRef.current = requestAnimationFrame(animLoop);
+
+      // 2. Background Steady Timer: Guarantees 30fps frames even when tab is minimized or backgrounded!
+      recordingIntervalRef.current = setInterval(tick, 33);
+
+      // 3. Capture 30fps canvas stream and combine with noise-cancelled audio
+      const canvasStream = canvas.captureStream(30);
+      const canvasVideoTrack = canvasStream.getVideoTracks()[0];
+      if (canvasVideoTrack) {
+        canvasVideoTrack.contentHint = 'detail';
+      }
+      const combined = new MediaStream();
+      canvasStream.getVideoTracks().forEach((vt) => combined.addTrack(vt));
+
+      if (destination) {
+        destination.stream.getAudioTracks().forEach((at) => combined.addTrack(at));
+      } else if (localStreamRef.current && localStreamRef.current.getAudioTracks().length > 0) {
+        localStreamRef.current.getAudioTracks().forEach((at) => combined.addTrack(at));
       }
 
       const mimeTypes = [
@@ -1184,7 +1908,12 @@ export const MeetRoom: React.FC = () => {
       ];
       const mimeType = mimeTypes.find((m) => (window as any).MediaRecorder?.isTypeSupported(m)) || '';
 
-      const recorder = new MediaRecorder(combined, mimeType ? { mimeType } : undefined);
+      // High-Bitrate Studio Recorder: 6.0 Mbps Full HD 1080p Video + 192 kbps Voice for pristine student playback
+      const recorder = new MediaRecorder(combined, {
+        mimeType: mimeType || undefined,
+        videoBitsPerSecond: 6000000,
+        audioBitsPerSecond: 192000,
+      });
       recordedChunksRef.current = [];
 
       recorder.ondataavailable = (event) => {
@@ -1194,13 +1923,28 @@ export const MeetRoom: React.FC = () => {
       };
 
       recorder.onstop = async () => {
+        if (recordingIntervalRef.current) {
+          clearInterval(recordingIntervalRef.current);
+          recordingIntervalRef.current = null;
+        }
+        if (recordingAnimFrameRef.current) {
+          cancelAnimationFrame(recordingAnimFrameRef.current);
+          recordingAnimFrameRef.current = null;
+        }
+        highpassProcessorRef.current = null;
+
+        recordingVideoCacheRef.current.forEach((el) => {
+          try { el.srcObject = null; } catch {}
+        });
+        recordingVideoCacheRef.current.clear();
+        recordingConnectedAudioTracksRef.current.clear();
+
         const blob = new Blob(recordedChunksRef.current, { type: mimeType || 'video/webm' });
         const meetingId = sessionData?.session?.meeting_id || roomId || 'HC-MEET';
         const safeTitle = (sessionData?.session?.title || 'Session').replace(/[^a-zA-Z0-9_-]/g, '_');
         const timestamp = new Date().toISOString().slice(0, 10);
-        const fileName = `Hadescore_${meetingId}_${safeTitle}_${timestamp}.webm`;
+        const fileName = `Hadescore_Meet_${meetingId}_${safeTitle}_${timestamp}.webm`;
 
-        // 1. Instant local offline download directly to host computer
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -1210,14 +1954,13 @@ export const MeetRoom: React.FC = () => {
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 10000);
 
-        // 2. Mark recording status in DB without saving heavy video file to cloud/server
         try {
           await api.post(`meet/room/${roomId}/recording-status`, { has_recording: true });
         } catch (statusErr) {
           console.warn('Could not update recording status:', statusErr);
         }
 
-        toast.success(`Recording downloaded to your computer: ${fileName}`);
+        toast.success(`Meeting recording downloaded: ${fileName}`);
         recordedChunksRef.current = [];
       };
 
@@ -1226,15 +1969,31 @@ export const MeetRoom: React.FC = () => {
       setIsRecording(true);
       setRecordingDuration(0);
       recordingDurationRef.current = 0;
-      toast.success('Lecture recording started with audio capture.');
+      toast.success('Session recording started.');
     } catch (err: any) {
       console.error('Recording initialization error:', err);
-      toast.error('Unable to start recording in this browser: ' + (err.message || 'Unknown error'));
+      toast.error('Unable to start recording: ' + (err.message || 'Unknown error'));
     }
   };
 
   const handleStopRecording = async (): Promise<void> => {
     return new Promise<void>((resolve) => {
+      if (recordingIntervalRef.current) {
+        clearInterval(recordingIntervalRef.current);
+        recordingIntervalRef.current = null;
+      }
+      if (recordingAnimFrameRef.current) {
+        cancelAnimationFrame(recordingAnimFrameRef.current);
+        recordingAnimFrameRef.current = null;
+      }
+      highpassProcessorRef.current = null;
+
+      recordingVideoCacheRef.current.forEach((el) => {
+        try { el.srcObject = null; } catch {}
+      });
+      recordingVideoCacheRef.current.clear();
+      recordingConnectedAudioTracksRef.current.clear();
+
       const rec = mediaRecorderRef.current;
       if (rec && rec.state !== 'inactive') {
         const oldOnStop = rec.onstop;
@@ -1284,6 +2043,16 @@ export const MeetRoom: React.FC = () => {
 
   const handleExit = async () => {
     // 1. Discard in-progress recording on meeting exit (no auto-download, no server saving)
+    if (recordingAnimFrameRef.current) {
+      cancelAnimationFrame(recordingAnimFrameRef.current);
+      recordingAnimFrameRef.current = null;
+    }
+    recordingVideoCacheRef.current.forEach((el) => {
+      try { el.srcObject = null; } catch {}
+    });
+    recordingVideoCacheRef.current.clear();
+    recordingConnectedAudioTracksRef.current.clear();
+
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try {
         mediaRecorderRef.current.onstop = null;
@@ -1376,9 +2145,9 @@ export const MeetRoom: React.FC = () => {
   // ─────────────────────────────────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="h-screen w-screen bg-[#fbf8f4] flex flex-col items-center justify-center text-[#1a1d23] select-none">
-        <div className="w-10 h-10 border-3 border-[#8C6D52] border-t-transparent rounded-full animate-spin mb-4" />
-        <h2 className="text-base font-bold tracking-wide text-[#1a1d23]">Connecting to Hadescore Meet</h2>
+      <div className="h-screen w-screen bg-[#f0f6fc] flex flex-col items-center justify-center text-[#0f172a] select-none">
+        <div className="w-10 h-10 border-3 border-[#0052FF] border-t-transparent rounded-full animate-spin mb-4" />
+        <h2 className="text-base font-bold tracking-wide text-[#0f172a]">Connecting to Hadescore Meet</h2>
         <p className="text-xs text-[#6b7280] mt-1">Verifying cryptographic authorization</p>
       </div>
     );
@@ -1389,17 +2158,17 @@ export const MeetRoom: React.FC = () => {
   // ─────────────────────────────────────────────────────────────────────────────
   if (isGuestMode && !sessionData) {
     return (
-      <div className="min-h-[100dvh] w-full bg-[#fbf8f4] flex flex-col items-center justify-center p-4 sm:p-6 text-[#1a1d23] select-none">
-        <div className="max-w-md w-full bg-white border border-[#ede8df] rounded-3xl p-6 sm:p-8 shadow-xl">
-          <div className="w-14 h-14 rounded-2xl bg-[#f5f2eb] border border-[#ede8df] flex items-center justify-center mx-auto mb-4 text-[#8C6D52]">
+      <div className="min-h-[100dvh] w-full bg-[#f0f6fc] flex flex-col items-center justify-center p-4 sm:p-6 text-[#0f172a] select-none">
+        <div className="max-w-md w-full bg-white border border-[#e2e8f0] rounded-3xl p-6 sm:p-8 shadow-xl">
+          <div className="w-14 h-14 rounded-2xl bg-[#f1f5f9] border border-[#e2e8f0] flex items-center justify-center mx-auto mb-4 text-[#0052FF]">
             <Users className="w-7 h-7" />
           </div>
 
           <div className="text-center mb-6">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C6D52] block mb-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052FF] block mb-1">
               Guest Access • Hadescore Meet
             </span>
-            <h2 className="text-xl font-bold text-[#1a1d23] leading-tight">
+            <h2 className="text-xl font-bold text-[#0f172a] leading-tight">
               {publicInfo?.title || 'Live Conference Room'}
             </h2>
             <p className="text-xs text-[#6b7280] mt-1.5 leading-relaxed">
@@ -1407,24 +2176,9 @@ export const MeetRoom: React.FC = () => {
             </p>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#faf8f5] border border-[#ede8df] text-xs space-y-1.5 mb-6 text-[#6b7280]">
-            <div className="flex justify-between">
-              <span>Host:</span>
-              <span className="font-bold text-[#1a1d23]">
-                {publicInfo?.hostName || 'Host'}
-              </span>
-            </div>
-            {publicInfo?.course_title && (
-              <div className="flex justify-between">
-                <span>Course:</span>
-                <span className="font-bold text-[#1a1d23] truncate max-w-[200px]">{publicInfo.course_title}</span>
-              </div>
-            )}
-          </div>
-
           <form onSubmit={handleGuestKnockSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-[#1a1d23] mb-1.5">
+              <label className="block text-xs font-bold text-[#0f172a] mb-1.5">
                 Your Full Name
               </label>
               <input
@@ -1433,12 +2187,12 @@ export const MeetRoom: React.FC = () => {
                 value={guestName}
                 onChange={(e) => setGuestName(e.target.value)}
                 placeholder="e.g. Arun Kumar"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#ede8df] rounded-xl text-xs text-[#1a1d23] placeholder-[#9ca3af] focus:outline-none focus:border-[#8C6D52] focus:ring-1 focus:ring-[#8C6D52] transition"
+                className="w-full px-3.5 py-2.5 bg-white border border-[#e2e8f0] rounded-xl text-xs text-[#0f172a] placeholder-[#9ca3af] focus:outline-none focus:border-[#0052FF] focus:ring-1 focus:ring-[#0052FF] transition"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#1a1d23] mb-1.5">
+              <label className="block text-xs font-bold text-[#0f172a] mb-1.5">
                 Your Email Address
               </label>
               <input
@@ -1447,14 +2201,14 @@ export const MeetRoom: React.FC = () => {
                 value={guestEmail}
                 onChange={(e) => setGuestEmail(e.target.value)}
                 placeholder="e.g. arun@gmail.com"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#ede8df] rounded-xl text-xs text-[#1a1d23] placeholder-[#9ca3af] focus:outline-none focus:border-[#8C6D52] focus:ring-1 focus:ring-[#8C6D52] transition"
+                className="w-full px-3.5 py-2.5 bg-white border border-[#e2e8f0] rounded-xl text-xs text-[#0f172a] placeholder-[#9ca3af] focus:outline-none focus:border-[#0052FF] focus:ring-1 focus:ring-[#0052FF] transition"
               />
             </div>
 
             <button
               type="submit"
               disabled={guestSubmitting}
-              className="w-full py-3 px-4 bg-[#8C6D52] hover:bg-[#72573f] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition tracking-wide shadow-sm flex items-center justify-center space-x-2"
+              className="w-full py-3 px-4 bg-[#0052FF] hover:bg-[#0043d9] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition tracking-wide shadow-sm flex items-center justify-center space-x-2"
             >
               {guestSubmitting ? (
                 <>
@@ -1467,10 +2221,10 @@ export const MeetRoom: React.FC = () => {
             </button>
           </form>
 
-          <div className="mt-6 text-center pt-4 border-t border-[#ede8df]">
+          <div className="mt-6 text-center pt-4 border-t border-[#e2e8f0]">
             <p className="text-[11px] text-[#6b7280]">
               Already enrolled student?{' '}
-              <a href="/login" className="font-bold text-[#8C6D52] hover:underline">
+              <a href="/login" className="font-bold text-[#0052FF] hover:underline">
                 Sign in with LMS account
               </a>
             </p>
@@ -1482,16 +2236,16 @@ export const MeetRoom: React.FC = () => {
 
   if (errorMsg) {
     return (
-      <div className="min-h-[100dvh] w-full bg-[#fbf8f4] flex flex-col items-center justify-center p-4 sm:p-6 text-[#1a1d23] select-none">
-        <div className="max-w-md w-full bg-white border border-[#ede8df] rounded-2xl p-6 sm:p-8 text-center shadow-xl">
+      <div className="min-h-[100dvh] w-full bg-[#f0f6fc] flex flex-col items-center justify-center p-4 sm:p-6 text-[#0f172a] select-none">
+        <div className="max-w-md w-full bg-white border border-[#e2e8f0] rounded-2xl p-6 sm:p-8 text-center shadow-xl">
           <div className="w-14 h-14 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center mx-auto mb-4 text-rose-600">
             <AlertCircle className="w-7 h-7" />
           </div>
-          <h2 className="text-lg font-bold text-[#1a1d23] mb-2">Unable to Join Meeting</h2>
+          <h2 className="text-lg font-bold text-[#0f172a] mb-2">Unable to Join Meeting</h2>
           <p className="text-xs text-[#6b7280] mb-6 leading-relaxed">{errorMsg}</p>
           <button
             onClick={handleExit}
-            className="w-full py-3 px-4 bg-[#8C6D52] hover:bg-[#72573f] text-white rounded-xl text-xs font-bold transition tracking-wide shadow-sm"
+            className="w-full py-3 px-4 bg-[#0052FF] hover:bg-[#0043d9] text-white rounded-xl text-xs font-bold transition tracking-wide shadow-sm"
           >
             Return to Dashboard
           </button>
@@ -1505,17 +2259,17 @@ export const MeetRoom: React.FC = () => {
   // ─────────────────────────────────────────────────────────────────────────────
   if (isJoined && isWaitingRoom) {
     return (
-      <div className="min-h-[100dvh] w-full bg-[#fbf8f4] text-[#1a1d23] flex flex-col items-center justify-center p-4 sm:p-6 select-none overflow-y-auto">
-        <div className="max-w-md w-full bg-white border border-[#ede8df] rounded-3xl p-6 sm:p-8 text-center shadow-xl space-y-5 my-auto">
+      <div className="min-h-[100dvh] w-full bg-[#f0f6fc] text-[#0f172a] flex flex-col items-center justify-center p-4 sm:p-6 select-none overflow-y-auto">
+        <div className="max-w-md w-full bg-white border border-[#e2e8f0] rounded-3xl p-6 sm:p-8 text-center shadow-xl space-y-5 my-auto">
           <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto text-amber-800">
             <Clock className="w-8 h-8 animate-pulse" />
           </div>
 
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C6D52] block mb-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052FF] block mb-1">
               Waiting for Host
             </span>
-            <h2 className="text-xl font-bold text-[#1a1d23] leading-tight">
+            <h2 className="text-xl font-bold text-[#0f172a] leading-tight">
               {sessionData?.session?.title || 'Meeting Session'}
             </h2>
             <p className="text-xs text-[#6b7280] mt-2 leading-relaxed">
@@ -1523,28 +2277,16 @@ export const MeetRoom: React.FC = () => {
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#faf8f5] border border-[#ede8df] text-xs text-left space-y-2 text-[#6b7280]">
-            <div className="flex justify-between">
-              <span>Host:</span>
-              <span className="font-bold text-[#1a1d23]">
-                {sessionData?.session?.hostName || 'Host'}
-              </span>
-            </div>
-            {sessionData?.session?.courseTitle && (
-              <div className="flex justify-between">
-                <span>Course:</span>
-                <span className="font-bold text-[#1a1d23]">{sessionData.session.courseTitle}</span>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <span>Status:</span>
+          <div className="p-3.5 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0] text-xs text-center space-y-1 text-[#6b7280]">
+            <div className="flex items-center justify-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
               <span className="font-bold text-amber-800">Knocked / Pending Host Approval</span>
             </div>
           </div>
 
           <button
             onClick={handleExit}
-            className="w-full py-2.5 px-4 bg-[#f5f2eb] hover:bg-[#ede8df] text-[#6b7280] hover:text-[#1a1d23] rounded-xl text-xs font-bold transition border border-[#ede8df]"
+            className="w-full py-2.5 px-4 bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#6b7280] hover:text-[#0f172a] rounded-xl text-xs font-bold transition border border-[#e2e8f0]"
           >
             Leave Waiting Room
           </button>
@@ -1567,7 +2309,7 @@ export const MeetRoom: React.FC = () => {
 
   if (!isJoined) {
     return (
-      <div className="min-h-[100dvh] w-full bg-[#fbf8f4] text-[#1a1d23] flex flex-col items-center justify-center p-3 sm:p-4 md:p-8 select-none overflow-y-auto">
+      <div className="min-h-[100dvh] w-full bg-[#f0f6fc] text-[#0f172a] flex flex-col items-center justify-center p-3 sm:p-4 md:p-8 select-none overflow-y-auto">
         {isInsecureOrigin && (
           <div className="max-w-4xl w-full mb-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start space-x-2.5 shadow-sm">
             <AlertCircle className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
@@ -1607,25 +2349,25 @@ export const MeetRoom: React.FC = () => {
         <div className="max-w-4xl w-full grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
           {/* Left: Camera Preview Tile */}
           <div className="md:col-span-7 flex flex-col items-center">
-            <div className="relative w-full aspect-video bg-[#eee9df] rounded-3xl overflow-hidden border-2 border-[#ede8df] shadow-lg flex items-center justify-center">
+            <div className="relative w-full aspect-video bg-[#f1f5f9] rounded-3xl overflow-hidden border-2 border-[#e2e8f0] shadow-lg flex items-center justify-center">
               {lobbyVideoEnabled && lobbyStream ? (
                 <video ref={lobbyVideoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
               ) : (
                 <div className="flex flex-col items-center justify-center space-y-2">
-                  <div className="w-20 h-20 rounded-full bg-white border-2 border-[#ede8df] flex items-center justify-center text-xl font-bold text-[#8C6D52] shadow-sm">
+                  <div className="w-20 h-20 rounded-full bg-white border-2 border-[#e2e8f0] flex items-center justify-center text-xl font-bold text-[#0052FF] shadow-sm">
                     {user?.first_name ? user.first_name[0] : 'H'}
                   </div>
-                  <span className="text-xs text-[#7c776e] font-medium">Camera is turned off</span>
+                  <span className="text-xs text-[#64748b] font-medium">Camera is turned off</span>
                 </div>
               )}
 
               {/* Lobby preview quick mic/camera toggles */}
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center space-x-3 bg-white/95 backdrop-blur-md px-4 py-2 rounded-full border border-[#ede8df] shadow-md">
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center space-x-3 bg-white/95 backdrop-blur-md px-4 py-2 rounded-full border border-[#e2e8f0] shadow-md">
                 <button
                   onClick={() => setLobbyAudioEnabled((v) => !v)}
                   className={`p-2.5 rounded-full transition ${
                     lobbyAudioEnabled
-                      ? 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23]'
+                      ? 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a]'
                       : 'bg-rose-600 hover:bg-rose-700 text-white'
                   }`}
                   title={lobbyAudioEnabled ? 'Mute microphone' : 'Unmute microphone'}
@@ -1636,7 +2378,7 @@ export const MeetRoom: React.FC = () => {
                   onClick={toggleLobbyVideo}
                   className={`p-2.5 rounded-full transition ${
                     lobbyVideoEnabled
-                      ? 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23]'
+                      ? 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a]'
                       : 'bg-rose-600 hover:bg-rose-700 text-white'
                   }`}
                   title={lobbyVideoEnabled ? 'Stop camera' : 'Start camera'}
@@ -1653,7 +2395,7 @@ export const MeetRoom: React.FC = () => {
                 <select
                   value={selectedAudioInput}
                   onChange={(e) => setSelectedAudioInput(e.target.value)}
-                  className="w-full py-1.5 px-2 bg-white border border-[#ede8df] text-xs text-[#1a1d23] rounded-xl focus:outline-none focus:border-[#8C6D52]"
+                  className="w-full py-1.5 px-2 bg-white border border-[#e2e8f0] text-xs text-[#0f172a] rounded-xl focus:outline-none focus:border-[#0052FF]"
                 >
                   {audioDevices.map((d) => (
                     <option key={d.deviceId} value={d.deviceId}>
@@ -1667,7 +2409,7 @@ export const MeetRoom: React.FC = () => {
                 <select
                   value={selectedVideoInput}
                   onChange={(e) => setSelectedVideoInput(e.target.value)}
-                  className="w-full py-1.5 px-2 bg-white border border-[#ede8df] text-xs text-[#1a1d23] rounded-xl focus:outline-none focus:border-[#8C6D52]"
+                  className="w-full py-1.5 px-2 bg-white border border-[#e2e8f0] text-xs text-[#0f172a] rounded-xl focus:outline-none focus:border-[#0052FF]"
                 >
                   {videoDevices.map((d) => (
                     <option key={d.deviceId} value={d.deviceId}>
@@ -1680,43 +2422,29 @@ export const MeetRoom: React.FC = () => {
           </div>
 
           {/* Right: Meeting Info & Join Action */}
-          <div className="md:col-span-5 bg-white border border-[#ede8df] rounded-3xl p-6 shadow-xl flex flex-col justify-between">
+          <div className="md:col-span-5 bg-white border border-[#e2e8f0] rounded-3xl p-6 shadow-xl flex flex-col justify-between">
             <div>
-              <div className="flex items-center space-x-2 text-[#8C6D52] mb-3">
+              <div className="flex items-center space-x-2 text-[#0052FF] mb-3">
                 <ShieldCheck className="w-5 h-5" />
                 <span className="text-xs font-bold uppercase tracking-wider">Hadescore Meet</span>
               </div>
-              <h1 className="text-xl font-bold text-[#1a1d23] mb-2 leading-tight">
+              <h1 className="text-xl font-bold text-[#0f172a] mb-2 leading-tight">
                 {sessionData?.session?.title || 'Session Room'}
               </h1>
               <p className="text-xs text-[#6b7280] mb-6 line-clamp-3">
                 {sessionData?.session?.description || 'Internal WebRTC live conference session.'}
               </p>
 
-              <div className="space-y-3 mb-6 bg-[#faf8f5] p-4 rounded-2xl border border-[#ede8df] text-xs text-[#6b7280]">
+              <div className="space-y-3 mb-6 bg-[#f8fafc] p-4 rounded-2xl border border-[#e2e8f0] text-xs text-[#6b7280]">
                 <div className="flex justify-between items-center">
                   <span>Room:</span>
                   <span className="font-bold text-emerald-600">
                     Active
                   </span>
                 </div>
-                {sessionData?.session?.courseTitle && (
-                  <div className="flex justify-between items-center">
-                    <span>Course:</span>
-                    <span className="font-bold text-[#1a1d23] truncate max-w-[180px]">
-                      {sessionData.session.courseTitle}
-                    </span>
-                  </div>
-                )}
-                <div className="flex justify-between items-center">
-                  <span>Host:</span>
-                  <span className="font-bold text-[#1a1d23]">
-                    {sessionData?.session?.hostName || 'Host'}
-                  </span>
-                </div>
                 <div className="flex justify-between items-center">
                   <span>Joining As:</span>
-                  <span className="font-bold text-[#8C6D52] tracking-wide">
+                  <span className="font-bold text-[#0052FF] tracking-wide">
                     {user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email : guestName || 'Participant'}
                   </span>
                 </div>
@@ -1747,13 +2475,13 @@ export const MeetRoom: React.FC = () => {
                   stopLobbyStream();
                   setIsJoined(true);
                 }}
-                className="w-full py-3.5 bg-[#8C6D52] hover:bg-[#74573f] text-white rounded-xl text-xs font-bold tracking-wide transition shadow-md shadow-[#8C6D52]/20 cursor-pointer"
+                className="w-full py-3.5 bg-[#0052FF] hover:bg-[#0043d9] text-white rounded-xl text-xs font-bold tracking-wide transition shadow-md shadow-[#0052FF]/20 cursor-pointer"
               >
                 Join Meeting Now
               </button>
               <button
                 onClick={handleExit}
-                className="w-full py-2.5 bg-transparent hover:bg-[#f5f2eb] text-[#6b7280] hover:text-[#1a1d23] rounded-xl text-xs font-semibold transition border border-[#ede8df]"
+                className="w-full py-2.5 bg-transparent hover:bg-[#f1f5f9] text-[#6b7280] hover:text-[#0f172a] rounded-xl text-xs font-semibold transition border border-[#e2e8f0]"
               >
                 Cancel and Return
               </button>
@@ -1767,29 +2495,14 @@ export const MeetRoom: React.FC = () => {
   // ─────────────────────────────────────────────────────────────────────────────
   // RENDER: Live In-Call Room Interface (Exact Student Oatmeal Theme)
   // ─────────────────────────────────────────────────────────────────────────────
-  const selfName = user
-    ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email
-    : (sessionData?.user?.name && sessionData.user.name !== 'Mentor' && sessionData.user.name !== 'Participant')
-    ? sessionData.user.name
-    : guestName || (isHost ? (sessionData?.session?.hostName || 'Host') : 'You');
   const totalCount = peers.length + 1;
 
-  const resolvePeerName = (p: { userName?: string; isHost?: boolean }) => {
-    if (p.userName && p.userName !== 'Mentor' && p.userName !== 'Participant' && p.userName !== 'Course Mentor') {
-      return p.userName;
-    }
-    if (p.isHost) {
-      return sessionData?.session?.hostName || 'Host';
-    }
-    return p.userName || 'Participant';
-  };
-
   return (
-    <div className="relative h-[100dvh] w-screen bg-[#fbf8f4] text-[#1a1d23] flex flex-col select-none overflow-hidden font-sans">
+    <div className="relative h-[100dvh] w-screen bg-[#f0f6fc] text-[#0f172a] flex flex-col select-none overflow-hidden font-sans">
       {/* ── Network Interruption Auto-Recovery Overlay ── */}
       {!isConnected && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-200">
-          <div className="w-14 h-14 rounded-full border-4 border-[#8C6D52]/30 border-t-[#8C6D52] animate-spin mb-4" />
+          <div className="w-14 h-14 rounded-full border-4 border-[#0052FF]/30 border-t-[#0052FF] animate-spin mb-4" />
           <h3 className="text-base font-bold text-white mb-1.5">Reconnecting to Meeting...</h3>
           <p className="text-xs text-slate-300 max-w-sm">
             Network connection interrupted. Auto-recovery is reconnecting your audio and video streams automatically.
@@ -1819,14 +2532,14 @@ export const MeetRoom: React.FC = () => {
       )}
 
       {/* ── Top Header Bar ── */}
-      <header className="h-14 px-3 sm:px-5 bg-white/95 backdrop-blur-md border-b border-[#ede8df] flex items-center justify-between z-20 flex-shrink-0 shadow-xs">
+      <header className="h-14 px-3 sm:px-5 bg-white/95 backdrop-blur-md border-b border-[#e2e8f0] flex items-center justify-between z-20 flex-shrink-0 shadow-xs">
         <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#8C6D52] flex items-center justify-center font-bold text-white text-xs sm:text-sm shadow-xs flex-shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#0052FF] flex items-center justify-center font-bold text-white text-xs sm:text-sm shadow-xs flex-shrink-0">
             H
           </div>
           <div className="min-w-0">
             <div className="flex items-center space-x-1.5 sm:space-x-2">
-              <h2 className="text-xs sm:text-sm font-bold text-[#1a1d23] tracking-wide truncate max-w-[120px] sm:max-w-[200px] md:max-w-[320px]">
+              <h2 className="text-xs sm:text-sm font-bold text-[#0f172a] tracking-wide truncate max-w-[120px] sm:max-w-[200px] md:max-w-[320px]">
                 {sessionData?.session?.title || 'Hadescore Meet'}
               </h2>
               <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex-shrink-0">
@@ -1841,7 +2554,7 @@ export const MeetRoom: React.FC = () => {
             </div>
             <div className="flex items-center space-x-1.5 sm:space-x-2 text-[10px] sm:text-[11px] text-[#6b7280]">
               <span className="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
-              <span className="font-mono text-[#8C6D52] font-bold">{formatTimer(meetingDuration)}</span>
+              <span className="font-mono text-[#0052FF] font-bold">{formatTimer(meetingDuration)}</span>
               <span className="hidden sm:inline">•</span>
               <span className="hidden sm:inline truncate max-w-[140px]">{sessionData?.session?.courseTitle || 'Live Conference'}</span>
               {timeRemainingSeconds !== null && timeRemainingSeconds > 0 && timeRemainingSeconds <= 300 && (
@@ -1868,7 +2581,7 @@ export const MeetRoom: React.FC = () => {
           ) : isHost ? (
             <button
               onClick={handleStartRecording}
-              className="hidden sm:flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-white hover:bg-rose-50 border border-[#ede8df] text-xs font-semibold text-[#1a1d23] shadow-xs transition cursor-pointer"
+              className="hidden sm:flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-white hover:bg-rose-50 border border-[#e2e8f0] text-xs font-semibold text-[#0f172a] shadow-xs transition cursor-pointer"
               title="Record this live session directly to video"
             >
               <Radio className="w-3.5 h-3.5 text-rose-600" />
@@ -1879,7 +2592,7 @@ export const MeetRoom: React.FC = () => {
           {/* Share Meeting Link */}
           <button
             onClick={() => setShowShareModal(true)}
-            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[#8C6D52] hover:bg-[#74573f] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
+            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[#0052FF] hover:bg-[#0043d9] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
             title="Share Meeting Link"
           >
             <Share2 className="w-3.5 h-3.5 text-white" />
@@ -1953,13 +2666,14 @@ export const MeetRoom: React.FC = () => {
           {isSomeoneSharing ? (
             /* Screen Sharing Layout */
             <div className="w-full h-full flex flex-col md:flex-row gap-2 sm:gap-3">
-              <div className="flex-1 h-full min-h-[220px] bg-[#f0ece4] rounded-2xl overflow-hidden border border-[#ede8df] relative flex items-center justify-center shadow-xs">
+              <div className="flex-1 h-full min-h-[220px] bg-[#f8fafc] rounded-2xl overflow-hidden border border-[#e2e8f0] relative flex items-center justify-center shadow-xs">
                 {isScreenSharing && screenStream ? (
                   <video
                     ref={localScreenVideoRef}
                     autoPlay
                     playsInline
                     muted
+                    style={{ imageRendering: 'crisp-edges' }}
                     className="w-full h-full object-contain"
                   />
                 ) : screenSharer?.stream ? (
@@ -1967,13 +2681,14 @@ export const MeetRoom: React.FC = () => {
                     ref={remoteScreenVideoRef}
                     autoPlay
                     playsInline
+                    style={{ imageRendering: 'crisp-edges' }}
                     className="w-full h-full object-contain"
                   />
                 ) : (
                   <div className="text-xs text-[#6b7280]">Presenting display stream...</div>
                 )}
-                <div className="absolute top-3 left-3 px-3 py-1 rounded-xl bg-white/95 backdrop-blur-md text-[#1a1d23] text-xs font-bold flex items-center space-x-1.5 border border-[#ede8df] shadow-xs">
-                  <Monitor className="w-3.5 h-3.5 text-[#8C6D52]" />
+                <div className="absolute top-3 left-3 px-3 py-1 rounded-xl bg-white/95 backdrop-blur-md text-[#0f172a] text-xs font-bold flex items-center space-x-1.5 border border-[#e2e8f0] shadow-xs">
+                  <Monitor className="w-3.5 h-3.5 text-[#0052FF]" />
                   <span>{isScreenSharing ? 'You are presenting' : `${screenSharer?.userName} is presenting`}</span>
                 </div>
               </div>
@@ -2023,11 +2738,11 @@ export const MeetRoom: React.FC = () => {
                 {hiddenCount > 0 && (
                   <button
                     onClick={() => setActiveDrawer('participants')}
-                    className="w-36 sm:w-48 md:w-full h-28 sm:h-36 flex-shrink-0 rounded-2xl bg-[#faf8f5] hover:bg-[#ede8df] border-2 border-dashed border-[#ede8df] flex flex-col items-center justify-center p-2 text-center transition cursor-pointer text-[#8C6D52]"
+                    className="w-36 sm:w-48 md:w-full h-28 sm:h-36 flex-shrink-0 rounded-2xl bg-[#f8fafc] hover:bg-[#e2e8f0] border-2 border-dashed border-[#e2e8f0] flex flex-col items-center justify-center p-2 text-center transition cursor-pointer text-[#0052FF]"
                   >
                     <Users className="w-5 h-5 mb-1" />
-                    <span className="text-xs font-bold text-[#1a1d23]">+{hiddenCount} More</span>
-                    <span className="text-[10px] text-[#7c776e]">in attendance</span>
+                    <span className="text-xs font-bold text-[#0f172a]">+{hiddenCount} More</span>
+                    <span className="text-[10px] text-[#64748b]">in attendance</span>
                   </button>
                 )}
               </div>
@@ -2035,12 +2750,12 @@ export const MeetRoom: React.FC = () => {
           ) : isWhiteboardOpen ? (
             /* Collaborative Whiteboard Canvas Mode */
             <div className="w-full h-full flex flex-col md:flex-row gap-2 sm:gap-3">
-              <div className="flex-1 h-full min-h-[300px] bg-white rounded-3xl overflow-hidden border border-[#ede8df] relative flex flex-col shadow-sm">
+              <div className="flex-1 h-full min-h-[300px] bg-white rounded-3xl overflow-hidden border border-[#e2e8f0] relative flex flex-col shadow-sm">
                 {/* Whiteboard Controls Header */}
-                <div className="h-12 px-3 sm:px-4 bg-[#faf8f5] border-b border-[#ede8df] flex items-center justify-between flex-shrink-0">
+                <div className="h-12 px-3 sm:px-4 bg-[#f8fafc] border-b border-[#e2e8f0] flex items-center justify-between flex-shrink-0">
                   <div className="flex items-center space-x-2 sm:space-x-3">
-                    <span className="text-xs font-bold text-[#1a1d23] flex items-center space-x-1.5">
-                      <PenTool className="w-4 h-4 text-[#8C6D52]" />
+                    <span className="text-xs font-bold text-[#0f172a] flex items-center space-x-1.5">
+                      <PenTool className="w-4 h-4 text-[#0052FF]" />
                       <span>{isHost ? 'Live Whiteboard' : 'Host Presentation Board'}</span>
                     </span>
 
@@ -2048,8 +2763,8 @@ export const MeetRoom: React.FC = () => {
                     {isHost && (
                       <>
                         {/* Colors */}
-                        <div className="flex items-center space-x-1.5 pl-2 sm:pl-3 border-l border-[#ede8df]">
-                          {['#1a1d23', '#8C6D52', '#dc2626', '#2563eb', '#16a34a'].map((c) => (
+                        <div className="flex items-center space-x-1.5 pl-2 sm:pl-3 border-l border-[#e2e8f0]">
+                          {['#0f172a', '#0052FF', '#dc2626', '#2563eb', '#16a34a'].map((c) => (
                             <button
                               key={c}
                               onClick={() => {
@@ -2057,7 +2772,7 @@ export const MeetRoom: React.FC = () => {
                                 setWhiteboardEraser(false);
                               }}
                               className={`w-5 h-5 rounded-full transition-transform cursor-pointer ${
-                                whiteboardColor === c && !whiteboardEraser ? 'scale-125 ring-2 ring-offset-1 ring-[#8C6D52]' : 'hover:scale-110'
+                                whiteboardColor === c && !whiteboardEraser ? 'scale-125 ring-2 ring-offset-1 ring-[#0052FF]' : 'hover:scale-110'
                               }`}
                               style={{ backgroundColor: c }}
                               title={`Color ${c}`}
@@ -2066,13 +2781,13 @@ export const MeetRoom: React.FC = () => {
                         </div>
 
                         {/* Size Selector */}
-                        <div className="hidden sm:flex items-center space-x-1 pl-2 border-l border-[#ede8df]">
+                        <div className="hidden sm:flex items-center space-x-1 pl-2 border-l border-[#e2e8f0]">
                           {[2, 4, 8].map((s) => (
                             <button
                               key={s}
                               onClick={() => setWhiteboardSize(s)}
                               className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
-                                whiteboardSize === s ? 'bg-[#8C6D52] text-white' : 'bg-white border border-[#ede8df] text-[#6b7280]'
+                                whiteboardSize === s ? 'bg-[#0052FF] text-white' : 'bg-white border border-[#e2e8f0] text-[#6b7280]'
                               }`}
                             >
                               {s === 2 ? 'Thin' : s === 4 ? 'Med' : 'Thick'}
@@ -2084,7 +2799,7 @@ export const MeetRoom: React.FC = () => {
                         <button
                           onClick={() => setWhiteboardEraser(!whiteboardEraser)}
                           className={`p-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1 cursor-pointer ${
-                            whiteboardEraser ? 'bg-[#8C6D52] text-white' : 'bg-white hover:bg-[#ede8df] text-[#6b7280] border border-[#ede8df]'
+                            whiteboardEraser ? 'bg-[#0052FF] text-white' : 'bg-white hover:bg-[#e2e8f0] text-[#6b7280] border border-[#e2e8f0]'
                           }`}
                           title="Eraser"
                         >
@@ -2099,7 +2814,7 @@ export const MeetRoom: React.FC = () => {
                     {isHost && (
                       <button
                         onClick={clearWhiteboard}
-                        className="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-[#ede8df] text-[11px] font-bold transition flex items-center space-x-1 cursor-pointer"
+                        className="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-[#e2e8f0] text-[11px] font-bold transition flex items-center space-x-1 cursor-pointer"
                         title="Clear Board"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -2108,15 +2823,15 @@ export const MeetRoom: React.FC = () => {
                     )}
                     <button
                       onClick={downloadWhiteboardSnapshot}
-                      className="px-2 py-1 rounded-lg bg-white hover:bg-[#ede8df] text-[#1a1d23] border border-[#ede8df] text-[11px] font-bold transition flex items-center space-x-1 cursor-pointer"
+                      className="px-2 py-1 rounded-lg bg-white hover:bg-[#e2e8f0] text-[#0f172a] border border-[#e2e8f0] text-[11px] font-bold transition flex items-center space-x-1 cursor-pointer"
                       title="Save Whiteboard Snapshot as PNG"
                     >
-                      <Download className="w-3 h-3 text-[#8C6D52]" />
+                      <Download className="w-3 h-3 text-[#0052FF]" />
                       <span className="hidden sm:inline">Export</span>
                     </button>
                     <button
                       onClick={() => setIsWhiteboardOpen(false)}
-                      className="p-1 rounded-lg hover:bg-[#ede8df] text-[#6b7280] transition cursor-pointer"
+                      className="p-1 rounded-lg hover:bg-[#e2e8f0] text-[#6b7280] transition cursor-pointer"
                       title="Close Whiteboard"
                     >
                       <X className="w-4 h-4" />
@@ -2127,7 +2842,7 @@ export const MeetRoom: React.FC = () => {
                 {/* Canvas Area: Strictly Host Drawing Only */}
                 <div
                   ref={whiteboardContainerRef}
-                  className={`flex-1 w-full h-full relative bg-[#fbf8f4] touch-none overflow-hidden ${isHost ? 'cursor-crosshair' : 'cursor-default'}`}
+                  className={`flex-1 w-full h-full relative bg-[#f0f6fc] touch-none overflow-hidden ${isHost ? 'cursor-crosshair' : 'cursor-default'}`}
                 >
                   <canvas
                     ref={canvasRef}
@@ -2188,11 +2903,11 @@ export const MeetRoom: React.FC = () => {
                 {hiddenCount > 0 && (
                   <button
                     onClick={() => setActiveDrawer('participants')}
-                    className="w-36 sm:w-48 md:w-full h-28 sm:h-36 flex-shrink-0 rounded-2xl bg-[#faf8f5] hover:bg-[#ede8df] border-2 border-dashed border-[#ede8df] flex flex-col items-center justify-center p-2 text-center transition cursor-pointer text-[#8C6D52]"
+                    className="w-36 sm:w-48 md:w-full h-28 sm:h-36 flex-shrink-0 rounded-2xl bg-[#f8fafc] hover:bg-[#e2e8f0] border-2 border-dashed border-[#e2e8f0] flex flex-col items-center justify-center p-2 text-center transition cursor-pointer text-[#0052FF]"
                   >
                     <Users className="w-5 h-5 mb-1" />
-                    <span className="text-xs font-bold text-[#1a1d23]">+{hiddenCount} More</span>
-                    <span className="text-[10px] text-[#7c776e]">in attendance</span>
+                    <span className="text-xs font-bold text-[#0f172a]">+{hiddenCount} More</span>
+                    <span className="text-[10px] text-[#64748b]">in attendance</span>
                   </button>
                 )}
               </div>
@@ -2357,13 +3072,13 @@ export const MeetRoom: React.FC = () => {
               {hiddenCount > 0 && (
                 <button
                   onClick={() => setActiveDrawer('participants')}
-                  className="p-4 rounded-2xl bg-[#faf8f5] hover:bg-[#ede8df] border-2 border-dashed border-[#ede8df] flex flex-col items-center justify-center space-y-1.5 transition text-[#8C6D52] cursor-pointer shadow-xs group"
+                  className="p-4 rounded-2xl bg-[#f8fafc] hover:bg-[#e2e8f0] border-2 border-dashed border-[#e2e8f0] flex flex-col items-center justify-center space-y-1.5 transition text-[#0052FF] cursor-pointer shadow-xs group"
                 >
-                  <div className="w-12 h-12 rounded-full bg-white border border-[#ede8df] flex items-center justify-center text-[#8C6D52] group-hover:scale-105 transition shadow-xs">
+                  <div className="w-12 h-12 rounded-full bg-white border border-[#e2e8f0] flex items-center justify-center text-[#0052FF] group-hover:scale-105 transition shadow-xs">
                     <Users className="w-5 h-5" />
                   </div>
-                  <span className="text-xs font-bold text-[#1a1d23]">+{hiddenCount} More in Class</span>
-                  <span className="text-[10px] text-[#7c776e]">Click to view full attendee roster</span>
+                  <span className="text-xs font-bold text-[#0f172a]">+{hiddenCount} More in Class</span>
+                  <span className="text-[10px] text-[#64748b]">Click to view full attendee roster</span>
                 </button>
               )}
             </div>
@@ -2372,19 +3087,19 @@ export const MeetRoom: React.FC = () => {
 
         {/* ── Slide-Out Drawers (Chat & Participants) ── */}
         {activeDrawer !== 'none' && (
-          <aside className="fixed sm:static inset-y-0 right-0 w-full sm:w-80 md:w-96 bg-white border-l border-[#ede8df] flex flex-col z-50 sm:z-30 shadow-2xl sm:shadow-xl animate-in slide-in-from-right duration-200">
+          <aside className="fixed sm:static inset-y-0 right-0 w-full sm:w-80 md:w-96 bg-white border-l border-[#e2e8f0] flex flex-col z-50 sm:z-30 shadow-2xl sm:shadow-xl animate-in slide-in-from-right duration-200">
             {/* Drawer Header */}
-            <div className="h-14 px-5 border-b border-[#ede8df] flex items-center justify-between">
+            <div className="h-14 px-5 border-b border-[#e2e8f0] flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                {activeDrawer === 'chat' && <MessageSquare className="w-4 h-4 text-[#8C6D52]" />}
-                {activeDrawer === 'participants' && <Users className="w-4 h-4 text-[#8C6D52]" />}
-                <h3 className="text-sm font-bold text-[#1a1d23] tracking-wide">
+                {activeDrawer === 'chat' && <MessageSquare className="w-4 h-4 text-[#0052FF]" />}
+                {activeDrawer === 'participants' && <Users className="w-4 h-4 text-[#0052FF]" />}
+                <h3 className="text-sm font-bold text-[#0f172a] tracking-wide">
                   {activeDrawer === 'chat' ? 'Meeting Chat' : `Participants (${totalCount})`}
                 </h3>
               </div>
               <button
                 onClick={() => setActiveDrawer('none')}
-                className="p-1 rounded-lg text-[#6b7280] hover:text-[#1a1d23] hover:bg-[#f5f2eb] transition"
+                className="p-1 rounded-lg text-[#6b7280] hover:text-[#0f172a] hover:bg-[#f1f5f9] transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2396,17 +3111,17 @@ export const MeetRoom: React.FC = () => {
                 <div className="flex-1 p-4 overflow-y-auto space-y-3">
                   {chatMessages.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center text-xs text-[#6b7280]">
-                      <MessageSquare className="w-8 h-8 text-[#ede8df] mb-2" />
+                      <MessageSquare className="w-8 h-8 text-[#e2e8f0] mb-2" />
                       <span>No messages yet. Send a query to the room.</span>
                     </div>
                   ) : (
                     chatMessages.map((msg) => (
                       <div key={msg.id} className="text-xs space-y-1">
                         <div className="flex items-center justify-between text-[#6b7280]">
-                          <span className="font-bold text-[#1a1d23] flex items-center space-x-1">
+                          <span className="font-bold text-[#0f172a] flex items-center space-x-1">
                             <span>{msg.senderName}</span>
                             {msg.isHost && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] bg-[#8C6D52] text-white font-bold ml-1">
+                              <span className="px-1.5 py-0.2 rounded text-[9px] bg-[#0052FF] text-white font-bold ml-1">
                                 HOST
                               </span>
                             )}
@@ -2415,7 +3130,7 @@ export const MeetRoom: React.FC = () => {
                             {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
-                        <div className="p-2.5 rounded-2xl bg-[#faf8f5] border border-[#ede8df] text-[#1a1d23] leading-relaxed">
+                        <div className="p-2.5 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0] text-[#0f172a] leading-relaxed">
                           {msg.message}
                         </div>
                       </div>
@@ -2424,18 +3139,18 @@ export const MeetRoom: React.FC = () => {
                   <div ref={chatEndRef} />
                 </div>
 
-                <form onSubmit={handleSendMessage} className="p-3 border-t border-[#ede8df] bg-[#faf8f5] flex items-center space-x-2">
+                <form onSubmit={handleSendMessage} className="p-3 border-t border-[#e2e8f0] bg-[#f8fafc] flex items-center space-x-2">
                   <input
                     type="text"
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder="Type message..."
-                    className="flex-1 py-2 px-3 bg-white border border-[#ede8df] text-xs text-[#1a1d23] rounded-xl focus:outline-none focus:border-[#8C6D52]"
+                    className="flex-1 py-2 px-3 bg-white border border-[#e2e8f0] text-xs text-[#0f172a] rounded-xl focus:outline-none focus:border-[#0052FF]"
                   />
                   <button
                     type="submit"
                     disabled={!chatInput.trim()}
-                    className="p-2 rounded-xl bg-[#8C6D52] hover:bg-[#72573f] text-white disabled:opacity-40 transition shadow-xs"
+                    className="p-2 rounded-xl bg-[#0052FF] hover:bg-[#0043d9] text-white disabled:opacity-40 transition shadow-xs"
                   >
                     <Send className="w-4 h-4" />
                   </button>
@@ -2455,14 +3170,14 @@ export const MeetRoom: React.FC = () => {
                     {admissionRequests.map((req) => (
                       <div key={req.peerId} className="flex items-center justify-between text-xs p-1.5 bg-white rounded-xl border border-amber-100">
                         <div>
-                          <div className="font-bold text-[#1a1d23]">{req.userName}</div>
+                          <div className="font-bold text-[#0f172a]">{req.userName}</div>
                           <div className="text-[10px] text-[#6b7280]">{req.userEmail}</div>
                         </div>
                         <div className="flex items-center space-x-1">
                           <button
                             onClick={() => hostAdmitPeer(req.peerId)}
                             title="Admit"
-                            className="p-1 rounded-lg bg-[#8C6D52] text-white hover:bg-[#72573f]"
+                            className="p-1 rounded-lg bg-[#0052FF] text-white hover:bg-[#0043d9]"
                           >
                             <UserCheck className="w-3.5 h-3.5" />
                           </button>
@@ -2487,13 +3202,13 @@ export const MeetRoom: React.FC = () => {
                       value={participantSearch}
                       onChange={(e) => setParticipantSearch(e.target.value)}
                       placeholder={`Search ${peers.length} attendees...`}
-                      className="w-full px-3 py-1.5 pl-8 bg-[#faf8f5] border border-[#ede8df] rounded-xl text-xs text-[#1a1d23] placeholder-[#9ca3af] focus:outline-none focus:border-[#8C6D52]"
+                      className="w-full pl-9 pr-7 py-1.5 bg-[#f8fafc] border border-[#e2e8f0] rounded-xl text-xs text-[#0f172a] placeholder-[#9ca3af] focus:outline-none focus:border-[#0052FF]"
                     />
-                    <Users className="w-3.5 h-3.5 text-[#8C6D52] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <Users className="w-3.5 h-3.5 text-[#0052FF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     {participantSearch && (
                       <button
                         onClick={() => setParticipantSearch('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9ca3af] hover:text-[#1a1d23]"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9ca3af] hover:text-[#0f172a]"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -2502,17 +3217,17 @@ export const MeetRoom: React.FC = () => {
                 )}
 
                 {/* Local user row */}
-                <div className="p-3 rounded-2xl bg-[#faf8f5] border border-[#ede8df] flex items-center justify-between text-xs">
+                <div className="p-3 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0] flex items-center justify-between text-xs">
                   <div className="flex items-center space-x-2.5">
-                    <div className="w-8 h-8 rounded-full bg-white border border-[#ede8df] flex items-center justify-center font-bold text-[#8C6D52]">
+                    <div className="w-8 h-8 rounded-full bg-white border border-[#e2e8f0] flex items-center justify-center font-bold text-[#0052FF]">
                       {selfName[0]}
                     </div>
                     <div>
-                      <div className="font-bold text-[#1a1d23] flex items-center space-x-1">
+                      <div className="font-bold text-[#0f172a] flex items-center space-x-1">
                         <span>{selfName}</span>
-                        <span className="text-[10px] text-[#8C6D52] font-bold">(You)</span>
+                        <span className="text-[10px] text-[#0052FF] font-bold">(You)</span>
                         {isHost && (
-                          <span className="px-1.5 py-0.5 rounded text-[8px] bg-[#8C6D52] text-white font-bold uppercase shadow-2xs">
+                          <span className="px-1.5 py-0.5 rounded text-[8px] bg-[#0052FF] text-white font-bold uppercase shadow-2xs">
                             HOST
                           </span>
                         )}
@@ -2541,16 +3256,16 @@ export const MeetRoom: React.FC = () => {
                       ? peer.userName
                       : (peer.isHost ? (sessionData?.session?.hostName || 'Host') : (peer.userName || 'Participant'));
                     return (
-                      <div key={peer.peerId} className="p-3 rounded-2xl bg-white border border-[#ede8df] flex items-center justify-between text-xs">
+                      <div key={peer.peerId} className="p-3 rounded-2xl bg-white border border-[#e2e8f0] flex items-center justify-between text-xs">
                         <div className="flex items-center space-x-2.5">
-                          <div className="w-8 h-8 rounded-full bg-[#f5f2eb] border border-[#ede8df] flex items-center justify-center font-bold text-[#74573f]">
+                          <div className="w-8 h-8 rounded-full bg-[#f1f5f9] border border-[#e2e8f0] flex items-center justify-center font-bold text-[#0043d9]">
                             {(peerDisplayName[0] || 'P').toUpperCase()}
                           </div>
                           <div>
-                            <div className="font-bold text-[#1a1d23] flex items-center space-x-1">
+                            <div className="font-bold text-[#0f172a] flex items-center space-x-1">
                               <span>{peerDisplayName}</span>
                               {peer.isHost && (
-                                <span className="px-1.5 py-0.5 rounded text-[8px] bg-[#8C6D52] text-white font-bold uppercase shadow-2xs">
+                                <span className="px-1.5 py-0.5 rounded text-[8px] bg-[#0052FF] text-white font-bold uppercase shadow-2xs">
                                   HOST
                                 </span>
                               )}
@@ -2568,7 +3283,7 @@ export const MeetRoom: React.FC = () => {
                             {!peer.isVideoOff ? <Video className="w-3.5 h-3.5 text-emerald-600" /> : <VideoOff className="w-3.5 h-3.5 text-rose-500" />}
                           </div>
                           {isHost && (
-                            <div className="flex items-center space-x-1 ml-2 border-l border-[#ede8df] pl-2">
+                            <div className="flex items-center space-x-1 ml-2 border-l border-[#e2e8f0] pl-2">
                               <button
                                 onClick={() => hostTogglePeerMic(peer.peerId)}
                                 title={peer.isMuted ? 'Unmute participant' : 'Mute participant'}
@@ -2599,20 +3314,20 @@ export const MeetRoom: React.FC = () => {
       </div>
 
       {/* ── Bottom Control Toolbar ── */}
-      <footer className="h-16 sm:h-18 px-2 sm:px-6 bg-white/95 backdrop-blur-md border-t border-[#ede8df] flex items-center justify-between z-30 flex-shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] w-full">
+      <footer className="h-16 sm:h-18 px-2 sm:px-6 bg-white/95 backdrop-blur-md border-t border-[#e2e8f0] flex items-center justify-between z-30 flex-shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] w-full gap-2">
         <div className="hidden lg:flex items-center space-x-2 text-xs text-[#6b7280]">
-          <ShieldCheck className="w-4 h-4 text-[#8C6D52]" />
+          <ShieldCheck className="w-4 h-4 text-[#0052FF]" />
           <span>Hadescore Meet</span>
         </div>
 
         {/* Center Docked Meeting Action Buttons */}
-        <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 mx-auto">
+        <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 mx-auto overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] py-1 px-1 max-w-[calc(100vw-85px)] sm:max-w-none">
           {/* Microphone Button (Auto-Detects Inserted Device: Bluetooth, Earphones, or Default Mic) */}
           <button
             onClick={toggleAudio}
-            className={`p-2 sm:p-3 rounded-xl transition cursor-pointer flex items-center justify-center ${
+            className={`p-1.5 sm:p-2.5 md:p-3 rounded-xl transition cursor-pointer flex items-center justify-center shrink-0 ${
               audioEnabled
-                ? 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23] border border-[#ede8df]'
+                ? 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a] border border-[#e2e8f0]'
                 : 'bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-600/20'
             }`}
             title={
@@ -2629,7 +3344,7 @@ export const MeetRoom: React.FC = () => {
               isBluetoothDevice ? (
                 <Bluetooth className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
               ) : isHeadsetDevice ? (
-                <Headphones className="w-4 h-4 sm:w-5 sm:h-5 text-[#8C6D52]" />
+                <Headphones className="w-4 h-4 sm:w-5 sm:h-5 text-[#0052FF]" />
               ) : (
                 <Mic className="w-4 h-4 sm:w-5 sm:h-5" />
               )
@@ -2649,10 +3364,10 @@ export const MeetRoom: React.FC = () => {
                 toast.success('Meeting Audio Active (Speaker On)');
               }
             }}
-            className={`p-2 sm:p-3 rounded-xl transition cursor-pointer flex items-center justify-center ${
+            className={`p-1.5 sm:p-2.5 md:p-3 rounded-xl transition cursor-pointer flex items-center justify-center shrink-0 ${
               isSpeakerMuted
                 ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-600/20'
-                : 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23] border border-[#ede8df]'
+                : 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a] border border-[#e2e8f0]'
             }`}
             title={isSpeakerMuted ? 'Turn Speaker On (Unmute Incoming Audio)' : 'Turn Speaker Off (Mute Incoming Audio)'}
           >
@@ -2666,9 +3381,9 @@ export const MeetRoom: React.FC = () => {
           {/* Camera Button (Clean, Native On/Off without Blur Clutter) */}
           <button
             onClick={toggleVideo}
-            className={`p-2 sm:p-3 rounded-xl transition cursor-pointer flex items-center justify-center ${
+            className={`p-1.5 sm:p-2.5 md:p-3 rounded-xl transition cursor-pointer flex items-center justify-center shrink-0 ${
               videoEnabled
-                ? 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23] border border-[#ede8df]'
+                ? 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a] border border-[#e2e8f0]'
                 : 'bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-600/20'
             }`}
             title={videoEnabled ? 'Stop Camera' : 'Start Camera'}
@@ -2679,10 +3394,10 @@ export const MeetRoom: React.FC = () => {
           {/* Screen Share Button (Hidden on Mobile) */}
           <button
             onClick={toggleScreenShare}
-            className={`hidden sm:flex p-2 sm:p-3 rounded-xl transition cursor-pointer ${
+            className={`hidden sm:flex p-1.5 sm:p-2.5 md:p-3 rounded-xl transition cursor-pointer shrink-0 ${
               isScreenSharing
-                ? 'bg-[#8C6D52] text-white ring-2 ring-[#8C6D52]'
-                : 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23] border border-[#ede8df]'
+                ? 'bg-[#0052FF] text-white ring-2 ring-[#0052FF]'
+                : 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a] border border-[#e2e8f0]'
             }`}
             title={isScreenSharing ? 'Stop Screen Share' : 'Share Screen'}
           >
@@ -2693,10 +3408,10 @@ export const MeetRoom: React.FC = () => {
           {isHost && (
             <button
               onClick={() => setIsWhiteboardOpen(!isWhiteboardOpen)}
-              className={`p-2 sm:p-3 rounded-xl transition cursor-pointer ${
+              className={`p-1.5 sm:p-2.5 md:p-3 rounded-xl transition cursor-pointer shrink-0 ${
                 isWhiteboardOpen
-                  ? 'bg-[#8C6D52] text-white ring-2 ring-[#8C6D52]'
-                  : 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23] border border-[#ede8df]'
+                  ? 'bg-[#0052FF] text-white ring-2 ring-[#0052FF]'
+                  : 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a] border border-[#e2e8f0]'
               }`}
               title={isWhiteboardOpen ? 'Close Whiteboard' : 'Open Whiteboard (Host Only)'}
             >
@@ -2707,10 +3422,10 @@ export const MeetRoom: React.FC = () => {
           {/* Raise Hand Button */}
           <button
             onClick={toggleHandRaise}
-            className={`p-2 sm:p-3 rounded-xl transition cursor-pointer ${
+            className={`p-1.5 sm:p-2.5 md:p-3 rounded-xl transition cursor-pointer shrink-0 ${
               isHandRaised
                 ? 'bg-amber-600 text-white ring-2 ring-amber-500'
-                : 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23] border border-[#ede8df]'
+                : 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a] border border-[#e2e8f0]'
             }`}
             title={isHandRaised ? 'Lower Hand' : 'Raise Hand'}
           >
@@ -2718,13 +3433,13 @@ export const MeetRoom: React.FC = () => {
           </button>
 
           {/* Floating Emoji Reactions Picker */}
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               onClick={() => setShowReactionsPicker(!showReactionsPicker)}
-              className={`p-2 sm:p-3 rounded-xl transition cursor-pointer flex items-center justify-center ${
+              className={`p-1.5 sm:p-2.5 md:p-3 rounded-xl transition cursor-pointer flex items-center justify-center shrink-0 ${
                 showReactionsPicker
-                  ? 'bg-[#8C6D52] text-white'
-                  : 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23] border border-[#ede8df]'
+                  ? 'bg-[#0052FF] text-white'
+                  : 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a] border border-[#e2e8f0]'
               }`}
               title="React to Speaker (Live Floating Reactions)"
             >
@@ -2733,7 +3448,7 @@ export const MeetRoom: React.FC = () => {
 
             {/* Reactions Horizontal Popover Menu */}
             {showReactionsPicker && (
-              <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-50 bg-white border border-[#ede8df] rounded-2xl p-1.5 shadow-2xl flex items-center space-x-1 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-50 bg-white border border-[#e2e8f0] rounded-2xl p-1.5 shadow-2xl flex items-center space-x-1 animate-in fade-in zoom-in-95 duration-150">
                 <button
                   onClick={() => {
                     sendReaction('thumbs-up');
@@ -2801,10 +3516,10 @@ export const MeetRoom: React.FC = () => {
           {/* Chat Drawer Toggle */}
           <button
             onClick={() => setActiveDrawer(activeDrawer === 'chat' ? 'none' : 'chat')}
-            className={`relative p-2 sm:p-3 rounded-xl transition cursor-pointer ${
+            className={`relative p-1.5 sm:p-2.5 md:p-3 rounded-xl transition cursor-pointer shrink-0 ${
               activeDrawer === 'chat'
-                ? 'bg-[#8C6D52] text-white'
-                : 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23] border border-[#ede8df]'
+                ? 'bg-[#0052FF] text-white'
+                : 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a] border border-[#e2e8f0]'
             }`}
             title="Meeting Chat"
           >
@@ -2819,20 +3534,18 @@ export const MeetRoom: React.FC = () => {
           {/* Participants Drawer Toggle */}
           <button
             onClick={() => setActiveDrawer(activeDrawer === 'participants' ? 'none' : 'participants')}
-            className={`relative p-2 sm:p-3 rounded-xl transition cursor-pointer ${
+            className={`relative p-1.5 sm:p-2.5 md:p-3 rounded-xl transition cursor-pointer shrink-0 ${
               activeDrawer === 'participants'
-                ? 'bg-[#8C6D52] text-white'
-                : 'bg-[#f5f2eb] hover:bg-[#ede8df] text-[#1a1d23] border border-[#ede8df]'
+                ? 'bg-[#0052FF] text-white'
+                : 'bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#0f172a] border border-[#e2e8f0]'
             }`}
             title="Participant Roster"
           >
             <Users className="w-4 h-4 sm:w-5 sm:h-5" />
-            <span className="absolute -top-1 -right-1 px-1 sm:px-1.5 py-0.2 bg-[#ede8df] text-[#74573f] text-[9px] sm:text-[10px] font-bold rounded-full">
+            <span className="absolute -top-1 -right-1 px-1 sm:px-1.5 py-0.2 bg-[#e2e8f0] text-[#0043d9] text-[9px] sm:text-[10px] font-bold rounded-full">
               {totalCount}
             </span>
           </button>
-
-
         </div>
 
         {/* Right Actions: Leave / End Meeting */}
@@ -2841,7 +3554,7 @@ export const MeetRoom: React.FC = () => {
             <>
               <button
                 onClick={handleExit}
-                className="hidden sm:inline-block py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-xl bg-white hover:bg-[#f5f2eb] text-xs font-bold text-[#1a1d23] border border-[#ede8df] transition shadow-xs cursor-pointer"
+                className="hidden sm:inline-block py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-xl bg-white hover:bg-[#f1f5f9] text-xs font-bold text-[#0f172a] border border-[#e2e8f0] transition shadow-xs cursor-pointer"
               >
                 Leave
               </button>
@@ -2870,15 +3583,15 @@ export const MeetRoom: React.FC = () => {
       {/* ── Host End Meeting Confirmation Modal ── */}
       {showEndModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white border border-[#ede8df] rounded-2xl p-6 shadow-2xl">
-            <h3 className="text-base font-bold text-[#1a1d23] mb-2">End Meeting for Everyone?</h3>
+          <div className="max-w-md w-full bg-white border border-[#e2e8f0] rounded-2xl p-6 shadow-2xl">
+            <h3 className="text-base font-bold text-[#0f172a] mb-2">End Meeting for Everyone?</h3>
             <p className="text-xs text-[#6b7280] leading-relaxed mb-6">
               This action will terminate the WebRTC session, disconnect all active students, and finalize attendance logs for this conference.
             </p>
             <div className="flex items-center justify-end space-x-3">
               <button
                 onClick={() => setShowEndModal(false)}
-                className="py-2 px-4 rounded-xl bg-[#f5f2eb] hover:bg-[#ede8df] text-xs font-semibold text-[#1a1d23] transition border border-[#ede8df]"
+                className="py-2 px-4 rounded-xl bg-[#f1f5f9] hover:bg-[#e2e8f0] text-xs font-semibold text-[#0f172a] transition border border-[#e2e8f0]"
               >
                 Cancel
               </button>
@@ -2899,15 +3612,15 @@ export const MeetRoom: React.FC = () => {
       {/* ── Share Meeting Modal (Single Universal Share Link) ── */}
       {showShareModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white border border-[#ede8df] rounded-3xl p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+          <div className="max-w-md w-full bg-white border border-[#e2e8f0] rounded-3xl p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2 text-[#8C6D52]">
-                <Share2 className="w-5 h-5 text-[#8C6D52]" />
-                <h3 className="text-base font-bold text-[#1a1d23]">Share Meeting Link</h3>
+              <div className="flex items-center space-x-2 text-[#0052FF]">
+                <Share2 className="w-5 h-5 text-[#0052FF]" />
+                <h3 className="text-base font-bold text-[#0f172a]">Share Meeting Link</h3>
               </div>
               <button
                 onClick={() => setShowShareModal(false)}
-                className="p-1 rounded-lg hover:bg-[#f5f2eb] text-[#6b7280] transition cursor-pointer"
+                className="p-1 rounded-lg hover:bg-[#f1f5f9] text-[#6b7280] transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2918,8 +3631,8 @@ export const MeetRoom: React.FC = () => {
             </p>
 
             {/* ONE SINGLE Direct Share Link Box */}
-            <div className="p-4 rounded-2xl bg-[#faf8f5] border border-[#ede8df] space-y-3">
-              <label className="text-[11px] font-bold text-[#1a1d23] flex items-center justify-between">
+            <div className="p-4 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0] space-y-3">
+              <label className="text-[11px] font-bold text-[#0f172a] flex items-center justify-between">
                 <span>Meeting Invite Link</span>
                 <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-semibold border border-emerald-200">
                   Ready to Share
@@ -2930,7 +3643,7 @@ export const MeetRoom: React.FC = () => {
                   type="text"
                   readOnly
                   value={universalShareUrl}
-                  className="flex-1 px-3 py-2 bg-white border border-[#ede8df] rounded-xl text-xs text-[#1a1d23] font-mono select-all focus:outline-none"
+                  className="flex-1 px-3 py-2 bg-white border border-[#e2e8f0] rounded-xl text-xs text-[#0f172a] font-mono select-all focus:outline-none"
                 />
                 <button
                   onClick={() => {
@@ -2939,7 +3652,7 @@ export const MeetRoom: React.FC = () => {
                     toast.success('Meeting link copied to clipboard!');
                     setTimeout(() => setCopiedLink(false), 2000);
                   }}
-                  className="px-3.5 py-2 bg-[#8C6D52] hover:bg-[#72573f] text-white rounded-xl text-xs font-bold transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                  className="px-3.5 py-2 bg-[#0052FF] hover:bg-[#0043d9] text-white rounded-xl text-xs font-bold transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
                 >
                   {copiedLink ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
                   <span>{copiedLink ? 'Copied' : 'Copy Link'}</span>
@@ -2947,8 +3660,8 @@ export const MeetRoom: React.FC = () => {
               </div>
 
               {/* Quick WhatsApp Share Action */}
-              <div className="pt-2 flex items-center justify-between border-t border-[#ede8df]">
-                <span className="text-[11px] text-[#7c776e]">Direct invite options:</span>
+              <div className="pt-2 flex items-center justify-between border-t border-[#e2e8f0]">
+                <span className="text-[11px] text-[#64748b]">Direct invite options:</span>
                 <a
                   href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Join Hadescore Live Session: ${universalShareUrl}`)}`}
                   target="_blank"
@@ -2964,7 +3677,7 @@ export const MeetRoom: React.FC = () => {
             <div className="pt-1 flex justify-end">
               <button
                 onClick={() => setShowShareModal(false)}
-                className="w-full py-2.5 bg-[#8C6D52] hover:bg-[#72573f] text-white rounded-xl text-xs font-bold transition tracking-wide cursor-pointer shadow-sm"
+                className="w-full py-2.5 bg-[#0052FF] hover:bg-[#0043d9] text-white rounded-xl text-xs font-bold transition tracking-wide cursor-pointer shadow-sm"
               >
                 Done
               </button>
@@ -2987,10 +3700,10 @@ export const MeetRoom: React.FC = () => {
             return (
               <div
                 key={r.id}
-                className="flex items-center space-x-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-full shadow-lg border border-[#ede8df] animate-in fade-in slide-in-from-bottom-6 duration-300"
+                className="flex items-center space-x-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-full shadow-lg border border-[#e2e8f0] animate-in fade-in slide-in-from-bottom-6 duration-300"
               >
                 {icon}
-                <span className="text-[11px] font-bold text-[#1a1d23]">{r.senderName}</span>
+                <span className="text-[11px] font-bold text-[#0f172a]">{r.senderName}</span>
               </div>
             );
           })}

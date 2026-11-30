@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { 
   Play, Pause, Volume2, Volume1, VolumeX, 
   Maximize, Minimize, PictureInPicture2, Loader2, Check, AlertCircle, Lock, ShieldCheck,
-  RotateCcw, RotateCw, Settings
+  RotateCcw, RotateCw, Settings, SkipForward
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSelector } from 'react-redux';
@@ -25,6 +25,9 @@ interface UniversalVideoPlayerProps {
   autoPlay?: boolean;
   disableForwardSeeking?: boolean;
   initialResumeTime?: number;
+  onNextLesson?: () => void;
+  hasNextLesson?: boolean;
+  nextLessonTitle?: string;
 }
 
 function parseVideoSource(srcStr: string) {
@@ -57,10 +60,9 @@ function parseVideoSource(srcStr: string) {
     return { type: 'iframe', url: embedUrl };
   }
 
-  // 4. Cloudflare R2 .r2.dev URL -> Fallback to local static path for instant zero-CORS playback
+  // 4. Cloudflare R2 .r2.dev URL -> Direct high-speed CDN playback
   if (trimmed.includes('.r2.dev/')) {
-    const pathPart = trimmed.split('.r2.dev/')[1];
-    return { type: 'video', url: `/${pathPart}` };
+    return { type: 'video', url: trimmed };
   }
 
   // 5. Relative /media/ path -> Prepend backend server host
@@ -122,6 +124,9 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
   autoPlay = false,
   disableForwardSeeking = false,
   initialResumeTime = 0,
+  onNextLesson,
+  hasNextLesson = false,
+  nextLessonTitle,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const internalVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -156,6 +161,20 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
   const [showControls, setShowControls] = useState(true);
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const [showQualityMenu, setShowQualityMenu] = useState(false);
+
+  // HUD & Double-Tap Seek Feedback States
+  const [hudFeedback, setHudFeedback] = useState<{ icon: React.ReactNode; text: string } | null>(null);
+  const hudTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [doubleTapFeedback, setDoubleTapFeedback] = useState<{ side: 'left' | 'right' } | null>(null);
+  const doubleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTapRef = useRef<{ time: number; side: 'left' | 'right' }>({ time: 0, side: 'left' });
+  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showHud = (text: string, icon: React.ReactNode) => {
+    setHudFeedback({ text, icon });
+    if (hudTimeoutRef.current) clearTimeout(hudTimeoutRef.current);
+    hudTimeoutRef.current = setTimeout(() => setHudFeedback(null), 900);
+  };
   const [currentQuality, setCurrentQuality] = useState<VideoQuality>(() => {
     try {
       return (localStorage.getItem('preferred_video_quality') as VideoQuality) || 'Auto';
@@ -436,10 +455,88 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
     setCurrentTime(targetTime);
   };
 
-  // Keyboard controls
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    // Keyboard shortcuts removed as per request
+  // Double-tap Seek Handler (YouTube Style 10s Skip)
+  const handleZoneTap = (side: 'left' | 'right') => {
+    const now = Date.now();
+    const diff = now - lastTapRef.current.time;
+
+    if (diff < 320 && lastTapRef.current.side === side) {
+      // Double tap confirmed! Cancel any single tap toggle
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+      lastTapRef.current = { time: 0, side };
+
+      if (side === 'left') {
+        seekRelative(-10);
+        setDoubleTapFeedback({ side: 'left' });
+        showHud('10s Rewind', <RotateCcw size={15} />);
+      } else {
+        seekRelative(10);
+        setDoubleTapFeedback({ side: 'right' });
+        showHud('10s Forward', <RotateCw size={15} />);
+      }
+
+      if (doubleTapTimerRef.current) clearTimeout(doubleTapTimerRef.current);
+      doubleTapTimerRef.current = setTimeout(() => {
+        setDoubleTapFeedback(null);
+      }, 700);
+    } else {
+      lastTapRef.current = { time: now, side };
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+      singleTapTimerRef.current = setTimeout(() => {
+        togglePlay();
+      }, 260);
+    }
   };
+
+  // Keyboard Shortcuts (YouTube & Udemy Style: Space/K=Play, J/L=Seek, M=Mute, F=Fullscreen, N=Next)
+  const handleKeyDown = useCallback((e: KeyboardEvent | React.KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      return;
+    }
+
+    const key = e.key.toLowerCase();
+    if (key === ' ' || key === 'k') {
+      e.preventDefault();
+      togglePlay();
+      showHud(isPlaying ? 'Paused' : 'Playing', isPlaying ? <Pause size={15} /> : <Play size={15} fill="currentColor" />);
+    } else if (key === 'j' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      seekRelative(-10);
+      showHud('10s Rewind', <RotateCcw size={15} />);
+    } else if (key === 'l' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      seekRelative(10);
+      showHud('10s Forward', <RotateCw size={15} />);
+    } else if (key === 'm') {
+      e.preventDefault();
+      toggleMute();
+      showHud(isMuted ? 'Unmuted' : 'Muted', isMuted ? <Volume2 size={15} /> : <VolumeX size={15} />);
+    } else if (key === 'f') {
+      e.preventDefault();
+      toggleFullscreen();
+      showHud('Fullscreen', <Maximize size={15} />);
+    } else if (key === 'n') {
+      if (onNextLesson) {
+        e.preventDefault();
+        onNextLesson();
+        showHud('Next Lesson', <SkipForward size={15} />);
+      }
+    }
+  }, [isPlaying, isMuted, onNextLesson, duration]);
+
+  // Window-level key listener when video player is visible in viewport
+  useEffect(() => {
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (!containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const inView = rect.top < window.innerHeight && rect.bottom > 0;
+      if (!inView) return;
+      handleKeyDown(e);
+    };
+    window.addEventListener('keydown', onWindowKeyDown);
+    return () => window.removeEventListener('keydown', onWindowKeyDown);
+  }, [handleKeyDown]);
 
   // Native Video Event Listeners
   const handleTimeUpdateInternal = (e: React.SyntheticEvent<HTMLVideoElement, Event>) => {
@@ -648,14 +745,76 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         <span className="font-semibold text-white/60">{watermarkText}</span>
       </motion.div>
 
-      {/* Transparent Click Shield: prevents browser extension right-click & element grab */}
-      <div 
-        className="absolute inset-0 z-10 cursor-pointer pointer-events-auto"
-        onClick={togglePlay}
-        onDoubleClick={toggleFullscreen}
-        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
-        onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
-      />
+      {/* YouTube-Style Double-Tap Left/Right 10s Seek Zones with Ripple Animation */}
+      <div className="absolute inset-0 z-10 flex select-none pointer-events-auto">
+        {/* Left 42% Zone (Rewind 10s on double-tap) */}
+        <div
+          className="w-[42%] h-full cursor-pointer relative flex items-center justify-center overflow-hidden"
+          onClick={() => handleZoneTap('left')}
+          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
+        >
+          <AnimatePresence>
+            {doubleTapFeedback?.side === 'left' && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.5 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 1.3 }}
+                transition={{ duration: 0.22 }}
+                className="w-24 h-24 rounded-full bg-white/25 backdrop-blur-md flex flex-col items-center justify-center text-white border border-white/40 shadow-2xl pointer-events-none"
+              >
+                <RotateCcw size={26} className="text-amber-400 mb-0.5" />
+                <span className="text-[10px] font-black tracking-wider">10 SECONDS</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Center 16% Zone (Play/Pause on click, Fullscreen on double-click) */}
+        <div
+          className="w-[16%] h-full cursor-pointer"
+          onClick={togglePlay}
+          onDoubleClick={toggleFullscreen}
+          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
+        />
+
+        {/* Right 42% Zone (Fast Forward 10s on double-tap) */}
+        <div
+          className="w-[42%] h-full cursor-pointer relative flex items-center justify-center overflow-hidden"
+          onClick={() => handleZoneTap('right')}
+          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
+        >
+          <AnimatePresence>
+            {doubleTapFeedback?.side === 'right' && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.5 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 1.3 }}
+                transition={{ duration: 0.22 }}
+                className="w-24 h-24 rounded-full bg-white/25 backdrop-blur-md flex flex-col items-center justify-center text-white border border-white/40 shadow-2xl pointer-events-none"
+              >
+                <RotateCw size={26} className="text-amber-400 mb-0.5" />
+                <span className="text-[10px] font-black tracking-wider">10 SECONDS</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Keyboard Shortcut HUD Overlay */}
+      <AnimatePresence>
+        {hudFeedback && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8, y: -10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: -10 }}
+            transition={{ duration: 0.15 }}
+            className="absolute top-6 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-white/20 text-white shadow-2xl flex items-center gap-2 pointer-events-none font-bold text-xs"
+          >
+            <span className="text-amber-400 flex items-center justify-center">{hudFeedback.icon}</span>
+            <span>{hudFeedback.text}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Video element */}
       <video
@@ -670,6 +829,15 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         controlsList="nodownload noplaybackrate nofullscreen"
         disablePictureInPicture={true}
         disableRemotePlayback={true}
+        onError={(e) => {
+          const currentSrc = (e.currentTarget as HTMLVideoElement).src;
+          if (currentSrc.includes('.r2.dev/')) {
+            const pathPart = currentSrc.split('.r2.dev/')[1];
+            if (pathPart) {
+              (e.currentTarget as HTMLVideoElement).src = `/${pathPart}`;
+            }
+          }
+        }}
         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
         onDragStart={(e) => { e.preventDefault(); return false; }}
         onTimeUpdate={handleTimeUpdateInternal}

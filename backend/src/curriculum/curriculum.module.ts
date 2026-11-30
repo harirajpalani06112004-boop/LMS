@@ -1,8 +1,9 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CurriculumService } from './curriculum.service';
 import { CurriculumController } from './curriculum.controller';
 import { StorageService } from '../common/storage.service';
+import { CertificatesModule } from '../certificates/certificates.module';
 import {
   Module as CourseModule,
   Lesson,
@@ -24,6 +25,7 @@ import {
       Course,
       AuditLog,
     ]),
+    forwardRef(() => CertificatesModule),
   ],
   providers: [CurriculumService, StorageService],
   controllers: [CurriculumController],

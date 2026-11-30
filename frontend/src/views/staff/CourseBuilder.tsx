@@ -150,6 +150,14 @@ const CourseBuilder: React.FC = () => {
 
     const formData = new FormData();
     formData.append('file', file);
+    const cName = selectedCourse?.title;
+    const mName = modules.find(m => m.id === targetModuleId)?.title;
+    if (cName) formData.append('course_name', cName);
+    if (mName) formData.append('module_name', mName);
+    if (lesTitle) formData.append('lesson_name', lesTitle);
+    if (cName) {
+      formData.append('folder', mName ? `courses/${cName}/${mName}` : `courses/${cName}`);
+    }
 
     setUploadingFile(targetField);
     setUploadProgress(0);

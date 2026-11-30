@@ -2,6 +2,8 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
+  Optional,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -22,6 +24,8 @@ import {
 } from '../entities';
 import { PasswordUtil } from '../common/password.util';
 import { EmailService } from '../common/email.service';
+import { StorageService } from '../common/storage.service';
+import { PdfService } from '../common/pdf.service';
 
 @Injectable()
 export class StudentsService {
@@ -53,6 +57,8 @@ export class StudentsService {
     @InjectRepository(Category)
     private categoryRepo: Repository<Category>,
     private emailService: EmailService,
+    @Optional() private storageService?: StorageService,
+    @Optional() private pdfService?: PdfService,
   ) {}
 
   async list(user: User, query: any) {
@@ -379,7 +385,7 @@ export class StudentsService {
       }
     }
 
-    // Send Dynamic Welcome Email from Settings (configured in Email Templates page)
+    // Send Dynamic Welcome Email with credentials and validity details
     await this.sendWelcomeEmail(user, profile, rawPassword, dto.course_duration || '365');
 
     await this.auditLogRepo.save({
@@ -501,25 +507,122 @@ export class StudentsService {
     const student = await this.userRepo.findOne({ where: { id, role: 'STUDENT' } });
     if (!student) throw new NotFoundException('Student not found');
 
-    const email = student.email;
-    try {
-      await this.studentCourseRepo.delete({ student_id: id });
-      await this.attendanceRepo.delete({ student_id: id });
-      await this.certificateRepo.delete({ student_id: id });
-      await this.loginHistoryRepo.delete({ user_id: id });
-      await this.profileRepo.delete({ user_id: id });
-    } catch (cleanupErr) {
-      // Safe ignore
+    if (currentUser.role?.toUpperCase() === 'STAFF') {
+      const profile = await this.profileRepo.findOne({ where: { user_id: id } });
+      if (profile && profile.mentor_id && profile.mentor_id !== currentUser.id) {
+        throw new ForbiddenException('You can only delete students assigned to you.');
+      }
     }
-    await this.userRepo.remove(student);
+
+    const email = student.email;
+    const mediaToDelete: string[] = [];
+
+    // Collect submission & certificate files for this student
+    try {
+      const subs: any[] = await this.userRepo.manager.query(
+        'SELECT file_submission FROM assignment_submissions WHERE student_id = ? AND file_submission IS NOT NULL',
+        [id],
+      );
+      subs.forEach((s) => s.file_submission && mediaToDelete.push(s.file_submission));
+    } catch {}
+
+    try {
+      const pSubs: any[] = await this.userRepo.manager.query(
+        'SELECT file_url, project_cert_code, internship_cert_code, course_cert_code FROM project_submissions WHERE student_id = ?',
+        [id],
+      );
+      pSubs.forEach((p) => {
+        if (p.file_url) mediaToDelete.push(p.file_url);
+        if (p.project_cert_code) mediaToDelete.push(`certificates/${p.project_cert_code}.pdf`);
+        if (p.internship_cert_code) mediaToDelete.push(`certificates/${p.internship_cert_code}.pdf`);
+        if (p.course_cert_code) mediaToDelete.push(`certificates/${p.course_cert_code}.pdf`);
+      });
+    } catch {}
+
+    try {
+      const certs: any[] = await this.userRepo.manager.query(
+        'SELECT file_url, certificate_code FROM certificates WHERE student_id = ?',
+        [id],
+      );
+      certs.forEach((c) => {
+        if (c.file_url) mediaToDelete.push(c.file_url);
+        if (c.certificate_code) {
+          mediaToDelete.push(`certificates/${c.certificate_code}.pdf`);
+          mediaToDelete.push(`certificates/issued/${c.certificate_code}.pdf`);
+        }
+      });
+      const cleanStudentName = `${student.first_name || ''}_${student.last_name || ''}`.trim().replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').toUpperCase();
+      if (cleanStudentName) {
+        mediaToDelete.push(`certificates/${cleanStudentName}.pdf`);
+        mediaToDelete.push(`certificates/${cleanStudentName}_Project.pdf`);
+        mediaToDelete.push(`certificates/${cleanStudentName}_Internship.pdf`);
+      }
+    } catch {}
+
+    if (this.storageService && mediaToDelete.length > 0) {
+      try {
+        await this.storageService.deleteMultipleMedia(mediaToDelete);
+      } catch (fileErr: any) {
+        this.logger.warn(`Failed to delete media for student ${id}: ${fileErr?.message}`);
+      }
+    }
+
+    // Comprehensive cascade purge across all student progress, activities, records in Course Mode and Live Mode
+    try {
+      await this.userRepo.manager.query('SET FOREIGN_KEY_CHECKS = 0;');
+
+      // 1. Course Mode records
+      await this.userRepo.manager.query('DELETE FROM student_courses WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM lesson_progress WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM lesson_bookmarks WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM lesson_notes WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM quiz_attempts WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM assignment_submissions WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM assignment_students WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM project_submissions WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM project_assignments WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM certificates WHERE student_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM course_reviews WHERE student_id = ?', [id]).catch(() => {});
+
+      // Course discussions & comments
+      await this.userRepo.manager.query('DELETE FROM course_discussion_comments WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query(
+        'DELETE FROM course_discussion_comments WHERE post_id IN (SELECT id FROM course_discussion_posts WHERE user_id = ?)',
+        [id],
+      ).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM course_discussion_posts WHERE user_id = ?', [id]).catch(() => {});
+
+      // 2. Live Mode & Attendance records
+      await this.userRepo.manager.query('DELETE FROM live_class_students WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM live_class_viewed_students WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM student_attendance WHERE student_id = ?', [id]).catch(() => {});
+
+      // Meet sessions & chat
+      await this.userRepo.manager.query('DELETE FROM meet_attendance WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM meet_chat_messages WHERE sender_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query(
+        'DELETE FROM meet_invitation_jobs WHERE participant_id IN (SELECT id FROM meet_participants WHERE user_id = ?)',
+        [id],
+      ).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM meet_participants WHERE user_id = ?', [id]).catch(() => {});
+
+      // 3. System logs & user profile
+      await this.userRepo.manager.query('DELETE FROM notifications WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM login_history WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM password_reset_otps WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM student_profiles WHERE user_id = ?', [id]).catch(() => {});
+      await this.userRepo.manager.query('DELETE FROM users WHERE id = ?', [id]).catch(() => {});
+    } finally {
+      await this.userRepo.manager.query('SET FOREIGN_KEY_CHECKS = 1;').catch(() => {});
+    }
 
     await this.auditLogRepo.save({
       user_id: currentUser.id,
-      action: `Deleted student account: ${email}`,
+      action: `Deleted student account: ${email} and fully purged all records across Course & Live modes`,
       ip_address: ip,
     });
 
-    return { message: 'Student deleted successfully' };
+    return { message: 'Student and all associated progress deleted successfully' };
   }
 
   async toggleStatus(id: number, currentUser: User, ip?: string) {
@@ -760,50 +863,48 @@ export class StudentsService {
       const subjectSetting = await this.settingsRepo.findOne({ where: { key: subjectKey } });
       const bodySetting = await this.settingsRepo.findOne({ where: { key: bodyKey } });
 
-      const defaultCourseSubject = 'Welcome to Hadescore LMS - Your Student Account Credentials';
-      const defaultCourseBody = `Dear {{full_name}},
+      const defaultCourseSubject = 'Welcome to Hadescore LMS — Your Login Details';
+      const defaultCourseBody = `Hi {{full_name}},
 
-Welcome to Hadescore LMS! Your student account has been successfully provisioned.
+Welcome to Hadescore LMS! Your account has been created for the Course Track.
 
-ACCOUNT CREDENTIALS
---------------------------------------------------
-Student Name: {{full_name}}
-Registered Email: {{email}}
-Account Role: {{role}}
-Temporary Password: {{password}}
+Here are your login credentials:
+• Email: {{email}}
+• Password: {{password}}
+• Login URL: {{login_url}}
 
-{{login_url}}
+Please log in and update your temporary password in Profile Settings. Once signed in, you can access your enrolled courses, watch video lessons, and complete assignments at your own pace.
 
-Please sign in using the button above and update your temporary password under Profile Settings.
+If you have any questions or need any help, feel free to reply to this email or reach us at info@hadescoretech.com.
 
 Best regards,
-Hadescore LMS Academic Team`;
+Hadescore Team`;
 
-      const defaultLiveSubject = 'Welcome to Hadescore LMS - Live Mentoring Account Credentials';
-      const defaultLiveBody = `Dear {{full_name}},
+      const defaultLiveSubject = 'Welcome to Hadescore LMS — Live Mentoring Account Details';
+      const defaultLiveBody = `Hi {{full_name}},
 
-Welcome to Hadescore LMS! Your Live Mentoring Student account has been successfully provisioned.
+Welcome to Hadescore LMS! Your account has been created for the Live Mentorship Track.
 
-ACCOUNT CREDENTIALS
---------------------------------------------------
-Student Name: {{full_name}}
-Registered Email: {{email}}
-Account Role: {{role}}
-Temporary Password: {{password}}
+Here are your login credentials:
+• Email: {{email}}
+• Password: {{password}}
+• Student Portal: {{login_url}}
 
-{{login_url}}
+Please sign in and change your temporary password in Profile Settings. You can check your Live Class schedule to see upcoming interactive sessions with your assigned mentor.
 
-Please sign in using the button above to view your scheduled mentoring sessions and update your password.
+Please join your live classes on time with your camera and microphone ready.
+
+If you have any questions or need any guidance, feel free to reply to this email or reach us at info@hadescoretech.com.
 
 Best regards,
-Hadescore LMS Academic Team`;
+Hadescore Team`;
 
       const rawSubject = (subjectSetting?.value || (isLive ? defaultLiveSubject : defaultCourseSubject)).trim();
       const rawBody = (bodySetting?.value || (isLive ? defaultLiveBody : defaultCourseBody)).trim();
 
       const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Student';
       const baseUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
-      const loginUrl = isLive ? `${baseUrl}/student/live-login` : `${baseUrl}/login`;
+      const loginUrl = `${baseUrl}/login`;
       const pass = rawPassword || 'hadescore123';
       const roleStr = isLive ? 'Live Student' : 'Course Student';
       const dur = String(duration || '365');

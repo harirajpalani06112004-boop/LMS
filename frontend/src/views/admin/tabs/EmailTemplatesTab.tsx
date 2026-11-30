@@ -5,208 +5,140 @@ import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import api from '../../../services/api';
 
-const INITIAL_COURSE_STUDENT_SUBJECT = 'Welcome to Hadescore LMS - Student Account Details & Portal Access';
-const INITIAL_COURSE_STUDENT_BODY = `Dear {{full_name}},
+const INITIAL_COURSE_STUDENT_SUBJECT = 'Welcome to Hadescore LMS — Your Login Details';
+const INITIAL_COURSE_STUDENT_BODY = `Hi {{full_name}},
 
-Welcome to Hadescore LMS. Your Course Student account has been successfully provisioned.
+Welcome to Hadescore LMS! Your account has been created for the Course Track.
 
-Below are your official account credentials and access details:
+Here are your login credentials:
+• Email: {{email}}
+• Password: {{password}}
+• Login URL: {{login_url}}
 
-ACCOUNT CREDENTIALS
---------------------------------------------------
-Student Name: {{full_name}}
-Registered Email: {{email}}
-Account Role: {{role}}
-Temporary Password: {{password}}
+Please log in and update your temporary password in Profile Settings. Once signed in, you can access your enrolled courses, watch video lessons, and complete assignments at your own pace.
 
-PORTAL ACCESS
---------------------------------------------------
-Access your course learning dashboard using the link below:
-{{login_url}}
-
-GETTING STARTED
---------------------------------------------------
-1. Sign in to the student portal using your registered credentials provided above.
-2. For account security, update your temporary password under Profile Settings upon initial sign-in.
-3. Access your enrolled courses, review syllabus modules, and begin your self-paced learning journey.
-
-SUPPORT & ASSISTANCE
---------------------------------------------------
-If you require assistance or have inquiries, please contact our support team at support@hadescoretech.com.
+If you have any questions or need any help, feel free to reply to this email or reach us at info@apex.hadescoretech.com.
 
 Best regards,
+Hadescore Team`;
 
-Academic Administration
-Hadescore Technologies`;
+const INITIAL_LIVE_STUDENT_SUBJECT = 'Welcome to Hadescore LMS — Live Mentoring Account Details';
+const INITIAL_LIVE_STUDENT_BODY = `Hi {{full_name}},
 
-const INITIAL_LIVE_STUDENT_SUBJECT = 'Welcome to Hadescore LMS - Live Mentoring Student Account Details & Portal Access';
-const INITIAL_LIVE_STUDENT_BODY = `Dear {{full_name}},
+Welcome to Hadescore LMS! Your account has been created for the Live Mentorship Track.
 
-Welcome to Hadescore LMS. Your Live Mentoring Student account has been successfully provisioned.
+Here are your login credentials:
+• Email: {{email}}
+• Password: {{password}}
+• Live Student Portal: {{login_url}}
 
-Below are your official account credentials and access details:
+Please sign in and change your temporary password in Profile Settings. You can check your Live Class schedule to see upcoming interactive sessions with your assigned mentor.
 
-ACCOUNT CREDENTIALS
---------------------------------------------------
-Student Name: {{full_name}}
-Registered Email: {{email}}
-Account Role: {{role}}
-Temporary Password: {{password}}
+Please join your live classes on time with your camera and microphone ready.
 
-PORTAL ACCESS
---------------------------------------------------
-Access your live student dashboard using the link below:
-{{login_url}}
-
-GETTING STARTED
---------------------------------------------------
-1. Sign in to the live student portal using your registered credentials provided above.
-2. For account security, update your temporary password under Profile Settings upon initial sign-in.
-3. Review your live class schedule, join scheduled mentoring sessions, and access course resources.
-
-SUPPORT & ASSISTANCE
---------------------------------------------------
-If you require assistance or have inquiries, please contact our support team at support@hadescoretech.com.
+If you have any questions or need any guidance, feel free to reply to this email or reach us at info@apex.hadescoretech.com.
 
 Best regards,
+Hadescore Team`;
 
-Academic Administration
-Hadescore Technologies`;
+const INITIAL_STAFF_SUBJECT = 'Welcome to Hadescore LMS — Staff & Mentor Account Details';
+const INITIAL_STAFF_BODY = `Hi {{full_name}},
 
-const INITIAL_STAFF_SUBJECT = 'Welcome to Hadescore LMS - Faculty & Mentor Account Details & Portal Access';
-const INITIAL_STAFF_BODY = `Dear {{full_name}},
+Welcome to Hadescore LMS! Your faculty account has been set up with mentor access privileges.
 
-Welcome to Hadescore LMS. Your Staff & Academic Mentor account has been successfully provisioned.
+Here are your login credentials:
+• Email: {{email}}
+• Password: {{password}}
+• Staff Portal: {{login_url}}
 
-Below are your official account credentials and access details:
+Please sign in and update your temporary password in Profile Settings. From your staff dashboard, you can view your assigned students, schedule live sessions, and review assignments and capstone submissions.
 
-ACCOUNT CREDENTIALS
---------------------------------------------------
-Mentor Name: {{full_name}}
-Registered Email: {{email}}
-Account Role: {{role}}
-Temporary Password: {{password}}
-
-PORTAL ACCESS
---------------------------------------------------
-Access your staff management portal using the link below:
-{{login_url}}
-
-GETTING STARTED
---------------------------------------------------
-1. Sign in to the staff portal using your registered credentials provided above.
-2. For account security, update your temporary password under Profile Settings upon initial sign-in.
-3. Review your assigned student batches, schedule live mentoring classes, and evaluate coursework.
-
-SUPPORT & ASSISTANCE
---------------------------------------------------
-If you require assistance or have inquiries, please contact our support team at support@hadescoretech.com.
+If you need any administrative assistance, please feel free to reach out to us at info@apex.hadescoretech.com.
 
 Best regards,
+Hadescore Team`;
 
-Academic Administration
-Hadescore Technologies`;
+const INITIAL_LIVE_CLASS_SUBJECT = 'Live Mentoring Session Scheduled: {{session_title}}';
+const INITIAL_LIVE_CLASS_BODY = `Hi {{student_name}},
 
-const INITIAL_LIVE_CLASS_SUBJECT = 'Live Session Notification: {{session_title}}';
-const INITIAL_LIVE_CLASS_BODY = `Dear {{student_name}},
+A live mentoring session has been scheduled for your learning track.
 
-A live mentoring session has been scheduled for your learning program.
+Session Details:
+• Topic: {{session_title}}
+• Mentor: {{mentor_name}}
+• Scheduled Time: {{scheduled_time}}
+• Meeting Link: {{meeting_link}}
 
-Below are the session details and access information:
+Please join on time with your camera and microphone ready so you can interact with your mentor.
 
-SESSION DETAILS
---------------------------------------------------
-Session Topic: {{session_title}}
-Instructor / Mentor: {{mentor_name}}
-Scheduled Date & Time: {{scheduled_time}}
+See you in class!
 
-SESSION ACCESS
---------------------------------------------------
-Join the live session directly using the link below:
+Best regards,
+Hadescore Team`;
+
+const INITIAL_LIVE_CLASS_REMINDER_SUBJECT = 'Starting in 5 Minutes: {{session_title}} with {{mentor_name}}';
+const INITIAL_LIVE_CLASS_REMINDER_BODY = `Hi {{student_name}},
+
+This is a quick reminder that your live session "{{session_title}}" with {{mentor_name}} is starting in 5 minutes (at {{scheduled_time}}).
+
+Join the class room here:
 {{meeting_link}}
 
-IMPORTANT GUIDELINES
---------------------------------------------------
-1. Please join the meeting room 5 minutes prior to the scheduled start time.
-2. Ensure your audio and video equipment are tested and functioning properly.
-3. Keep your questions and course materials prepared for interactive discussion.
-
-SUPPORT & ASSISTANCE
---------------------------------------------------
-If you experience connectivity issues or cannot attend, please notify your mentor or email support@hadescoretech.com.
-
-Best regards,
-
-Academic Administration
-Hadescore Technologies`;
-
-const INITIAL_LIVE_CLASS_REMINDER_SUBJECT = '[Reminder] Starting in 5 Minutes: {{session_title}} with {{mentor_name}}';
-const INITIAL_LIVE_CLASS_REMINDER_BODY = `Dear {{student_name}},
-
-Your scheduled live mentoring session is starting in 5 minutes!
-
-SESSION DETAILS
---------------------------------------------------
-Session Topic: {{session_title}}
-Instructor / Mentor: {{mentor_name}}
-Scheduled Time: {{scheduled_time}}
 Meeting ID: {{meeting_id}}
 
-DIRECT ROOM ACCESS
---------------------------------------------------
-Click the link below to enter the live meeting room directly:
-{{meeting_link}}
-
-IMPORTANT PREPARATION
---------------------------------------------------
-1. Please ensure your camera and microphone are tested and ready.
-2. Join the session promptly to avoid missing introductory briefings and live code checkpoints.
-3. Keep your questions and relevant project files open for interactive mentoring.
-
-SUPPORT & ASSISTANCE
---------------------------------------------------
-If you experience connectivity issues, please notify your mentor or email support@hadescoretech.com.
+Please make sure your camera and microphone are ready. See you in the session!
 
 Best regards,
+Hadescore Team`;
 
-Academic Operations
-Hadescore Technologies`;
+const INITIAL_COURSE_COMPLETED_SUBJECT = 'Congratulations on Completing {{course_title}}!';
+const INITIAL_COURSE_COMPLETED_BODY = `Hi {{student_name}},
 
-const INITIAL_COURSE_COMPLETED_SUBJECT = 'Course Completion Certificate - {{course_title}}';
-const INITIAL_COURSE_COMPLETED_BODY = `Dear {{student_name}},
+Congratulations on successfully completing all modules and requirements for {{course_title}}!
 
-Congratulations on successfully completing 100% of your course program, {{course_title}}.
+Your official Certificate of Course Completion has been issued:
+• Student Name: {{student_name}}
+• Course: {{course_title}}
+• Certificate ID: {{certificate_code}}
 
-Your official Certificate of Completion has been verified and issued by Hadescore Technologies. Below are your certification details:
+Your PDF certificate is attached to this email. You can also view and download it directly from your student portal.
 
-CERTIFICATION DETAILS
---------------------------------------------------
-Student Name: {{student_name}}
-Course Completed: {{course_title}}
-Certificate Code: {{certificate_code}}
-Date of Issue: {{completion_date}}
-
-CERTIFICATE ACCESS
---------------------------------------------------
-Access and download your verified certificate using the link below:
-{{login_url}}
-
-NEXT STEPS
---------------------------------------------------
-1. Sign in to your student dashboard using the link provided above.
-2. Navigate to the Certificates section in your student portal.
-3. Download your high-resolution verified PDF certificate for your portfolio and credentials.
-
-SUPPORT & ASSISTANCE
---------------------------------------------------
-For certificate verification inquiries or additional assistance, please contact us at support@hadescoretech.com.
+We wish you continued success in your learning journey!
 
 Best regards,
+Hadescore Team`;
 
-Academic Administration
-Hadescore Technologies`;
+const INITIAL_PROJECT_COMPLETED_SUBJECT = 'Certificate of Project Completion: {{project_title}}';
+const INITIAL_PROJECT_COMPLETED_BODY = `Hi {{student_name}},
 
-type EmailTemplateKey = 'STUDENT' | 'LIVE_STUDENT' | 'STAFF' | 'LIVE_CLASS' | 'LIVE_CLASS_REMINDER' | 'COURSE_COMPLETED';
+Congratulations! Your technical capstone project, "{{project_title}}", has been reviewed and approved by the evaluation board.
+
+Project Credential Details:
+• Student Name: {{student_name}}
+• Project: {{project_title}}
+• Certificate ID: {{certificate_code}}
+
+Your official PDF certificate is attached directly to this email.
+
+Best regards,
+Hadescore Team`;
+
+const INITIAL_INTERNSHIP_COMPLETED_SUBJECT = 'Certificate of Internship Completion: {{project_title}}';
+const INITIAL_INTERNSHIP_COMPLETED_BODY = `Hi {{student_name}},
+
+Congratulations! We are pleased to issue your official Certificate of Internship Completion from Hadescore Technologies for successfully completing your training in "{{project_title}}".
+
+Internship Credential Details:
+• Intern Name: {{student_name}}
+• Specialization: {{project_title}}
+• Certificate ID: {{certificate_code}}
+
+Your verified PDF certificate is attached to this email. We wish you all the best in your career journey!
+
+Best regards,
+Hadescore Team`;
+
+type EmailTemplateKey = 'STUDENT' | 'LIVE_STUDENT' | 'STAFF' | 'LIVE_CLASS' | 'LIVE_CLASS_REMINDER' | 'COURSE_COMPLETED' | 'PROJECT_COMPLETED' | 'INTERNSHIP_COMPLETED';
 
 export const EmailTemplatesTab: React.FC = () => {
   const [liveMode, setLiveMode] = useState(localStorage.getItem('super_adminLiveMode') === 'true');
@@ -273,6 +205,20 @@ export const EmailTemplatesTab: React.FC = () => {
           bodyKey: 'course_completion_email_body',
           defaultSubject: INITIAL_COURSE_COMPLETED_SUBJECT,
           defaultBody: INITIAL_COURSE_COMPLETED_BODY,
+        };
+      case 'PROJECT_COMPLETED':
+        return {
+          subjectKey: 'project_completion_email_subject',
+          bodyKey: 'project_completion_email_body',
+          defaultSubject: INITIAL_PROJECT_COMPLETED_SUBJECT,
+          defaultBody: INITIAL_PROJECT_COMPLETED_BODY,
+        };
+      case 'INTERNSHIP_COMPLETED':
+        return {
+          subjectKey: 'internship_completion_email_subject',
+          bodyKey: 'internship_completion_email_body',
+          defaultSubject: INITIAL_INTERNSHIP_COMPLETED_SUBJECT,
+          defaultBody: INITIAL_INTERNSHIP_COMPLETED_BODY,
         };
       case 'STUDENT':
       default:
@@ -427,25 +373,39 @@ export const EmailTemplatesTab: React.FC = () => {
         .replace(/\{\{\s*certificate_url\s*\}\}/g, 'https://lms-student-v2lg.onrender.com/media/certificates/HC-CERT-100892.pdf')
         .replace(/\{\{\s*download_url\s*\}\}/g, 'https://lms-student-v2lg.onrender.com/media/certificates/HC-CERT-100892.pdf')
         .replace(/\{\{\s*completion_date\s*\}\}/g, 'Aug 10, 2026')
+    : activeRole === 'PROJECT_COMPLETED'
+    ? body
+        .replace(/\{\{\s*student_name\s*\}\}/g, 'John Doe')
+        .replace(/\{\{\s*full_name\s*\}\}/g, 'John Doe')
+        .replace(/\{\{\s*project_title\s*\}\}/g, 'AI LMS & WebRTC Realtime Portal')
+        .replace(/\{\{\s*certificate_code\s*\}\}/g, 'HC-PRJ-882190')
+        .replace(/\{\{\s*download_url\s*\}\}/g, 'http://localhost:3000/verify-certificate/HC-PRJ-882190')
+    : activeRole === 'INTERNSHIP_COMPLETED'
+    ? body
+        .replace(/\{\{\s*student_name\s*\}\}/g, 'John Doe')
+        .replace(/\{\{\s*full_name\s*\}\}/g, 'John Doe')
+        .replace(/\{\{\s*project_title\s*\}\}/g, 'Full Stack Cloud & DevOps Internship')
+        .replace(/\{\{\s*certificate_code\s*\}\}/g, 'HC-INT-991204')
+        .replace(/\{\{\s*download_url\s*\}\}/g, 'http://localhost:3000/verify-certificate/HC-INT-991204')
     : activeRole === 'LIVE_STUDENT'
     ? body
         .replace(/\{\{\s*full_name\s*\}\}/g, 'Kavitha S')
         .replace(/\{\{\s*email\s*\}\}/g, 'kavitha@gmail.com')
         .replace(/\{\{\s*password\s*\}\}/g, 'hadescore123')
-        .replace(/\{\{\s*login_url\s*\}\}/g, 'http://localhost:5173/student/live-login')
+        .replace(/\{\{\s*login_url\s*\}\}/g, 'http://localhost:3000/login')
         .replace(/\{\{\s*role\s*\}\}/g, 'Live Student')
     : activeRole === 'STAFF'
     ? body
         .replace(/\{\{\s*full_name\s*\}\}/g, 'Raj Hariraj')
         .replace(/\{\{\s*email\s*\}\}/g, 'rajhariraj@gmail.com')
         .replace(/\{\{\s*password\s*\}\}/g, 'hadescore123')
-        .replace(/\{\{\s*login_url\s*\}\}/g, 'http://localhost:5173/staff/login')
+        .replace(/\{\{\s*login_url\s*\}\}/g, 'http://localhost:3000/login')
         .replace(/\{\{\s*role\s*\}\}/g, 'Staff / Mentor')
     : body
         .replace(/\{\{\s*full_name\s*\}\}/g, 'John Doe')
         .replace(/\{\{\s*email\s*\}\}/g, 'john.doe@gmail.com')
         .replace(/\{\{\s*password\s*\}\}/g, 'hadescore123')
-        .replace(/\{\{\s*login_url\s*\}\}/g, 'http://localhost:5173/student/login')
+        .replace(/\{\{\s*login_url\s*\}\}/g, 'http://localhost:3000/login')
         .replace(/\{\{\s*role\s*\}\}/g, 'Course Student');
 
   const availableTabs: { label: string; value: EmailTemplateKey }[] = [
@@ -454,7 +414,9 @@ export const EmailTemplatesTab: React.FC = () => {
     { label: 'Staff / Mentor Welcome', value: 'STAFF' },
     { label: 'Live Session Scheduled', value: 'LIVE_CLASS' },
     { label: 'Live Class 5-Min Reminder', value: 'LIVE_CLASS_REMINDER' },
-    { label: 'Certificate & Completion', value: 'COURSE_COMPLETED' },
+    { label: 'Course Certificate & Completion', value: 'COURSE_COMPLETED' },
+    { label: 'Project Completion Certificate', value: 'PROJECT_COMPLETED' },
+    { label: 'Internship Completion Certificate', value: 'INTERNSHIP_COMPLETED' },
   ];
 
   const currentVariables = activeRole === 'LIVE_CLASS'
@@ -463,6 +425,10 @@ export const EmailTemplatesTab: React.FC = () => {
     ? ['{{student_name}}', '{{session_title}}', '{{mentor_name}}', '{{scheduled_time}}', '{{meeting_id}}', '{{meeting_link}}']
     : activeRole === 'COURSE_COMPLETED'
     ? ['{{student_name}}', '{{course_title}}', '{{certificate_code}}', '{{completion_date}}', '{{login_url}}', '{{download_url}}']
+    : activeRole === 'PROJECT_COMPLETED'
+    ? ['{{student_name}}', '{{project_title}}', '{{certificate_code}}', '{{download_url}}']
+    : activeRole === 'INTERNSHIP_COMPLETED'
+    ? ['{{student_name}}', '{{project_title}}', '{{certificate_code}}', '{{download_url}}']
     : activeRole === 'STAFF'
     ? ['{{full_name}}', '{{email}}', '{{role}}', '{{password}}', '{{login_url}}']
     : ['{{full_name}}', '{{email}}', '{{role}}', '{{password}}', '{{login_url}}', '{{duration}}', '{{end_date}}'];

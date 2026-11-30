@@ -363,12 +363,30 @@ export class CoursesService implements OnModuleInit {
     if (dto.category !== undefined || dto.category_id !== undefined) {
       course.category_id = Number(dto.category || dto.category_id);
     }
+
+    const courseMediaToDelete: string[] = [];
     if (dto.thumbnail !== undefined || dto.thumbnail_url !== undefined || dto.banner !== undefined) {
       const thumb = dto.thumbnail || dto.thumbnail_url || dto.banner || '';
+      if (course.thumbnail && course.thumbnail !== thumb) courseMediaToDelete.push(course.thumbnail);
+      if (course.thumbnail_url && course.thumbnail_url !== thumb && course.thumbnail_url !== course.thumbnail) {
+        courseMediaToDelete.push(course.thumbnail_url);
+      }
       course.thumbnail_url = thumb;
       course.thumbnail = thumb;
-      course.banner = dto.banner || thumb;
+
+      const newBanner = dto.banner || thumb;
+      if (course.banner && course.banner !== newBanner && course.banner !== course.thumbnail) {
+        courseMediaToDelete.push(course.banner);
+      }
+      course.banner = newBanner;
     }
+
+    if (courseMediaToDelete.length > 0) {
+      await this.storageService.deleteMultipleMedia(courseMediaToDelete).catch((err) => {
+        this.logger.warn(`Failed to delete replaced course media from Cloudflare: ${err?.message}`);
+      });
+    }
+
     if (dto.is_mentoring_track !== undefined) {
       course.is_mentoring_track = dto.is_mentoring_track === true || dto.is_mentoring_track === 'true';
     }
@@ -673,38 +691,23 @@ export class CoursesService implements OnModuleInit {
         where: { key: 'live_class_email_body' },
       });
 
-      const defaultSubject = 'Live Session Notification: {{session_title}}';
-      const defaultBody = `Dear {{student_name}},
+      const defaultSubject = 'Live Mentoring Session Scheduled: {{session_title}}';
+      const defaultBody = `Hi {{student_name}},
 
-A live mentoring session has been scheduled for your learning program.
+A live mentoring session has been scheduled for your learning track.
 
-Below are the session details and access information:
+Session Details:
+• Topic: {{session_title}}
+• Mentor: {{mentor_name}}
+• Scheduled Time: {{scheduled_time}}
+• Meeting Link: {{meeting_link}}
 
-SESSION DETAILS
---------------------------------------------------
-Session Topic: {{session_title}}
-Instructor / Mentor: {{mentor_name}}
-Scheduled Date & Time: {{scheduled_time}}
+Please join on time with your camera and microphone ready so you can interact with your mentor.
 
-SESSION ACCESS
---------------------------------------------------
-Join the live session directly using the link below:
-{{meeting_link}}
-
-IMPORTANT GUIDELINES
---------------------------------------------------
-1. Please join the meeting room 5 minutes prior to the scheduled start time.
-2. Ensure your audio and video equipment are tested and functioning properly.
-3. Keep your questions and course materials prepared for interactive discussion.
-
-SUPPORT & ASSISTANCE
---------------------------------------------------
-If you experience connectivity issues or cannot attend, please notify your mentor or email support@hadescoretech.com.
+If you have any questions, feel free to reply to this email or reach us at info@hadescoretech.com.
 
 Best regards,
-
-Academic Administration
-Hadescore Technologies`;
+Hadescore Team`;
 
       const rawSubject = (subjectSetting?.value || defaultSubject).trim();
       const rawBody = (bodySetting?.value || defaultBody).trim();
@@ -793,7 +796,12 @@ Hadescore Technologies`;
     if (dto.meeting_url !== undefined || dto.meeting_link !== undefined) {
       liveClass.meeting_link = dto.meeting_url || dto.meeting_link || '';
     }
-    if (dto.recording_url !== undefined) liveClass.recording_url = dto.recording_url;
+    if (dto.recording_url !== undefined && dto.recording_url !== liveClass.recording_url) {
+      if (liveClass.recording_url) {
+        await this.storageService.deleteMedia(liveClass.recording_url).catch(() => {});
+      }
+      liveClass.recording_url = dto.recording_url;
+    }
     if (dto.status !== undefined) liveClass.is_completed = dto.status === 'COMPLETED';
 
     const saved = await this.liveClassRepo.save(liveClass);

@@ -100,37 +100,45 @@ const ICE_SERVERS: RTCConfiguration = {
   iceCandidatePoolSize: 10,
 };
 
-// Studio-grade WebRTC SDP Optimizer: Enforces HD Video Bitrate (2.5 Mbps) & Ultra-Low Latency Opus Audio (10ms)
+// Studio-grade WebRTC SDP Optimizer: Enforces Full HD 1080p Video Bitrate (6.0 Mbps) & Ultra-Low Latency Opus Audio (10ms)
 function optimizeSdp(sdp: string): string {
   if (!sdp) return sdp;
   let modified = sdp;
 
-  // 1. Opus Audio: 10ms low latency packetization, 128kbps crystal-clear voice, in-band FEC error recovery
+  // 1. Opus Audio: 10ms low latency packetization, 192kbps studio-grade voice, in-band FEC error recovery
   if (modified.includes('opus/48000')) {
     modified = modified.replace(
       /a=fmtp:(\d+) (.*opus\/48000.*)/gi,
       (match, pt, rest) => {
         if (!rest.includes('maxaveragebitrate')) {
-          return `a=fmtp:${pt} minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1;maxaveragebitrate=128000;cbr=0;usedtx=1;${rest}`;
+          return `a=fmtp:${pt} minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1;maxaveragebitrate=192000;cbr=0;usedtx=1;${rest}`;
         }
         return match;
       }
     );
   }
 
-  // 2. Video: Force 2.5 Mbps allocation for crisp 720p/1080p HD quality
+  // 2. Video: Force 6 Mbps allocation for pristine 1080p Full HD crystal clarity
   if (!modified.includes('b=AS:')) {
     modified = modified.replace(
       /(m=video [^\r\n]*\r?\n)/gi,
-      `$1b=AS:2500\r\nb=TIAS:2500000\r\n`
+      `$1b=AS:6000\r\nb=TIAS:6000000\r\n`
     );
   }
+
+  // 3. Fast Bitrate Ramp-Up (VP8/VP9/H264): Start immediately at 4 Mbps without blurry low-res ramp-up
+  modified = modified.replace(
+    /a=rtpmap:(\d+) (VP8|VP9|H264)\/90000/gi,
+    (match, pt) => {
+      return `${match}\r\na=fmtp:${pt} x-google-min-bitrate=2500;x-google-start-bitrate=4000;x-google-max-bitrate=8000`;
+    }
+  );
 
   return modified;
 }
 
-// Boost sender encoding parameters to prevent browser auto-throttling
-function boostSenders(pc: RTCPeerConnection) {
+// Boost sender encoding parameters: Locks in 1080p Full HD & prevents downscaling/blurring
+function boostSenders(pc: RTCPeerConnection, isScreen: boolean = false) {
   try {
     pc.getSenders().forEach((sender) => {
       if (sender.track?.kind === 'video') {
@@ -138,18 +146,19 @@ function boostSenders(pc: RTCPeerConnection) {
         if (!params.encodings || params.encodings.length === 0) {
           params.encodings = [{}];
         }
-        params.encodings[0].maxBitrate = 2500000; // 2.5 Mbps
-        params.encodings[0].maxFramerate = 30; // 30 FPS
+        params.encodings[0].maxBitrate = isScreen ? 8000000 : 6000000; // 6-8 Mbps Full HD
+        params.encodings[0].maxFramerate = 30; // 30 FPS steady
         params.encodings[0].priority = 'high';
         params.encodings[0].networkPriority = 'high';
-        (params as any).degradationPreference = 'maintain-framerate'; // Never drop FPS or freeze video during bandwidth dips
+        // 'maintain-resolution' ensures text, code & screen share NEVER downscale or become blurry
+        (params as any).degradationPreference = 'maintain-resolution';
         sender.setParameters(params).catch(() => {});
       } else if (sender.track?.kind === 'audio') {
         const params = sender.getParameters();
         if (!params.encodings || params.encodings.length === 0) {
           params.encodings = [{}];
         }
-        params.encodings[0].maxBitrate = 128000; // 128 kbps HD voice
+        params.encodings[0].maxBitrate = 192000; // 192 kbps studio audio
         params.encodings[0].priority = 'high';
         params.encodings[0].networkPriority = 'high';
         sender.setParameters(params).catch(() => {});
@@ -385,8 +394,8 @@ export function useWebRTC({
       }
 
       const videoConstraints: any = selectedVideoInput
-        ? { deviceId: { ideal: selectedVideoInput }, width: { ideal: 1280 }, height: { ideal: 720 } }
-        : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } };
+        ? { deviceId: { ideal: selectedVideoInput }, width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 30, min: 24 } }
+        : { facingMode: 'user', width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 30, min: 24 } };
 
       if (!navigator?.mediaDevices) {
         throw new Error('navigator.mediaDevices is undefined in insecure context (requires HTTPS or localhost).');
@@ -529,9 +538,23 @@ export function useWebRTC({
     }
 
     const wsHost = window.location.hostname;
-    const wsPort = '8000';
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${wsHost}:${wsPort}/meet-signaling`;
+    const isLocal =
+      wsHost === 'localhost' ||
+      wsHost === '127.0.0.1' ||
+      wsHost.startsWith('192.168.') ||
+      wsHost.startsWith('10.') ||
+      wsHost.startsWith('172.');
+
+    let wsUrl: string;
+    if (process.env.NEXT_PUBLIC_WS_URL) {
+      wsUrl = process.env.NEXT_PUBLIC_WS_URL;
+    } else if (isLocal) {
+      wsUrl = `${protocol}//${wsHost}:8000/meet-signaling`;
+    } else {
+      // Production: connects cleanly through standard SSL (443) or reverse proxy
+      wsUrl = `${protocol}//${window.location.host}/meet-signaling`;
+    }
 
     const ws = new WebSocket(wsUrl);
     socketRef.current = ws;
@@ -976,6 +999,12 @@ export function useWebRTC({
       }
     };
 
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'connected') {
+        boostSenders(pc, Boolean(screenStreamRef.current));
+      }
+    };
+
     pc.ontrack = (event) => {
       // 1. Ultra-Low Latency Configuration on Receiver
       if (event.receiver) {
@@ -991,7 +1020,8 @@ export function useWebRTC({
 
       if (event.track) {
         if (event.track.kind === 'video') {
-          event.track.contentHint = 'motion';
+          // Preserve sharp text, IDE code, and full clarity on incoming video/screen streams
+          event.track.contentHint = 'detail';
         } else if (event.track.kind === 'audio') {
           event.track.contentHint = 'speech';
         }
@@ -1151,23 +1181,24 @@ export function useWebRTC({
     const nextState = !videoEnabled;
 
     if (nextState) {
-      // ── Turn Video ON: Re-acquire camera hardware & stream ──
+      // ── Turn Video ON: Re-acquire camera hardware & stream at pristine 1080p Full HD ──
       if (navigator?.mediaDevices?.getUserMedia) {
         try {
           let videoStream: MediaStream;
           try {
             videoStream = await navigator.mediaDevices.getUserMedia({
               video: selectedVideoInput
-                ? { deviceId: { ideal: selectedVideoInput }, width: { ideal: 1280 }, height: { ideal: 720 } }
-                : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+                ? { deviceId: { ideal: selectedVideoInput }, width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 30, min: 24 } }
+                : { facingMode: 'user', width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 30, min: 24 } },
             });
           } catch {
             videoStream = await navigator.mediaDevices.getUserMedia({
-              video: { facingMode: 'user' },
+              video: { facingMode: 'user', width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 } },
             });
           }
           const track = videoStream.getVideoTracks()[0];
           if (track) {
+            track.contentHint = 'motion';
             if (localStreamRef.current) {
               // Remove and cleanly stop any lingering tracks first
               localStreamRef.current.getVideoTracks().forEach((vt) => {
@@ -1180,7 +1211,7 @@ export function useWebRTC({
             }
             setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
 
-            // Replace track in peer connections so all participants see live camera
+            // Replace track in peer connections so all participants see live camera in crystal clarity
             peerConnectionsRef.current.forEach((pc) => {
               const sender = pc.getSenders().find(
                 (s) =>
@@ -1188,7 +1219,9 @@ export function useWebRTC({
                   (!s.track && pc.getTransceivers().find((t) => t.sender === s)?.receiver.track?.kind === 'video')
               );
               if (sender) {
-                sender.replaceTrack(track).catch(() => {});
+                sender.replaceTrack(track).then(() => {
+                  boostSenders(pc, false);
+                }).catch(() => {});
               }
             });
           }
@@ -1234,20 +1267,36 @@ export function useWebRTC({
           alert('Screen sharing requires a secure connection (HTTPS or localhost).');
           return;
         }
+        // Pristine 1080p/4K detail preservation screen share
         const stream = await navigator.mediaDevices.getDisplayMedia({
-          video: true,
-          audio: true,
+          video: {
+            displaySurface: 'monitor',
+            width: { ideal: 1920, max: 3840 },
+            height: { ideal: 1080, max: 2160 },
+            frameRate: { ideal: 30, max: 60 },
+          },
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
         });
         screenStreamRef.current = stream;
         setScreenStream(stream);
         setIsScreenSharing(true);
 
         const screenVideoTrack = stream.getVideoTracks()[0];
+        if (screenVideoTrack) {
+          // 'detail' contentHint tells WebRTC and OS compositor NEVER to blur text or code
+          screenVideoTrack.contentHint = 'detail';
+        }
 
         peerConnectionsRef.current.forEach((pc) => {
           const sender = pc.getSenders().find((s) => (s.track && s.track.kind === 'video') || (!s.track && pc.getTransceivers().find((t) => t.sender === s)?.receiver.track?.kind === 'video'));
           if (sender) {
-            sender.replaceTrack(screenVideoTrack);
+            sender.replaceTrack(screenVideoTrack).then(() => {
+              boostSenders(pc, true);
+            }).catch(() => {});
           }
         });
 
@@ -1273,10 +1322,15 @@ export function useWebRTC({
     setIsScreenSharing(false);
 
     const cameraVideoTrack = videoEnabled ? (localStreamRef.current?.getVideoTracks()[0] || null) : null;
+    if (cameraVideoTrack) {
+      cameraVideoTrack.contentHint = 'motion';
+    }
     peerConnectionsRef.current.forEach((pc) => {
       const sender = pc.getSenders().find((s) => (s.track && s.track.kind === 'video') || (!s.track && pc.getTransceivers().find((t) => t.sender === s)?.receiver.track?.kind === 'video'));
       if (sender) {
-        sender.replaceTrack(cameraVideoTrack);
+        sender.replaceTrack(cameraVideoTrack).then(() => {
+          boostSenders(pc, false);
+        }).catch(() => {});
       }
     });
 
@@ -1367,33 +1421,33 @@ export function useWebRTC({
     );
   };
 
-  // Adaptive Quality Control (HD 720p / Balanced 480p / Data Saver 360p)
+  // Adaptive Quality Control (Full HD 1080p / Balanced 720p / Data Saver 480p)
   const [qualityMode, setQualityModeState] = useState<'hd' | 'balanced' | 'saver'>('hd');
 
   const setQualityMode = async (mode: 'hd' | 'balanced' | 'saver') => {
     setQualityModeState(mode);
     const videoTrack = localStreamRef.current?.getVideoTracks()[0];
 
-    let maxBitrate = 2500000;
+    let maxBitrate = 6000000; // 6 Mbps Full HD
     let maxFramerate = 30;
     let scaleDown = 1;
 
     if (mode === 'balanced') {
+      maxBitrate = 2500000;
+      maxFramerate = 30;
+      scaleDown = 1.25;
+    } else if (mode === 'saver') {
       maxBitrate = 800000;
       maxFramerate = 24;
       scaleDown = 1.5;
-    } else if (mode === 'saver') {
-      maxBitrate = 250000;
-      maxFramerate = 15;
-      scaleDown = 2;
     }
 
     if (videoTrack) {
       try {
         await videoTrack.applyConstraints({
           frameRate: { ideal: maxFramerate, max: maxFramerate },
-          width: { ideal: Math.round(1280 / scaleDown) },
-          height: { ideal: Math.round(720 / scaleDown) },
+          width: { ideal: Math.round(1920 / scaleDown) },
+          height: { ideal: Math.round(1080 / scaleDown) },
         });
       } catch (e) {}
     }

@@ -85,24 +85,6 @@ export const AssignmentsTab: React.FC = () => {
     }
   });
 
-  const [isAiGrading, setIsAiGrading] = useState(false);
-  const handleAiAutoGrade = async (subId: number) => {
-    try {
-      setIsAiGrading(true);
-      const res = await api.post(`assignments/submissions/${subId}/ai-grade/`);
-      toast.success(`AI Evaluated! Score: ${res.data.score}%`);
-      setGradeInput(String(res.data.score));
-      setFeedbackInput(res.data.feedback || '');
-      setGradeAction('grade');
-      queryClient.invalidateQueries({ queryKey: ['staff-submissions-list'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
-    } catch {
-      toast.error('AI Auto-Grading failed.');
-    } finally {
-      setIsAiGrading(false);
-    }
-  };
-
   const deleteSubmissionMutation = useMutation({
     mutationFn: async (id: number) => {
       await api.delete(`assignments/submissions/${id}/`);
@@ -267,7 +249,7 @@ export const AssignmentsTab: React.FC = () => {
 
           <div className="rounded-2xl border border-border bg-card overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="min-w-[750px] w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground uppercase font-bold text-[10px] tracking-wider bg-muted/20">
                     <th className="py-3 px-4">Assignment Title</th>
@@ -333,18 +315,6 @@ export const AssignmentsTab: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          {sub.status === 'PENDING' && (
-                            <button
-                              type="button"
-                              onClick={() => handleAiAutoGrade(sub.id)}
-                              disabled={isAiGrading}
-                              className="px-2.5 py-1 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-all disabled:opacity-50"
-                              title="Instant AI Auto-Grade"
-                            >
-                              <Sparkles size={11} className={isAiGrading ? 'animate-spin' : ''} />
-                              <span>AI Grade</span>
-                            </button>
-                          )}
                           <button
                             onClick={() => openGradeModal(sub)}
                             className="px-2.5 py-1 bg-primary text-primary-foreground hover:brightness-110 font-bold rounded-lg transition-all text-xs inline-flex items-center gap-1 cursor-pointer"
@@ -493,24 +463,13 @@ export const AssignmentsTab: React.FC = () => {
 
                   {gradeAction === 'grade' && (
                     <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-[10px] text-muted-foreground uppercase font-bold">Grade / Score *</label>
-                        <button
-                          type="button"
-                          onClick={() => handleAiAutoGrade(selectedSub.id)}
-                          disabled={isAiGrading}
-                          className="text-[10px] text-indigo-500 font-bold hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                        >
-                          <Sparkles size={10} className={isAiGrading ? 'animate-spin' : ''} />
-                          <span>Auto-suggest with AI</span>
-                        </button>
-                      </div>
+                      <label className="block text-[10px] text-muted-foreground uppercase font-bold mb-1">Grade / Score *</label>
                       <input 
                         type="text" 
                         value={gradeInput} 
                         onChange={(e) => setGradeInput(e.target.value)} 
                         placeholder="e.g. 95/100, A+, Excellent" 
-                        className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl font-semibold outline-none focus:border-primary" 
+                        className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl font-semibold outline-none focus:border-primary text-xs" 
                       />
                     </div>
                   )}

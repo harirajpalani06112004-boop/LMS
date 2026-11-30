@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { 
   Play, Terminal, AlertCircle, ChevronDown, Trash2, Loader2,
   Copy, RotateCcw
@@ -9,14 +9,10 @@ import toast from 'react-hot-toast';
 export type SupportedLanguage = 
   | 'python' 
   | 'javascript' 
-  | 'typescript' 
   | 'java' 
   | 'c' 
   | 'cpp' 
-  | 'go' 
-  | 'rust' 
-  | 'php' 
-  | 'html';
+  | 'typescript';
 
 interface LanguageConfig {
   id: SupportedLanguage;
@@ -29,28 +25,20 @@ interface LanguageConfig {
 const LANGUAGE_CONFIGS: LanguageConfig[] = [
   { id: 'python', name: 'Python', extension: 'py', cmd: 'python', isFastLocal: true },
   { id: 'javascript', name: 'JavaScript', extension: 'js', cmd: 'node', isFastLocal: true },
-  { id: 'typescript', name: 'TypeScript', extension: 'ts', cmd: 'ts-node', isFastLocal: true },
-  { id: 'cpp', name: 'C++', extension: 'cpp', cmd: 'g++' },
-  { id: 'c', name: 'C', extension: 'c', cmd: 'gcc' },
   { id: 'java', name: 'Java', extension: 'java', cmd: 'java' },
-  { id: 'go', name: 'Go', extension: 'go', cmd: 'go run' },
-  { id: 'rust', name: 'Rust', extension: 'rs', cmd: 'rustc' },
-  { id: 'php', name: 'PHP', extension: 'php', cmd: 'php' },
-  { id: 'html', name: 'HTML / CSS', extension: 'html', cmd: 'render' },
+  { id: 'c', name: 'C', extension: 'c', cmd: 'gcc' },
+  { id: 'cpp', name: 'C++', extension: 'cpp', cmd: 'g++' },
+  { id: 'typescript', name: 'TypeScript', extension: 'ts', cmd: 'ts-node', isFastLocal: true },
 ];
 
 // Clean, empty/minimal initial starters (No heavy bloated boilerplate on load)
 const DEFAULT_CLEAN_STARTERS: Record<SupportedLanguage, string> = {
   python: '',
   javascript: '',
-  typescript: '',
-  cpp: '',
-  c: '',
   java: '',
-  go: '',
-  rust: '',
-  php: '',
-  html: '',
+  c: '',
+  cpp: '',
+  typescript: '',
 };
 
 // Rich, clean, runnable examples for each language (Accessible via "Example" button)
@@ -125,55 +113,6 @@ class Main {
     }
 }
 `,
-  go: `package main
-import "fmt"
-
-func main() {
-    languages := []string{"Python", "JavaScript", "Go", "Rust", "C++"}
-    fmt.Println("Hadescore High-Speed Sandbox Languages:")
-    for i, lang := range languages {
-        fmt.Printf(" %d. %s\n", i + 1, lang)
-    }
-}
-`,
-  rust: `fn main() {
-    let numbers = [5, 10, 15, 20, 25];
-    let total: i32 = numbers.iter().sum();
-    println!("Hello from Hadescore Rust Runtime!");
-    println!("Total Sum = {}", total);
-}
-`,
-  php: `<?php
-$welcome = "Hello from Hadescore PHP Sandbox!";
-echo $welcome . "\n";
-
-$skills = ["Frontend", "Backend", "Cloudflare Calls", "Realtime WebRTC"];
-foreach ($skills as $skill) {
-    echo "• " . $skill . "\n";
-}
-?>
-`,
-  html: `<!DOCTYPE html>
-<html>
-<head>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #faf8f5; color: #1c1917; padding: 32px; display: flex; justify-content: center; }
-    .card { background: white; border: 1px solid #ede8df; padding: 28px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.04); max-width: 420px; width: 100%; text-align: center; }
-    h2 { color: #8C6D52; margin-top: 0; }
-    p { color: #57534e; font-size: 14px; line-height: 1.6; }
-    .btn { background: #8C6D52; color: white; border: none; padding: 10px 22px; border-radius: 10px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
-    .btn:hover { background: #73573e; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h2>Hadescore Web Canvas</h2>
-    <p>Live interactive HTML/CSS preview in real time.</p>
-    <button class="btn" onclick="alert('Hello from Hadescore!')">Click Me</button>
-  </div>
-</body>
-</html>
-`,
 };
 
 interface TerminalLine {
@@ -195,8 +134,6 @@ export const CodeSandboxTab: React.FC = () => {
   const [waitingPrompt, setWaitingPrompt] = useState<string | null>(null);
   const [currentInput, setCurrentInput] = useState<string>('');
 
-  const [activeRightTab, setActiveRightTab] = useState<'terminal' | 'preview'>('terminal');
-
   // Execution tracking refs
   const accumulatedInputsRef = useRef<string[]>([]);
   const lastStdoutLenRef = useRef<number>(0);
@@ -206,15 +143,6 @@ export const CodeSandboxTab: React.FC = () => {
   const outputEndRef = useRef<HTMLDivElement>(null);
 
   const currentConfig = LANGUAGE_CONFIGS.find(l => l.id === selectedLanguage) || LANGUAGE_CONFIGS[0];
-
-  // Auto switch to preview when HTML is selected
-  useEffect(() => {
-    if (selectedLanguage === 'html') {
-      setActiveRightTab('preview');
-    } else {
-      setActiveRightTab('terminal');
-    }
-  }, [selectedLanguage]);
 
   // Scroll to bottom whenever terminal updates
   useEffect(() => {
@@ -389,13 +317,6 @@ export const CodeSandboxTab: React.FC = () => {
       { id: `cmd-${Date.now()}`, type: 'command', text: `$ ${currentConfig.cmd} main.${currentConfig.extension}` }
     ]);
 
-    // Client-side HTML rendering
-    if (selectedLanguage === 'html') {
-      setActiveRightTab('preview');
-      return;
-    }
-
-    setActiveRightTab('terminal');
     await executeStep([]);
   };
 
@@ -445,7 +366,7 @@ export const CodeSandboxTab: React.FC = () => {
             <select
               value={selectedLanguage}
               onChange={(e) => handleLanguageChange(e.target.value as SupportedLanguage)}
-              className="appearance-none pl-3 pr-8 py-2 rounded-xl bg-white text-stone-800 border border-stone-300 font-bold text-xs cursor-pointer outline-none focus:ring-2 focus:ring-[#8C6D52]/20 focus:border-[#8C6D52] transition shadow-2xs"
+              className="appearance-none pl-3 pr-8 py-2 rounded-xl bg-white text-stone-800 border border-stone-300 font-bold text-xs cursor-pointer outline-none focus:ring-2 focus:ring-[#0052FF]/20 focus:border-[#0052FF] transition shadow-2xs"
             >
               {LANGUAGE_CONFIGS.map(lang => (
                 <option key={lang.id} value={lang.id}>
@@ -474,7 +395,7 @@ export const CodeSandboxTab: React.FC = () => {
             type="button"
             onClick={handleRunCode}
             disabled={isRunning}
-            className="px-5 py-2 rounded-xl bg-[#8C6D52] hover:bg-[#73573e] disabled:opacity-50 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer"
+            className="px-5 py-2 rounded-xl bg-[#0052FF] hover:bg-[#0043d9] disabled:opacity-50 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer"
             title="Run Code (Ctrl + Enter)"
           >
             {isRunning ? (
@@ -559,37 +480,14 @@ export const CodeSandboxTab: React.FC = () => {
                 <span className="w-2.5 h-2.5 rounded-full bg-stone-600 inline-block" />
               </div>
 
-              {selectedLanguage === 'html' ? (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setActiveRightTab('preview')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      activeRightTab === 'preview' ? 'bg-[#8C6D52] text-white' : 'text-stone-400 hover:text-white'
-                    }`}
-                  >
-                    Live Preview
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveRightTab('terminal')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      activeRightTab === 'terminal' ? 'bg-stone-800 text-white' : 'text-stone-400 hover:text-white'
-                    }`}
-                  >
-                    Console
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-1.5 text-stone-300 font-mono font-semibold text-xs">
-                  <Terminal size={13} className="text-amber-400" />
-                  <span>Terminal</span>
-                </div>
-              )}
+              <div className="flex items-center gap-1.5 text-stone-300 font-mono font-semibold text-xs">
+                <Terminal size={13} className="text-amber-400" />
+                <span>Interactive Terminal</span>
+              </div>
             </div>
 
             <div className="flex items-center gap-1">
-              {terminalLines.length > 0 && activeRightTab === 'terminal' && (
+              {terminalLines.length > 0 && (
                 <button
                   type="button"
                   onClick={copyTerminalOutput}
@@ -600,7 +498,7 @@ export const CodeSandboxTab: React.FC = () => {
                 </button>
               )}
 
-              {hasRun && activeRightTab === 'terminal' && (
+              {hasRun && (
                 <button
                   type="button"
                   onClick={handleClearTerminal}
@@ -613,22 +511,11 @@ export const CodeSandboxTab: React.FC = () => {
             </div>
           </div>
 
-          {/* HTML Preview Mode */}
-          {selectedLanguage === 'html' && activeRightTab === 'preview' ? (
-            <div className="flex-1 bg-white min-h-[460px] flex flex-col">
-              <iframe
-                title="HTML Preview"
-                srcDoc={code}
-                className="w-full flex-1 border-none min-h-[460px]"
-                sandbox="allow-scripts"
-              />
-            </div>
-          ) : (
-            /* Unified Interactive Terminal Body: Input & Output in the exact same place! */
-            <div 
-              onClick={() => terminalInputRef.current?.focus()}
-              className="flex-1 p-4 bg-[#141416] text-stone-200 font-mono text-xs leading-relaxed overflow-y-auto min-h-[460px] max-h-[520px] select-text cursor-text space-y-1.5"
-            >
+          {/* Unified Interactive Terminal Body: Input & Output in the exact same place! */}
+          <div 
+            onClick={() => terminalInputRef.current?.focus()}
+            className="flex-1 p-4 bg-[#141416] text-stone-200 font-mono text-xs leading-relaxed overflow-y-auto min-h-[460px] max-h-[520px] select-text cursor-text space-y-1.5"
+          >
               {!hasRun && !isRunning && (
                 <div className="h-full min-h-[380px] flex flex-col items-center justify-center text-center text-stone-500 space-y-2 select-none">
                   <Terminal size={22} className="opacity-40" />
@@ -711,7 +598,6 @@ export const CodeSandboxTab: React.FC = () => {
 
               <div ref={outputEndRef} />
             </div>
-          )}
 
         </div>
 

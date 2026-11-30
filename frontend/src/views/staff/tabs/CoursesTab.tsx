@@ -216,6 +216,8 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
     }
   });
 
+  const currentModName = modules.find((m: any) => m.id === targetModuleId)?.title;
+
   const { data: lessons = [], refetch: refetchLessons } = useQuery<Lesson[]>({
     queryKey: ['lessons', selectedCourse?.id],
     placeholderData: (prev) => prev,
@@ -256,6 +258,14 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
 
     const formData = new FormData();
     formData.append('file', file);
+    const cName = selectedCourse?.title || courseTitle;
+    const currentModName = modules.find((m: any) => m.id === targetModuleId)?.title;
+    if (cName) formData.append('course_name', cName);
+    if (currentModName) formData.append('module_name', currentModName);
+    if (lesTitle) formData.append('lesson_name', lesTitle);
+    if (cName) {
+      formData.append('folder', currentModName ? `courses/${cName}/${currentModName}` : `courses/${cName}`);
+    }
 
     setUploadingField(targetField);
     setUploadProgress(0);
@@ -702,8 +712,8 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
         setIsAiGenerating(false);
       }
     } else {
-      if (!quizModuleId) {
-        toast.error('Module is not selected.');
+      if (!quizModuleId && !customFocusTopic.trim()) {
+        toast.error('Please enter a topic or select a module.');
         return;
       }
       const currentMod = modules.find(m => m.id === quizModuleId);
@@ -711,7 +721,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       try {
         setIsAiGenerating(true);
         const res = await api.post('quizzes/ai-generate', {
-          module_id: quizModuleId,
+          module_id: quizModuleId || undefined,
           course_id: selectedCourse?.id,
           count: aiCount,
           difficulty: aiDifficulty,
@@ -720,7 +730,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
 
         if (res.data) {
           if (!quizTitle) {
-            setQuizTitle(res.data.quiz_title || `${currentMod?.title || 'Module'} - Checkpoint Quiz`);
+            setQuizTitle(res.data.quiz_title || `${customFocusTopic.trim() || currentMod?.title || 'Topic'} - Checkpoint Quiz`);
           }
 
           const newGenerated = (res.data.questions || []).map((q: any, idx: number) => ({
@@ -741,7 +751,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
           setMinCorrectInput(defaultMin);
           setPassingScore(Math.round((defaultMin / total) * 100));
 
-          toast.success(`Generated ${newGenerated.length} questions for ${currentMod?.title || 'Module'}.`);
+          toast.success(`Generated ${newGenerated.length} ${aiDifficulty.toLowerCase()} questions${customFocusTopic.trim() ? ` for topic: "${customFocusTopic.trim()}"` : ''}.`);
         }
       } catch (err: any) {
         toast.error(err.response?.data?.message || 'Failed to generate questions with AI.');
@@ -1348,6 +1358,8 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                     onChange={(url) => setCourseThumb(url)}
                     accept="image/*"
                     maxSizeMB={25}
+                    courseName={courseTitle}
+                    folder={isRecordingsMode ? `live_recordings/${courseTitle || 'live_classes'}/images` : (courseTitle ? `courses/${courseTitle}/images` : 'courses/images')}
                     label={isRecordingsMode ? 'Upload Live Class Banner' : 'Upload Course Banner'}
                     helperText="Drag & drop banner image, or click to browse"
                     fileTypeLabel="PNG, JPG, WebP up to 25MB"
@@ -1443,6 +1455,10 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                     onChange={(url) => setLesVideoUrl(url)}
                     accept="video/*"
                     maxSizeMB={1024}
+                    courseName={selectedCourse?.title}
+                    moduleName={currentModName}
+                    lessonName={lesTitle}
+                    folder={isRecordingsMode ? `live_recordings/${selectedCourse?.title || 'live_classes'}` : undefined}
                     label={isRecordingsMode ? 'Session Video (.mp4, .webm) *' : 'Lesson Video'}
                     helperText={isRecordingsMode ? 'Drag & drop recorded session video, or click to browse' : 'Drag & drop lesson video (MP4, WebM), or click to browse'}
                     fileTypeLabel="High-speed streaming • Supports videos up to 1GB"
@@ -1473,6 +1489,9 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                       onChange={(url) => setLesPdf(url)}
                       accept=".pdf,.pptx,.ppt,.docx"
                       maxSizeMB={100}
+                      courseName={selectedCourse?.title}
+                      moduleName={currentModName}
+                      lessonName={lesTitle}
                       label={isRecordingsMode ? 'Session PDF Slides / Notes (Optional)' : 'Lesson PDF Slides (Optional)'}
                       helperText="Drag & drop slides / notes (.pdf)"
                       fileTypeLabel="PDF / PPTX files up to 100MB"
@@ -1484,6 +1503,9 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                       onChange={(url) => setLesZip(url)}
                       accept=".zip,.tar,.gz,.rar,.7z"
                       maxSizeMB={500}
+                      courseName={selectedCourse?.title}
+                      moduleName={currentModName}
+                      lessonName={lesTitle}
                       label={isRecordingsMode ? 'Session Code / Resources (Optional)' : 'Project Starter Archive (Optional)'}
                       helperText="Drag & drop code template (.zip)"
                       fileTypeLabel="ZIP archives up to 500MB"
@@ -1531,6 +1553,8 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                     onChange={(url) => setAssignFileUrl(url)}
                     accept="*/*"
                     maxSizeMB={100}
+                    courseName={selectedCourse?.title}
+                    folder={selectedCourse?.title ? `courses/${selectedCourse.title}/assignments` : 'courses/assignments'}
                     label="Guideline file attachment (Optional)"
                     helperText="Drag & drop guidelines, starter zip, or document"
                     fileTypeLabel="PDF, DOCX, ZIP files up to 100MB"
@@ -1699,7 +1723,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
-                      From Syllabus Lessons
+                      From Topic / Syllabus
                     </button>
                     <button
                       type="button"
@@ -1759,7 +1783,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                       type="text"
                       value={customFocusTopic}
                       onChange={(e) => setCustomFocusTopic(e.target.value)}
-                      placeholder="Optional custom topic / chapter emphasis (e.g. Pandas DataFrame filtering & aggregation)..."
+                      placeholder="Enter specific topic to generate questions (e.g. Pandas DataFrame, React Hooks, SQL Joins)..."
                       className="w-full h-8 px-3 bg-card border border-border rounded-lg text-xs font-medium outline-none focus:border-primary"
                     />
                   </div>

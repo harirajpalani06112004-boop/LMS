@@ -168,8 +168,20 @@ export class AuthService {
 
         // 2. Dispatch security notification to the affected user/student
         if (user && user.email) {
-          const userSubject = 'Security Notice: Multiple failed sign-in attempts on your account';
-          const userBody = `Hello ${user.first_name || 'Hadescore Member'},\n\nOur security system detected ${newAccountAttempts} consecutive failed login attempts on your account.\n\nSECURITY DETAILS\n--------------------------------------------------\nAccount Email: ${user.email}\nSecurity Action: Account temporarily locked for ${lockMins} minutes\nIP Address: ${cleanIp}\nTimestamp: ${new Date().toUTCString()}\n--------------------------------------------------\n\nHow to unlock your account:\n• If this was you and you forgot your password, you can instantly unlock your account right now by using "Forgot Password" on the login page to reset your password with a 6-digit OTP.\n• If you did not attempt to sign in, your account is protected by our security shield. We recommend resetting your password once unlocked.\n\nHadescore Security Operations`;
+          const userSubject = 'Security Notice: Multiple unsuccessful sign-in attempts detected';
+          const userBody = `Hi ${user.first_name || 'Student'},
+
+We noticed ${newAccountAttempts} unsuccessful sign-in attempts on your Hadescore LMS account (${user.email}).
+
+As a security precaution, your account has been temporarily locked for ${lockMins} minutes.
+
+• If you forgot your password, you can reset it anytime using the "Forgot Password" link on the login page.
+• If you didn't attempt to sign in, your account is protected. We recommend updating your password once the temporary lockout period ends.
+
+If you need any help, please contact us at info@hadescoretech.com.
+
+Best regards,
+Hadescore Team`;
           this.emailService.sendEmailAsync(user.email, userSubject, userBody);
         }
 
@@ -407,65 +419,22 @@ export class AuthService {
     const recipientName =
       (user.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : user.username) || 'User';
 
-    const subject = 'Hadescore LMS - Password Reset Verification Code';
+    const subject = `Your Hadescore LMS Verification Code: ${otpCode}`;
 
-    const textMessage = `Hello ${recipientName},\n\nWe received a request to reset the password for your Hadescore LMS account (${cleanEmail}).\n\nYour 6-digit verification code is:\n\n${otpCode}\n\nThis code will expire in 10 minutes.\n\nIf you did not request this change, please ignore this email or contact support.\n\nBest regards,\nHadescore LMS Security Team`;
+    const textMessage = `Hi ${recipientName},
 
-    const htmlMessage = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Password Reset Verification</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 40px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" style="max-width: 520px; background-color: #ffffff; border-radius: 20px; box-shadow: 0 12px 35px rgba(15, 23, 42, 0.07); border: 1px solid #e2e8f0; overflow: hidden;" cellspacing="0" cellpadding="0">
-          <tr>
-            <td style="background: linear-gradient(90deg, #0f172a 0%, #0d9488 100%); height: 6px;"></td>
-          </tr>
-          <tr>
-            <td style="padding: 32px 32px 16px 32px; text-align: left;">
-              <div style="display: inline-block; padding: 5px 12px; background-color: #f0fdfa; border: 1px solid #ccfbf1; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #0f766e; margin-bottom: 14px;">
-                Hadescore LMS &bull; Security Center
-              </div>
-              <h1 style="margin: 0; font-size: 22px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em;">Password Reset Verification</h1>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 32px 24px 32px; font-size: 14px; line-height: 1.6; color: #475569;">
-              <p style="margin: 0 0 14px 0;">Hello <strong style="color: #0f172a;">${recipientName}</strong>,</p>
-              <p style="margin: 0 0 20px 0;">We received a request to reset your password for your account linked to <strong style="color: #0f172a;">${cleanEmail}</strong>. Please use the secure 6-digit verification code below to authorize this request:</p>
-              
-              <div style="background-color: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 14px; padding: 22px 16px; text-align: center; margin: 24px 0;">
-                <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #64748b; margin-bottom: 8px;">Your Verification Code</div>
-                <div style="font-family: 'Courier New', Courier, monospace; font-size: 34px; font-weight: 800; letter-spacing: 10px; color: #0f172a; text-indent: 10px;">
-                  ${otpCode}
-                </div>
-                <div style="font-size: 12px; font-weight: 600; color: #0d9488; margin-top: 10px;">
-                  &bull; Valid for 10 minutes only
-                </div>
-              </div>
+We received a request to reset the password for your Hadescore LMS account (${cleanEmail}).
 
-              <p style="margin: 0 0 12px 0; font-size: 13px; color: #64748b; line-height: 1.5;">
-                Enter this verification code in the portal to set your new password. If you did not request a password reset, please ignore this email or notify your system administrator immediately.
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 24px 32px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; line-height: 1.5;">
-              <p style="margin: 0 0 6px 0;">This is an automated security notification from Hadescore LMS.</p>
-              <p style="margin: 0;">&copy; ${new Date().getFullYear()} Hadescore Technologies. All rights reserved.</p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+Your verification code is: ${otpCode}
+
+This code is valid for 10 minutes. Enter it on the reset page to set your new password.
+
+If you did not request a password reset, you can safely ignore this email. Your account remains completely secure.
+
+Best regards,
+Hadescore Team`;
+
+    const htmlMessage = this.emailService.formatEmailHtml(subject, textMessage);
 
     this.emailService.sendEmailAsync(cleanEmail, subject, textMessage, htmlMessage);
 
@@ -536,55 +505,22 @@ export class AuthService {
     const recipientName =
       (user.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : user.username) || 'User';
 
-    const confirmSubject = 'Security Alert: Hadescore LMS Password Successfully Changed';
-    const confirmText = `Hello ${recipientName},\n\nThe password for your Hadescore LMS account (${cleanEmail}) was successfully updated.\n\nIf you made this change, no further action is required.\n\nIf you did NOT make this change, please contact your administrator or support immediately.\n\nBest regards,\nHadescore LMS Security Team`;
-    
-    const confirmHtml = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Password Changed Successfully</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 40px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" style="max-width: 520px; background-color: #ffffff; border-radius: 20px; box-shadow: 0 12px 35px rgba(15, 23, 42, 0.07); border: 1px solid #e2e8f0; overflow: hidden;" cellspacing="0" cellpadding="0">
-          <tr>
-            <td style="background: linear-gradient(90deg, #10b981 0%, #0d9488 100%); height: 6px;"></td>
-          </tr>
-          <tr>
-            <td style="padding: 32px 32px 16px 32px;">
-              <div style="display: inline-block; padding: 5px 12px; background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #047857; margin-bottom: 14px;">
-                Password Updated
-              </div>
-              <h1 style="margin: 0; font-size: 22px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em;">Password Changed Successfully</h1>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 32px 24px 32px; font-size: 14px; line-height: 1.6; color: #475569;">
-              <p style="margin: 0 0 14px 0;">Hello <strong style="color: #0f172a;">${recipientName}</strong>,</p>
-              <p style="margin: 0 0 16px 0;">The password for your Hadescore LMS account (<strong style="color: #0f172a;">${cleanEmail}</strong>) has been successfully reset.</p>
-              <div style="background-color: #f8fafc; border-left: 4px solid #10b981; padding: 14px 16px; border-radius: 4px; font-size: 13px; color: #334155; margin: 18px 0;">
-                If you made this change, you can now sign in with your new password. No further action is required.
-              </div>
-              <p style="margin: 16px 0 0 0; font-size: 12px; color: #e11d48; line-height: 1.5; font-weight: 500;">
-                &bull; If you did NOT make this change, please contact your administrator or support immediately to secure your account.
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 24px 32px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; line-height: 1.5;">
-              <p style="margin: 0 0 6px 0;">This is an automated security notification from Hadescore LMS.</p>
-              <p style="margin: 0;">&copy; ${new Date().getFullYear()} Hadescore Technologies. All rights reserved.</p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+    const confirmSubject = 'Your Hadescore LMS Password Has Been Updated';
+    const loginUrl = `${(process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '')}/login`;
+
+    const confirmText = `Hi ${recipientName},
+
+The password for your Hadescore LMS account (${cleanEmail}) was successfully changed.
+
+You can now sign in using your updated password:
+${loginUrl}
+
+If you did not make this change, please contact our support team immediately at info@hadescoretech.com to secure your account.
+
+Best regards,
+Hadescore Team`;
+
+    const confirmHtml = this.emailService.formatEmailHtml(confirmSubject, confirmText);
 
     this.emailService.sendEmailAsync(cleanEmail, confirmSubject, confirmText, confirmHtml);
 

@@ -19,6 +19,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { CoreModule } from './core/core.module';
 import { TasksModule } from './tasks/tasks.module';
 import { MeetModule } from './meet/meet.module';
+import { ProjectsModule } from './projects/projects.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -30,7 +31,7 @@ import { AppService } from './app.service';
       type: 'mysql',
       host: process.env.DB_HOST || 'localhost',
       port: parseInt(process.env.DB_PORT || '3306', 10),
-      username: process.env.DB_USER || 'root',
+      username: process.env.DB_USER || process.env.DB_USERNAME || 'root',
       password: process.env.DB_PASSWORD || 'root',
       database: process.env.DB_NAME || 'apex_lms',
       entities: ALL_ENTITIES,
@@ -52,6 +53,7 @@ import { AppService } from './app.service';
     CoreModule,
     TasksModule,
     MeetModule,
+    ProjectsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
