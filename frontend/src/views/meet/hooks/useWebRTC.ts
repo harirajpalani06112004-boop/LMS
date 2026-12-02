@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import toast from 'react-hot-toast';
-import api from '../../../services/api';
+import api, { getBaseURL } from '../../../services/api';
 
 export interface PeerInfo {
   peerId: string;
@@ -552,8 +552,17 @@ export function useWebRTC({
     } else if (isLocal) {
       wsUrl = `${protocol}//${wsHost}:8000/meet-signaling`;
     } else {
-      // Production: connects cleanly through standard SSL (443) or reverse proxy
-      wsUrl = `${protocol}//${window.location.host}/meet-signaling`;
+      // Derive WebSocket origin from configured backend API URL (e.g. Render)
+      const apiBase = getBaseURL();
+      if (/^https?:\/\//i.test(apiBase)) {
+        const wsOrigin = apiBase
+          .replace(/\/api\/?$/i, '')
+          .replace(/^https:\/\//i, 'wss://')
+          .replace(/^http:\/\//i, 'ws://');
+        wsUrl = `${wsOrigin}/meet-signaling`;
+      } else {
+        wsUrl = `${protocol}//${window.location.host}/meet-signaling`;
+      }
     }
 
     const ws = new WebSocket(wsUrl);
