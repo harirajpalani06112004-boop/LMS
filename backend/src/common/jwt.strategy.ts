@@ -18,6 +18,14 @@ export interface JwtPayload {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
+  // Short-lived cache for jwt_invalidated_at so every authenticated request avoids a 2nd DB round-trip
+  private static invalidationCache: { value: string | null; fetchedAt: number } | null = null;
+  private static readonly INVALIDATION_CACHE_TTL_MS = 30_000;
+
+  static clearInvalidationCache() {
+    JwtStrategy.invalidationCache = null;
+  }
+
   constructor(
     @InjectRepository(User)
     private userRepository: Repository<User>,
@@ -33,16 +41,35 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
+  private async getInvalidatedAtValue(): Promise<string | null> {
+    const now = Date.now();
+    if (
+      JwtStrategy.invalidationCache &&
+      now - JwtStrategy.invalidationCache.fetchedAt < JwtStrategy.INVALIDATION_CACHE_TTL_MS
+    ) {
+      return JwtStrategy.invalidationCache.value;
+    }
+    const setting = await this.platformSettingRepository.findOne({
+      where: { key: 'jwt_invalidated_at' },
+    });
+    const value = setting?.value ?? null;
+    JwtStrategy.invalidationCache = { value, fetchedAt: now };
+    return value;
+  }
+
   async validate(payload: JwtPayload) {
     const userId = payload.user_id || payload.id;
     if (!userId) {
       throw new UnauthorizedException('Invalid token payload');
     }
 
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: {student_profile:true,staff_profile:true} as any,
-    });
+    const [user, invalidationValue] = await Promise.all([
+      this.userRepository.findOne({
+        where: { id: userId },
+        relations: { student_profile: true, staff_profile: true } as any,
+      }),
+      this.getInvalidatedAtValue(),
+    ]);
 
     if (!user || !user.is_active) {
       throw new UnauthorizedException(
@@ -51,11 +78,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     // Platform-wide token invalidation check
-    const invalidationSetting = await this.platformSettingRepository.findOne({
-      where: { key: 'jwt_invalidated_at' },
-    });
-    if (invalidationSetting && invalidationSetting.value && payload.iat) {
-      const invalidTimestamp = parseFloat(invalidationSetting.value);
+    if (invalidationValue && payload.iat) {
+      const invalidTimestamp = parseFloat(invalidationValue);
       // If setting is in seconds or ms
       const invalidTimeMs =
         invalidTimestamp > 1e11 ? invalidTimestamp : invalidTimestamp * 1000;

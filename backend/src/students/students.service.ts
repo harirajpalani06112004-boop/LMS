@@ -93,55 +93,78 @@ export class StudentsService {
     // Fetch certificates and attendance logs for these students
     const studentIds = students.map((s) => s.id);
     let certMap = new Set<number>();
-    let studentLogsMap = new Map<number, { id: number; date: string; status: string }[]>();
+    const studentLogsMap = new Map<number, { id: number; date: string; status: string }[]>();
     let progressMap = new Map<number, number>();
+    const studentCoursesMap = new Map<number, { course_id: number; title?: string }[]>();
 
-    if (studentIds.length > 0) {
-      const certs = await this.certificateRepo.find({
-        where: { student_id: In(studentIds) },
-        select: { student_id: true },
+    const [certs, attendances, completedProgress, allStudentCourses, allCategories] =
+      await Promise.all([
+        studentIds.length > 0
+          ? this.certificateRepo.find({
+              where: { student_id: In(studentIds) },
+              select: { student_id: true },
+            })
+          : Promise.resolve([]),
+        studentIds.length > 0
+          ? this.attendanceRepo.find({
+              where: { student_id: In(studentIds) },
+              order: { date: 'DESC' },
+            })
+          : Promise.resolve([]),
+        studentIds.length > 0
+          ? this.lessonProgressRepo
+              .createQueryBuilder('lp')
+              .select('lp.student_id', 'student_id')
+              .addSelect('COUNT(lp.id)', 'count')
+              .where('lp.student_id IN (:...studentIds) AND lp.completed = true', { studentIds })
+              .groupBy('lp.student_id')
+              .getRawMany()
+          : Promise.resolve([]),
+        studentIds.length > 0
+          ? this.studentCourseRepo.find({
+              where: { student_id: In(studentIds) },
+              relations: { course: true } as any,
+            })
+          : Promise.resolve([]),
+        this.categoryRepo.find(),
+      ]);
+
+    certMap = new Set(certs.map((c) => c.student_id));
+
+    attendances.forEach((a) => {
+      if (!studentLogsMap.has(a.student_id)) {
+        studentLogsMap.set(a.student_id, []);
+      }
+      studentLogsMap.get(a.student_id)!.push({
+        id: a.id,
+        date: a.date,
+        status: (a.status || 'present').toUpperCase(),
       });
-      certMap = new Set(certs.map((c) => c.student_id));
+    });
 
-      const attendances = await this.attendanceRepo.find({
-        where: { student_id: In(studentIds) },
-        order: { date: 'DESC' },
+    progressMap = new Map<number, number>(
+      completedProgress.map((r) => [Number(r.student_id), Number(r.count)])
+    );
+
+    allStudentCourses.forEach((sc) => {
+      if (!sc.student_id) return;
+      if (!studentCoursesMap.has(sc.student_id)) {
+        studentCoursesMap.set(sc.student_id, []);
+      }
+      studentCoursesMap.get(sc.student_id)!.push({
+        course_id: sc.course_id,
+        title: sc.course?.title,
       });
-      attendances.forEach((a) => {
-        if (!studentLogsMap.has(a.student_id)) {
-          studentLogsMap.set(a.student_id, []);
-        }
-        studentLogsMap.get(a.student_id)!.push({
-          id: a.id,
-          date: a.date,
-          status: (a.status || 'present').toUpperCase(),
-        });
-      });
+    });
 
-      const completedProgress = await this.lessonProgressRepo
-        .createQueryBuilder('lp')
-        .select('lp.student_id', 'student_id')
-        .addSelect('COUNT(lp.id)', 'count')
-        .where('lp.student_id IN (:...studentIds) AND lp.completed = true', { studentIds })
-        .groupBy('lp.student_id')
-        .getRawMany();
-      progressMap = new Map<number, number>(
-        completedProgress.map((r) => [Number(r.student_id), Number(r.count)])
-      );
-    }
-
-    const allCategories = await this.categoryRepo.find();
     const catMap = new Map<number, string>(allCategories.map((c) => [c.id, c.name]));
 
     const results = [];
     for (const s of students) {
       const prof = s.student_profile;
-      const enrolledCourses = await this.studentCourseRepo.find({
-        where: { student_id: s.id },
-        relations: {course:true} as any,
-      });
+      const enrolledCourses = studentCoursesMap.get(s.id) || [];
       const coursesNames = enrolledCourses
-        .map((sc) => sc.course?.title)
+        .map((sc) => sc.title)
         .filter(Boolean);
 
       const logs = studentLogsMap.get(s.id) || [];
@@ -385,8 +408,11 @@ export class StudentsService {
       }
     }
 
-    // Send Dynamic Welcome Email with credentials and validity details
-    await this.sendWelcomeEmail(user, profile, rawPassword, dto.course_duration || '365');
+    // Send Dynamic Welcome Email asynchronously so slow/blocked SMTP never stalls student creation
+    const durationVal = dto.course_duration || '365';
+    setImmediate(() => {
+      this.sendWelcomeEmail(user, profile, rawPassword, durationVal).catch(() => {});
+    });
 
     await this.auditLogRepo.save({
       user_id: currentUser.id,

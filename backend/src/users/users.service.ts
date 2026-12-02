@@ -478,8 +478,10 @@ export class UsersService {
     }
     await this.staffProfileRepo.save(staffProfile);
 
-    // Send Dynamic Welcome Email from Settings (configured in Email Templates page)
-    await this.sendStaffWelcomeEmail(user, rawPassword);
+    // Send Dynamic Welcome Email asynchronously so slow/blocked SMTP never stalls staff creation
+    setImmediate(() => {
+      this.sendStaffWelcomeEmail(user, rawPassword).catch(() => {});
+    });
 
     await this.auditLogRepo.save({
       user_id: adminUser.id,

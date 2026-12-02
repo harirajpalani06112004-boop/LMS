@@ -20,6 +20,7 @@ import {
 } from '../entities';
 import { PasswordUtil } from '../common/password.util';
 import { EmailService } from '../common/email.service';
+import { JwtStrategy } from '../common/jwt.strategy';
 
 interface FailedLoginRecord {
   attempts: number;
@@ -546,6 +547,7 @@ Hadescore Team`;
       setting.value = nowTimestamp;
     }
     await this.platformSettingRepo.save(setting);
+    JwtStrategy.clearInvalidationCache();
 
     await this.auditLogRepo.save({
       user_id: adminUser.id,

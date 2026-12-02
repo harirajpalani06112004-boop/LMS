@@ -372,24 +372,22 @@ export class CurriculumService {
 
   async logProgress(lessonId: number, dto: any, user: User) {
     const completed = dto.completed === true || dto.completed === 'true';
-    const watchTime = parseInt(dto.watch_time || dto.resume_time || '0', 10);
+    const rawWatchTime = parseInt(dto.watch_time || dto.resume_time || '0', 10);
+    const watchTime = isNaN(rawWatchTime) ? 0 : Math.max(0, rawWatchTime);
 
-    let progress = await this.progressRepo.findOne({
+    await this.progressRepo.query(
+      `INSERT INTO lesson_progress (student_id, lesson_id, completed, watch_time, last_watched_at)
+       VALUES (?, ?, ?, ?, NOW())
+       ON DUPLICATE KEY UPDATE
+         completed = IF(completed = 1 OR VALUES(completed) = 1, 1, 0),
+         watch_time = GREATEST(watch_time, VALUES(watch_time)),
+         last_watched_at = NOW()`,
+      [user.id, lessonId, completed ? 1 : 0, watchTime],
+    );
+
+    const progress = await this.progressRepo.findOne({
       where: { lesson_id: lessonId, student_id: user.id },
     });
-
-    if (!progress) {
-      progress = this.progressRepo.create({
-        lesson_id: lessonId,
-        student_id: user.id,
-        completed,
-        watch_time: watchTime,
-      });
-    } else {
-      progress.completed = progress.completed || completed;
-      progress.watch_time = Math.max(progress.watch_time, watchTime);
-    }
-    await this.progressRepo.save(progress);
 
     if (completed) {
       try {
@@ -417,8 +415,8 @@ export class CurriculumService {
 
     return {
       message: 'Lesson progress updated successfully',
-      completed: progress.completed,
-      watch_time: progress.watch_time,
+      completed: progress ? Boolean(progress.completed) : completed,
+      watch_time: progress ? progress.watch_time : watchTime,
     };
   }
 
