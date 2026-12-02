@@ -3314,14 +3314,80 @@ export const MeetRoom: React.FC = () => {
       </div>
 
       {/* ── Bottom Control Toolbar ── */}
-      <footer className="h-16 sm:h-18 px-2 sm:px-6 bg-white/95 backdrop-blur-md border-t border-[#e2e8f0] flex items-center justify-between z-30 flex-shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] w-full gap-2">
+      <footer className="relative h-16 sm:h-18 px-2 sm:px-6 bg-white/95 backdrop-blur-md border-t border-[#e2e8f0] flex items-center justify-between z-30 flex-shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] w-full gap-2">
+        {/* Reactions Horizontal Popover Menu (rendered outside overflow-x-auto so it is never clipped) */}
+        {showReactionsPicker && (
+          <div className="absolute bottom-[74px] sm:bottom-[82px] left-1/2 -translate-x-1/2 z-50 bg-white border border-[#e2e8f0] rounded-2xl p-1.5 shadow-2xl flex items-center space-x-1 animate-in fade-in zoom-in-95 duration-150">
+            <button
+              onClick={() => {
+                sendReaction('thumbs-up');
+                setShowReactionsPicker(false);
+              }}
+              className="p-2 rounded-xl hover:bg-emerald-50 text-emerald-600 transition cursor-pointer"
+              title="Thumbs Up"
+            >
+              <ThumbsUp className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+            <button
+              onClick={() => {
+                sendReaction('heart');
+                setShowReactionsPicker(false);
+              }}
+              className="p-2 rounded-xl hover:bg-rose-50 text-rose-500 transition cursor-pointer"
+              title="Heart"
+            >
+              <Heart className="w-4 h-4 sm:w-5 sm:h-5 fill-rose-500" />
+            </button>
+            <button
+              onClick={() => {
+                sendReaction('clap');
+                setShowReactionsPicker(false);
+              }}
+              className="p-2 rounded-xl hover:bg-amber-50 text-amber-600 transition cursor-pointer"
+              title="Clap"
+            >
+              <Hand className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+            <button
+              onClick={() => {
+                sendReaction('fire');
+                setShowReactionsPicker(false);
+              }}
+              className="p-2 rounded-xl hover:bg-orange-50 text-orange-500 transition cursor-pointer"
+              title="Fire"
+            >
+              <Flame className="w-4 h-4 sm:w-5 sm:h-5 fill-orange-500" />
+            </button>
+            <button
+              onClick={() => {
+                sendReaction('sparkles');
+                setShowReactionsPicker(false);
+              }}
+              className="p-2 rounded-xl hover:bg-yellow-50 text-yellow-600 transition cursor-pointer"
+              title="Brilliant"
+            >
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+            <button
+              onClick={() => {
+                sendReaction('smile');
+                setShowReactionsPicker(false);
+              }}
+              className="p-2 rounded-xl hover:bg-cyan-50 text-cyan-600 transition cursor-pointer"
+              title="Smile"
+            >
+              <Smile className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+          </div>
+        )}
+
         <div className="hidden lg:flex items-center space-x-2 text-xs text-[#6b7280]">
           <ShieldCheck className="w-4 h-4 text-[#0052FF]" />
           <span>Hadescore Meet</span>
         </div>
 
         {/* Center Docked Meeting Action Buttons */}
-        <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 mx-auto overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] py-1 px-1 max-w-[calc(100vw-85px)] sm:max-w-none">
+        <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 mx-auto overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] py-2 px-1 max-w-[calc(100vw-85px)] sm:max-w-none">
           {/* Microphone Button (Auto-Detects Inserted Device: Bluetooth, Earphones, or Default Mic) */}
           <button
             onClick={toggleAudio}
@@ -3445,72 +3511,6 @@ export const MeetRoom: React.FC = () => {
             >
               <Smile className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
-
-            {/* Reactions Horizontal Popover Menu */}
-            {showReactionsPicker && (
-              <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-50 bg-white border border-[#e2e8f0] rounded-2xl p-1.5 shadow-2xl flex items-center space-x-1 animate-in fade-in zoom-in-95 duration-150">
-                <button
-                  onClick={() => {
-                    sendReaction('thumbs-up');
-                    setShowReactionsPicker(false);
-                  }}
-                  className="p-2 rounded-xl hover:bg-emerald-50 text-emerald-600 transition cursor-pointer"
-                  title="Thumbs Up"
-                >
-                  <ThumbsUp className="w-4 h-4 sm:w-5 sm:h-5" />
-                </button>
-                <button
-                  onClick={() => {
-                    sendReaction('heart');
-                    setShowReactionsPicker(false);
-                  }}
-                  className="p-2 rounded-xl hover:bg-rose-50 text-rose-500 transition cursor-pointer"
-                  title="Heart"
-                >
-                  <Heart className="w-4 h-4 sm:w-5 sm:h-5 fill-rose-500" />
-                </button>
-                <button
-                  onClick={() => {
-                    sendReaction('clap');
-                    setShowReactionsPicker(false);
-                  }}
-                  className="p-2 rounded-xl hover:bg-amber-50 text-amber-600 transition cursor-pointer"
-                  title="Clap"
-                >
-                  <Hand className="w-4 h-4 sm:w-5 sm:h-5" />
-                </button>
-                <button
-                  onClick={() => {
-                    sendReaction('fire');
-                    setShowReactionsPicker(false);
-                  }}
-                  className="p-2 rounded-xl hover:bg-orange-50 text-orange-500 transition cursor-pointer"
-                  title="Fire"
-                >
-                  <Flame className="w-4 h-4 sm:w-5 sm:h-5 fill-orange-500" />
-                </button>
-                <button
-                  onClick={() => {
-                    sendReaction('sparkles');
-                    setShowReactionsPicker(false);
-                  }}
-                  className="p-2 rounded-xl hover:bg-yellow-50 text-yellow-600 transition cursor-pointer"
-                  title="Brilliant"
-                >
-                  <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
-                </button>
-                <button
-                  onClick={() => {
-                    sendReaction('smile');
-                    setShowReactionsPicker(false);
-                  }}
-                  className="p-2 rounded-xl hover:bg-cyan-50 text-cyan-600 transition cursor-pointer"
-                  title="Smile"
-                >
-                  <Smile className="w-4 h-4 sm:w-5 sm:h-5" />
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Chat Drawer Toggle */}
