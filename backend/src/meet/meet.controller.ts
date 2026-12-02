@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Patch,
   Delete,
   Body,
@@ -330,7 +331,7 @@ export class MeetController {
   @Post(['room/:secureRoomId/cf-subscribe', 'room/:secureRoomId/cf-subscribe/'])
   async subscribeStudentStream(
     @Param('secureRoomId') secureRoomId: string,
-    @Body() body: { offerSdp: string; targetPeerId?: string },
+    @Body() body: { offerSdp?: string; targetPeerId?: string },
   ) {
     if (!this.cfCallsService.isConfigured()) {
       return { success: false, enabled: false, message: 'Cloudflare Calls is not configured.' };
@@ -340,17 +341,33 @@ export class MeetController {
       const subscribeRes = await this.cfCallsService.subscribeStudentTracks(
         secureRoomId,
         session.sessionId,
-        body.offerSdp,
-        body.targetPeerId,
+        body?.targetPeerId,
       );
 
       return {
         success: true,
         sessionId: session.sessionId,
-        answerSdp: subscribeRes.answerSdp,
+        offerSdp: subscribeRes.offerSdp,
+        requiresImmediateRenegotiation: subscribeRes.requiresImmediateRenegotiation,
       };
     } catch (err: any) {
       return { success: false, message: err?.message || 'Cloudflare Calls unavailable' };
+    }
+  }
+
+  @Public()
+  @Put(['room/:secureRoomId/cf-renegotiate', 'room/:secureRoomId/cf-renegotiate/'])
+  async renegotiateCloudflareSession(
+    @Body() body: { sessionId: string; answerSdp: string },
+  ) {
+    if (!this.cfCallsService.isConfigured()) {
+      return { success: false, enabled: false, message: 'Cloudflare Calls is not configured.' };
+    }
+    try {
+      await this.cfCallsService.renegotiateSession(body.sessionId, body.answerSdp);
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Cloudflare Calls renegotiation failed' };
     }
   }
 }

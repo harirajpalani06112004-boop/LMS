@@ -41,22 +41,22 @@ export class CloudflareCallsService {
     }
 
     const url = `${this.baseUrl}/apps/${this.appId}/sessions/new`;
-    const payload: any = {};
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.appSecret}`,
+    };
+    const fetchOpts: RequestInit = { method: 'POST', headers };
+
     if (offerSdp) {
-      payload.sessionDescription = {
-        type: 'offer',
-        sdp: offerSdp,
-      };
+      headers['Content-Type'] = 'application/json';
+      fetchOpts.body = JSON.stringify({
+        sessionDescription: {
+          type: 'offer',
+          sdp: offerSdp,
+        },
+      });
     }
 
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.appSecret}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
+    const res = await fetch(url, fetchOpts);
 
     const data = await res.json();
     if (!res.ok) {
@@ -137,13 +137,13 @@ export class CloudflareCallsService {
 
   /**
    * 3. Subscribe to Host or Peer tracks from Cloudflare Anycast edge
+   *    Returns an SFU-generated SDP offer that the client answers via /renegotiate.
    */
   async subscribeStudentTracks(
     secureRoomId: string,
     studentSessionId: string,
-    offerSdp: string,
     targetPeerId?: string,
-  ): Promise<{ answerSdp: string; tracks: any[] }> {
+  ): Promise<{ offerSdp: string; requiresImmediateRenegotiation: boolean; tracks: any[] }> {
     const peerMap = this.activeRoomPeerSessions.get(secureRoomId);
     const targetSession =
       (targetPeerId && peerMap?.get(targetPeerId)) ||
@@ -155,10 +155,6 @@ export class CloudflareCallsService {
 
     const url = `${this.baseUrl}/apps/${this.appId}/sessions/${studentSessionId}/tracks/new`;
     const payload = {
-      sessionDescription: {
-        type: 'offer',
-        sdp: offerSdp,
-      },
       tracks: targetSession.tracks.map((t) => ({
         location: 'remote',
         sessionId: targetSession.sessionId,
@@ -182,9 +178,41 @@ export class CloudflareCallsService {
     }
 
     return {
-      answerSdp: data.sessionDescription?.sdp,
+      offerSdp: data.sessionDescription?.sdp,
+      requiresImmediateRenegotiation: Boolean(data.requiresImmediateRenegotiation),
       tracks: data.tracks || [],
     };
+  }
+
+  /**
+   * 4. Complete SFU subscription handshake by sending client's SDP answer
+   */
+  async renegotiateSession(sessionId: string, answerSdp: string): Promise<boolean> {
+    if (!this.isConfigured()) {
+      throw new Error('Cloudflare Calls is not configured.');
+    }
+
+    const url = `${this.baseUrl}/apps/${this.appId}/sessions/${sessionId}/renegotiate`;
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${this.appSecret}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        sessionDescription: {
+          type: 'answer',
+          sdp: answerSdp,
+        },
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      this.logger.error(`Failed to renegotiate Cloudflare Calls session: ${JSON.stringify(data)}`);
+      throw new Error(data.errorDescription || data.errorCode || 'Failed to renegotiate Cloudflare Calls session');
+    }
+    return true;
   }
 
   /**

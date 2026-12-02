@@ -410,9 +410,6 @@ export function useWebRTC({
         cfStudentPcRef.current = pc;
       }
 
-      pc.addTransceiver('audio', { direction: 'recvonly' });
-      pc.addTransceiver('video', { direction: 'recvonly' });
-
       pc.ontrack = (event) => {
         if (!event.track) return;
         let resolvedPeerId = targetPeerId;
@@ -429,17 +426,21 @@ export function useWebRTC({
         }
       };
 
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await new Promise((r) => setTimeout(r, 250));
-
       const subRes = await api.post(`/meet/room/${optionsRef.current.secureRoomId}/cf-subscribe`, {
-        offerSdp: pc.localDescription?.sdp || offer.sdp,
         targetPeerId,
       });
 
-      if (subRes.data?.success && subRes.data?.answerSdp) {
-        await pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: subRes.data.answerSdp }));
+      if (subRes.data?.success && subRes.data?.offerSdp && subRes.data?.sessionId) {
+        await pc.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: subRes.data.offerSdp }));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await new Promise((r) => setTimeout(r, 150));
+
+        await api.put(`/meet/room/${optionsRef.current.secureRoomId}/cf-renegotiate`, {
+          sessionId: subRes.data.sessionId,
+          answerSdp: pc.localDescription?.sdp || answer.sdp,
+        });
+
         setIsCloudflareSfuActive(true);
         console.log(`[CF Calls] Subscribed to ${targetPeerId || 'host'} stream via Cloudflare Anycast SFU`);
       }
