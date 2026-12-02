@@ -21,6 +21,8 @@ export class CloudflareCallsService {
 
   // RoomId -> Active Host Session info for remote subscriptions
   private activeRoomHostSessions = new Map<string, CloudflareHostSession>();
+  // RoomId -> (peerId -> CloudflareHostSession) for bidirectional SFU fallback on strict NATs
+  private activeRoomPeerSessions = new Map<string, Map<string, CloudflareHostSession>>();
 
   isConfigured(): boolean {
     return Boolean(this.appId && this.appSecret);
@@ -69,13 +71,14 @@ export class CloudflareCallsService {
   }
 
   /**
-   * 2. Host publishes local camera/mic tracks to Cloudflare Anycast edge
+   * 2. Publish local camera/mic tracks to Cloudflare Anycast edge (Host or Participant)
    */
   async publishHostTracks(
     secureRoomId: string,
     sessionId: string,
     tracks: CloudflareTrackInfo[],
-    offerSdp?: string
+    offerSdp?: string,
+    peerId?: string,
   ): Promise<{ answerSdp?: string; tracks: any[] }> {
     const url = `${this.baseUrl}/apps/${this.appId}/sessions/${sessionId}/tracks/new`;
     const payload: any = {
@@ -108,14 +111,23 @@ export class CloudflareCallsService {
       throw new Error(data.errorDescription || data.errorCode || 'Failed to publish tracks to Cloudflare Calls');
     }
 
-    // Save active host session for students to subscribe
-    this.activeRoomHostSessions.set(secureRoomId, {
+    const sessionRecord: CloudflareHostSession = {
       sessionId,
       tracks,
       updatedAt: Date.now(),
-    });
+    };
 
-    this.logger.log(`Room ${secureRoomId}: Host tracks published to Cloudflare Calls (Session: ${sessionId})`);
+    if (!peerId || peerId === 'host') {
+      this.activeRoomHostSessions.set(secureRoomId, sessionRecord);
+    }
+    if (peerId) {
+      if (!this.activeRoomPeerSessions.has(secureRoomId)) {
+        this.activeRoomPeerSessions.set(secureRoomId, new Map());
+      }
+      this.activeRoomPeerSessions.get(secureRoomId)!.set(peerId, sessionRecord);
+    }
+
+    this.logger.log(`Room ${secureRoomId}: Tracks published to Cloudflare Calls (Peer: ${peerId || 'host'}, Session: ${sessionId})`);
 
     return {
       answerSdp: data.sessionDescription?.sdp,
@@ -124,16 +136,21 @@ export class CloudflareCallsService {
   }
 
   /**
-   * 3. Student subscribes to Host tracks from Cloudflare Anycast edge
+   * 3. Subscribe to Host or Peer tracks from Cloudflare Anycast edge
    */
   async subscribeStudentTracks(
     secureRoomId: string,
     studentSessionId: string,
-    offerSdp: string
+    offerSdp: string,
+    targetPeerId?: string,
   ): Promise<{ answerSdp: string; tracks: any[] }> {
-    const hostSession = this.activeRoomHostSessions.get(secureRoomId);
-    if (!hostSession) {
-      throw new Error('No active Host stream available on Cloudflare Calls for this room yet.');
+    const peerMap = this.activeRoomPeerSessions.get(secureRoomId);
+    const targetSession =
+      (targetPeerId && peerMap?.get(targetPeerId)) ||
+      (!targetPeerId || targetPeerId === 'host' ? this.activeRoomHostSessions.get(secureRoomId) : undefined);
+
+    if (!targetSession) {
+      throw new Error(`No active Cloudflare Calls stream available for ${targetPeerId || 'host'} in this room yet.`);
     }
 
     const url = `${this.baseUrl}/apps/${this.appId}/sessions/${studentSessionId}/tracks/new`;
@@ -142,9 +159,9 @@ export class CloudflareCallsService {
         type: 'offer',
         sdp: offerSdp,
       },
-      tracks: hostSession.tracks.map((t) => ({
+      tracks: targetSession.tracks.map((t) => ({
         location: 'remote',
-        sessionId: hostSession.sessionId,
+        sessionId: targetSession.sessionId,
         trackName: t.trackName,
       })),
     };
@@ -160,7 +177,7 @@ export class CloudflareCallsService {
 
     const data = await res.json();
     if (!res.ok) {
-      this.logger.error(`Failed to subscribe student to Cloudflare Calls: ${JSON.stringify(data)}`);
+      this.logger.error(`Failed to subscribe to Cloudflare Calls: ${JSON.stringify(data)}`);
       throw new Error(data.errorDescription || data.errorCode || 'Failed to subscribe to Cloudflare Calls');
     }
 
@@ -177,11 +194,17 @@ export class CloudflareCallsService {
     return this.activeRoomHostSessions.get(secureRoomId);
   }
 
+  getPublishedPeerIds(secureRoomId: string): string[] {
+    const peerMap = this.activeRoomPeerSessions.get(secureRoomId);
+    return peerMap ? Array.from(peerMap.keys()) : [];
+  }
+
   /**
    * Cleanup room host session when meeting ends
    */
   clearRoomSession(secureRoomId: string) {
     this.activeRoomHostSessions.delete(secureRoomId);
+    this.activeRoomPeerSessions.delete(secureRoomId);
   }
 }
 

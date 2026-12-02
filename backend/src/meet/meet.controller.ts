@@ -286,9 +286,11 @@ export class MeetController {
   async getCloudflareCallsStatus(@Param('secureRoomId') secureRoomId: string) {
     const isConfigured = this.cfCallsService.isConfigured();
     const hostSession = this.cfCallsService.getHostSession(secureRoomId);
+    const publishedPeerIds = this.cfCallsService.getPublishedPeerIds(secureRoomId);
     return {
       enabled: isConfigured,
       hasActiveHostStream: Boolean(hostSession),
+      publishedPeerIds,
     };
   }
 
@@ -296,13 +298,13 @@ export class MeetController {
   @Post(['room/:secureRoomId/cf-publish', 'room/:secureRoomId/cf-publish/'])
   async publishHostStream(
     @Param('secureRoomId') secureRoomId: string,
-    @Body() body: { offerSdp: string; tracks?: Array<{ mid?: string; trackName: string }> },
+    @Body() body: { offerSdp: string; peerId?: string; tracks?: Array<{ mid?: string; trackName: string }> },
   ) {
     if (!this.cfCallsService.isConfigured()) {
       return { success: false, enabled: false, message: 'Cloudflare Calls is not configured.' };
     }
     try {
-      const session = await this.cfCallsService.createSession(body.offerSdp);
+      const session = await this.cfCallsService.createSession();
       const publishRes = await this.cfCallsService.publishHostTracks(
         secureRoomId,
         session.sessionId,
@@ -310,7 +312,8 @@ export class MeetController {
           { mid: '0', trackName: 'host-audio' },
           { mid: '1', trackName: 'host-video' },
         ],
-        body.offerSdp
+        body.offerSdp,
+        body.peerId,
       );
 
       return {
@@ -327,7 +330,7 @@ export class MeetController {
   @Post(['room/:secureRoomId/cf-subscribe', 'room/:secureRoomId/cf-subscribe/'])
   async subscribeStudentStream(
     @Param('secureRoomId') secureRoomId: string,
-    @Body() body: { offerSdp: string },
+    @Body() body: { offerSdp: string; targetPeerId?: string },
   ) {
     if (!this.cfCallsService.isConfigured()) {
       return { success: false, enabled: false, message: 'Cloudflare Calls is not configured.' };
@@ -337,7 +340,8 @@ export class MeetController {
       const subscribeRes = await this.cfCallsService.subscribeStudentTracks(
         secureRoomId,
         session.sessionId,
-        body.offerSdp
+        body.offerSdp,
+        body.targetPeerId,
       );
 
       return {

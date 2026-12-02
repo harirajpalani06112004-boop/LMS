@@ -100,41 +100,18 @@ const ICE_SERVERS: RTCConfiguration = {
   iceCandidatePoolSize: 10,
 };
 
-// Studio-grade WebRTC SDP Optimizer: Enforces Full HD 1080p Video Bitrate (6.0 Mbps) & Ultra-Low Latency Opus Audio (10ms)
+// Keep browser-generated SDP valid across Chrome, Safari, Android, and iOS;
+// bitrate & resolution tuning is applied cleanly via RTCRtpSender.setParameters in boostSenders().
 function optimizeSdp(sdp: string): string {
-  if (!sdp) return sdp;
-  let modified = sdp;
+  return sdp || '';
+}
 
-  // 1. Opus Audio: 10ms low latency packetization, 192kbps studio-grade voice, in-band FEC error recovery
-  if (modified.includes('opus/48000')) {
-    modified = modified.replace(
-      /a=fmtp:(\d+) (.*opus\/48000.*)/gi,
-      (match, pt, rest) => {
-        if (!rest.includes('maxaveragebitrate')) {
-          return `a=fmtp:${pt} minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1;maxaveragebitrate=192000;cbr=0;usedtx=1;${rest}`;
-        }
-        return match;
-      }
-    );
-  }
-
-  // 2. Video: Force 6 Mbps allocation for pristine 1080p Full HD crystal clarity
-  if (!modified.includes('b=AS:')) {
-    modified = modified.replace(
-      /(m=video [^\r\n]*\r?\n)/gi,
-      `$1b=AS:6000\r\nb=TIAS:6000000\r\n`
-    );
-  }
-
-  // 3. Fast Bitrate Ramp-Up (VP8/VP9/H264): Start immediately at 4 Mbps without blurry low-res ramp-up
-  modified = modified.replace(
-    /a=rtpmap:(\d+) (VP8|VP9|H264)\/90000/gi,
-    (match, pt) => {
-      return `${match}\r\na=fmtp:${pt} x-google-min-bitrate=2500;x-google-start-bitrate=4000;x-google-max-bitrate=8000`;
-    }
+function findSenderByKind(pc: RTCPeerConnection, kind: 'audio' | 'video'): RTCRtpSender | undefined {
+  const matchedTransceiver = pc.getTransceivers().find(
+    (t) => t.sender?.track?.kind === kind || t.receiver?.track?.kind === kind
   );
-
-  return modified;
+  if (matchedTransceiver?.sender) return matchedTransceiver.sender;
+  return pc.getSenders().find((s) => s.track?.kind === kind);
 }
 
 // Boost sender encoding parameters: Locks in 1080p Full HD & prevents downscaling/blurring
@@ -260,80 +237,195 @@ export function useWebRTC({
   const isMountedRef = useRef<boolean>(true);
   const iceCandidateQueuesRef = useRef<Map<string, any[]>>(new Map());
   const remoteStreamsRef = useRef<Map<string, MediaStream>>(new Map());
+  const audioEnabledRef = useRef<boolean>(initialAudioEnabled);
+  const videoEnabledRef = useRef<boolean>(initialVideoEnabled);
+  const isScreenSharingRef = useRef<boolean>(false);
+  const myPeerIdRef = useRef<string>('');
 
   peersRef.current = peers;
+  audioEnabledRef.current = audioEnabled;
+  videoEnabledRef.current = videoEnabled;
+  isScreenSharingRef.current = isScreenSharing;
+  myPeerIdRef.current = myPeerId;
 
   // Cloudflare Calls (Serverless SFU for 100+ Live Attendees - Backup & Scale Engine)
   const cfHostPcRef = useRef<RTCPeerConnection | null>(null);
   const cfStudentPcRef = useRef<RTCPeerConnection | null>(null);
+  const cfPeerSubsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const p2pFallbackTimersRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
   const [isCloudflareSfuActive, setIsCloudflareSfuActive] = useState<boolean>(false);
 
-  const publishToCloudflare = async (stream: MediaStream) => {
+  const attachRemoteTrack = useCallback((targetPeerId: string, track: MediaStreamTrack, fromSfu = false) => {
+    if (!targetPeerId || !track) return;
+
+    const p2pPc = peerConnectionsRef.current.get(targetPeerId);
+    const p2pConnected = p2pPc && (p2pPc.connectionState === 'connected' || p2pPc.iceConnectionState === 'connected' || p2pPc.iceConnectionState === 'completed');
+
+    if (track.kind === 'video') {
+      track.contentHint = 'detail';
+    } else if (track.kind === 'audio') {
+      track.contentHint = 'speech';
+    }
+
+    const existingStream = remoteStreamsRef.current.get(targetPeerId);
+    // Do not let SFU overwrite a live P2P track of the same kind
+    if (fromSfu && p2pConnected && existingStream?.getTracks().some((t) => t.kind === track.kind && t.readyState === 'live')) {
+      return;
+    }
+
+    const baseTracks = existingStream ? existingStream.getTracks().filter((t) => t.kind !== track.kind && t.id !== track.id) : [];
+    const updatedStream = new MediaStream([...baseTracks, track]);
+    remoteStreamsRef.current.set(targetPeerId, updatedStream);
+
+    const refreshPeerStream = () => {
+      const current = remoteStreamsRef.current.get(targetPeerId);
+      if (!current) return;
+      const cloned = new MediaStream(current.getTracks());
+      remoteStreamsRef.current.set(targetPeerId, cloned);
+      setPeers((prev) => {
+        const next = new Map(prev);
+        const peer = next.get(targetPeerId);
+        if (peer) {
+          next.set(targetPeerId, { ...peer, stream: cloned });
+        }
+        return next;
+      });
+    };
+
+    track.onunmute = refreshPeerStream;
+    track.onended = refreshPeerStream;
+
+    setPeers((prev) => {
+      const next = new Map(prev);
+      const peer = next.get(targetPeerId);
+      if (peer) {
+        next.set(targetPeerId, { ...peer, stream: updatedStream });
+      }
+      return next;
+    });
+
+    if (track.kind === 'audio') {
+      try {
+        if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
+          const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+          if (AudioContextClass) {
+            audioContextRef.current = new AudioContextClass();
+          }
+        }
+        if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+          if (audioContextRef.current.state === 'suspended') {
+            audioContextRef.current.resume().catch(() => {});
+          }
+          const source = audioContextRef.current.createMediaStreamSource(new MediaStream([track]));
+          const analyser = audioContextRef.current.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          remoteAnalysersRef.current.set(targetPeerId, analyser);
+        }
+      } catch {
+        // ignore AudioContext restriction
+      }
+    }
+  }, []);
+
+  const publishToCloudflare = async (stream: MediaStream, peerId?: string) => {
     try {
       if (!optionsRef.current.secureRoomId) return;
+      if (cfHostPcRef.current) {
+        try { cfHostPcRef.current.close(); } catch {}
+        cfHostPcRef.current = null;
+      }
+
       const pc = new RTCPeerConnection(ICE_SERVERS);
       cfHostPcRef.current = pc;
 
       const audioTrack = stream.getAudioTracks()[0];
       const videoTrack = stream.getVideoTracks()[0];
-      const tracksToPublish: Array<{ mid?: string; trackName: string }> = [];
+      const activeKey = peerId || myPeerIdRef.current || (optionsRef.current.isHost ? 'host' : undefined);
+      const trackPrefix = activeKey || 'peer';
+      const pendingTrackNames: Array<{ kind: 'audio' | 'video'; trackName: string }> = [];
 
       if (audioTrack) {
         pc.addTrack(audioTrack, stream);
-        tracksToPublish.push({ trackName: 'host-audio' });
+        pendingTrackNames.push({ kind: 'audio', trackName: `${trackPrefix}-audio` });
       }
       if (videoTrack) {
         pc.addTrack(videoTrack, stream);
-        tracksToPublish.push({ trackName: 'host-video' });
+        pendingTrackNames.push({ kind: 'video', trackName: `${trackPrefix}-video` });
       }
+
+      if (pendingTrackNames.length === 0) return;
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       await new Promise((r) => setTimeout(r, 250));
 
+      const transceivers = pc.getTransceivers();
+      const tracksToPublish = pendingTrackNames.map((item) => {
+        const matched = transceivers.find((t) => t.sender?.track?.kind === item.kind);
+        return {
+          mid: matched?.mid || undefined,
+          trackName: item.trackName,
+        };
+      });
+
       const res = await api.post(`/meet/room/${optionsRef.current.secureRoomId}/cf-publish`, {
         offerSdp: pc.localDescription?.sdp || offer.sdp,
+        peerId: optionsRef.current.isHost ? (activeKey || 'host') : activeKey,
         tracks: tracksToPublish,
       });
 
       if (res.data?.success && res.data?.answerSdp) {
         await pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: res.data.answerSdp }));
         setIsCloudflareSfuActive(true);
-        console.log('[CF Calls] Host successfully broadcasting to Cloudflare Anycast SFU');
+        console.log(`[CF Calls] Published stream to Cloudflare Anycast SFU (${trackPrefix})`);
       }
     } catch (e) {
-      console.warn('[CF Calls] Host SFU notice (operating on primary P2P):', e);
+      console.warn('[CF Calls] SFU publish notice (operating on primary P2P):', e);
     }
   };
 
-  const subscribeToCloudflare = async () => {
+  const subscribeToCloudflare = async (targetPeerId?: string) => {
     try {
       if (!optionsRef.current.secureRoomId) return;
+      if (targetPeerId && cfPeerSubsRef.current.has(targetPeerId)) return;
+
       const statusRes = await api.get(`/meet/room/${optionsRef.current.secureRoomId}/cf-status`);
-      if (!statusRes.data?.enabled || !statusRes.data?.hasActiveHostStream) return;
+      if (!statusRes.data?.enabled) return;
+
+      if (targetPeerId) {
+        const publishedIds: string[] = statusRes.data?.publishedPeerIds || [];
+        if (!publishedIds.includes(targetPeerId)) return;
+      } else if (!statusRes.data?.hasActiveHostStream) {
+        return;
+      }
 
       const pc = new RTCPeerConnection(ICE_SERVERS);
-      cfStudentPcRef.current = pc;
+      if (targetPeerId) {
+        cfPeerSubsRef.current.set(targetPeerId, pc);
+      } else {
+        if (cfStudentPcRef.current) {
+          try { cfStudentPcRef.current.close(); } catch {}
+        }
+        cfStudentPcRef.current = pc;
+      }
 
       pc.addTransceiver('audio', { direction: 'recvonly' });
       pc.addTransceiver('video', { direction: 'recvonly' });
 
       pc.ontrack = (event) => {
-        if (event.track) {
-          setPeers((prev) => {
-            const next = new Map(prev);
-            for (const [id, peer] of next.entries()) {
-              if (peer.isHost) {
-                const st = peer.stream || new MediaStream();
-                if (!st.getTracks().some((t) => t.id === event.track.id)) {
-                  st.addTrack(event.track);
-                }
-                next.set(id, { ...peer, stream: st });
-                break;
-              }
+        if (!event.track) return;
+        let resolvedPeerId = targetPeerId;
+        if (!resolvedPeerId) {
+          for (const [id, peer] of peersRef.current.entries()) {
+            if (peer.isHost) {
+              resolvedPeerId = id;
+              break;
             }
-            return next;
-          });
+          }
+        }
+        if (resolvedPeerId) {
+          attachRemoteTrack(resolvedPeerId, event.track, true);
         }
       };
 
@@ -343,15 +435,19 @@ export function useWebRTC({
 
       const subRes = await api.post(`/meet/room/${optionsRef.current.secureRoomId}/cf-subscribe`, {
         offerSdp: pc.localDescription?.sdp || offer.sdp,
+        targetPeerId,
       });
 
       if (subRes.data?.success && subRes.data?.answerSdp) {
         await pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: subRes.data.answerSdp }));
         setIsCloudflareSfuActive(true);
-        console.log('[CF Calls] Student connected to Host stream via Cloudflare Anycast SFU');
+        console.log(`[CF Calls] Subscribed to ${targetPeerId || 'host'} stream via Cloudflare Anycast SFU`);
       }
     } catch (e) {
-      console.warn('[CF Calls] Student SFU notice (operating on primary P2P):', e);
+      if (targetPeerId) {
+        cfPeerSubsRef.current.delete(targetPeerId);
+      }
+      console.warn('[CF Calls] SFU subscribe notice (operating on primary P2P):', e);
     }
   };
 
@@ -573,7 +669,7 @@ export function useWebRTC({
       reconnectAttemptsRef.current = 0;
 
       const latest = optionsRef.current;
-      // Send join message
+      // Send join message using live track/ref state so isMuted/isVideoOff are never stale
       ws.send(
         JSON.stringify({
           type: 'join',
@@ -584,8 +680,8 @@ export function useWebRTC({
           userEmail: latest.userEmail,
           role: latest.role,
           isHost: latest.isHost,
-          isMuted: !audioEnabled,
-          isVideoOff: !videoEnabled,
+          isMuted: !audioEnabledRef.current,
+          isVideoOff: !videoEnabledRef.current,
         })
       );
 
@@ -652,6 +748,10 @@ export function useWebRTC({
         cfStudentPcRef.current.close();
         cfStudentPcRef.current = null;
       }
+      cfPeerSubsRef.current.forEach((pc) => pc.close());
+      cfPeerSubsRef.current.clear();
+      p2pFallbackTimersRef.current.forEach((t) => clearTimeout(t));
+      p2pFallbackTimersRef.current.clear();
       if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
         audioContextRef.current.close().catch(() => {});
       }
@@ -689,6 +789,7 @@ export function useWebRTC({
         // Student admitted by host!
         setIsWaitingRoom(false);
         setMyPeerId(msg.peerId);
+        myPeerIdRef.current = msg.peerId;
         if (msg.isRoomLocked !== undefined) setIsRoomLocked(msg.isRoomLocked);
         if (msg.activePoll) setActivePoll(msg.activePoll);
 
@@ -698,6 +799,7 @@ export function useWebRTC({
           createPeerConnection(p.peerId, stream, true);
         }
         setPeers(newMap);
+        publishToCloudflare(localStreamRef.current || stream, msg.peerId);
         subscribeToCloudflare();
         break;
       }
@@ -723,6 +825,7 @@ export function useWebRTC({
         // Host immediate join
         setIsWaitingRoom(false);
         setMyPeerId(msg.peerId);
+        myPeerIdRef.current = msg.peerId;
         if (msg.isRoomLocked !== undefined) setIsRoomLocked(msg.isRoomLocked);
         if (msg.activePoll) setActivePoll(msg.activePoll);
 
@@ -733,9 +836,8 @@ export function useWebRTC({
         }
         setPeers(newMap);
 
-        if (optionsRef.current.isHost) {
-          publishToCloudflare(stream);
-        } else {
+        publishToCloudflare(localStreamRef.current || stream, msg.peerId);
+        if (!optionsRef.current.isHost) {
           subscribeToCloudflare();
         }
         break;
@@ -747,7 +849,7 @@ export function useWebRTC({
           next.set(msg.peer.peerId, msg.peer);
           return next;
         });
-        createPeerConnection(msg.peer.peerId, stream, false);
+        createPeerConnection(msg.peer.peerId, localStreamRef.current || stream, false);
         if (msg.peer.isHost && !optionsRef.current.isHost) {
           subscribeToCloudflare();
         }
@@ -844,6 +946,16 @@ export function useWebRTC({
           pc.close();
           peerConnectionsRef.current.delete(msg.peerId);
         }
+        const cfSub = cfPeerSubsRef.current.get(msg.peerId);
+        if (cfSub) {
+          cfSub.close();
+          cfPeerSubsRef.current.delete(msg.peerId);
+        }
+        const fallbackTimer = p2pFallbackTimersRef.current.get(msg.peerId);
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          p2pFallbackTimersRef.current.delete(msg.peerId);
+        }
         remoteAnalysersRef.current.delete(msg.peerId);
         remoteStreamsRef.current.delete(msg.peerId);
         setPeers((prev) => {
@@ -879,8 +991,9 @@ export function useWebRTC({
             t.enabled = false;
           });
         }
+        audioEnabledRef.current = false;
         setAudioEnabled(false);
-        broadcastMediaState(true, videoEnabled, isScreenSharing);
+        broadcastMediaState(true, !videoEnabledRef.current, isScreenSharingRef.current);
         break;
       }
 
@@ -890,20 +1003,22 @@ export function useWebRTC({
             t.enabled = true;
           });
         }
+        audioEnabledRef.current = true;
         setAudioEnabled(true);
-        broadcastMediaState(false, videoEnabled, isScreenSharing);
+        broadcastMediaState(false, !videoEnabledRef.current, isScreenSharingRef.current);
         break;
       }
 
       case 'toggle-mic': {
-        const nextState = !audioEnabled;
+        const nextState = !audioEnabledRef.current;
         if (localStreamRef.current) {
           localStreamRef.current.getAudioTracks().forEach((t) => {
             t.enabled = nextState;
           });
         }
+        audioEnabledRef.current = nextState;
         setAudioEnabled(nextState);
-        broadcastMediaState(!nextState, videoEnabled, isScreenSharing);
+        broadcastMediaState(!nextState, !videoEnabledRef.current, isScreenSharingRef.current);
         break;
       }
 
@@ -993,9 +1108,33 @@ export function useWebRTC({
       }
     };
 
-    // Auto ICE Restart on Network Instability (Prevents call collapse)
+    const existingFallback = p2pFallbackTimersRef.current.get(targetPeerId);
+    if (existingFallback) clearTimeout(existingFallback);
+    const fallbackTimer = setTimeout(() => {
+      if (!isMountedRef.current) return;
+      const state = pc.iceConnectionState;
+      const hasLiveTracks = remoteStreamsRef.current
+        .get(targetPeerId)
+        ?.getTracks()
+        .some((t) => t.readyState === 'live');
+      if (state !== 'connected' && state !== 'completed' && !hasLiveTracks) {
+        subscribeToCloudflare(targetPeerId);
+      }
+    }, 3500);
+    p2pFallbackTimersRef.current.set(targetPeerId, fallbackTimer);
+
+    // Auto ICE Restart + Cloudflare Calls SFU fallback on strict NATs
     pc.oniceconnectionstatechange = () => {
-      if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
+      if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+        const t = p2pFallbackTimersRef.current.get(targetPeerId);
+        if (t) {
+          clearTimeout(t);
+          p2pFallbackTimersRef.current.delete(targetPeerId);
+        }
+      } else if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
+        if (pc.iceConnectionState === 'failed') {
+          subscribeToCloudflare(targetPeerId);
+        }
         try {
           pc.restartIce();
           if (isInitiator) {
@@ -1010,7 +1149,9 @@ export function useWebRTC({
 
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'connected') {
-        boostSenders(pc, Boolean(screenStreamRef.current));
+        boostSenders(pc, isScreenSharingRef.current);
+      } else if (pc.connectionState === 'failed') {
+        subscribeToCloudflare(targetPeerId);
       }
     };
 
@@ -1028,52 +1169,7 @@ export function useWebRTC({
       }
 
       if (event.track) {
-        if (event.track.kind === 'video') {
-          // Preserve sharp text, IDE code, and full clarity on incoming video/screen streams
-          event.track.contentHint = 'detail';
-        } else if (event.track.kind === 'audio') {
-          event.track.contentHint = 'speech';
-        }
-      }
-
-      let streamForPeer = remoteStreamsRef.current.get(targetPeerId);
-      if (!streamForPeer) {
-        streamForPeer = new MediaStream();
-        remoteStreamsRef.current.set(targetPeerId, streamForPeer);
-      }
-
-      // Check if this track is already added
-      const existingTrack = streamForPeer.getTracks().find((t) => t.kind === event.track.kind);
-      if (existingTrack && existingTrack.id !== event.track.id) {
-        streamForPeer.removeTrack(existingTrack);
-      }
-      if (!streamForPeer.getTracks().some((t) => t.id === event.track.id)) {
-        streamForPeer.addTrack(event.track);
-      }
-
-      setPeers((prev) => {
-        const next = new Map(prev);
-        const peer = next.get(targetPeerId);
-        if (peer && peer.stream !== streamForPeer) {
-          next.set(targetPeerId, { ...peer, stream: streamForPeer });
-        }
-        return next;
-      });
-
-      try {
-        if (
-          audioContextRef.current &&
-          audioContextRef.current.state !== 'closed' &&
-          event.track.kind === 'audio'
-        ) {
-          const source = audioContextRef.current.createMediaStreamSource(new MediaStream([event.track]));
-          const analyser = audioContextRef.current.createAnalyser();
-          analyser.fftSize = 256;
-          source.connect(analyser);
-          remoteAnalysersRef.current.set(targetPeerId, analyser);
-        }
-      } catch (e) {
-        // ignore AudioContext
+        attachRemoteTrack(targetPeerId, event.track, false);
       }
     };
 
@@ -1126,14 +1222,14 @@ export function useWebRTC({
   };
 
   const broadcastHoldState = (isHold: boolean) => {
-    broadcastMediaState(!audioEnabled, !videoEnabled, isScreenSharing, isHold);
+    broadcastMediaState(!audioEnabledRef.current, !videoEnabledRef.current, isScreenSharingRef.current, isHold);
   };
 
   // ─────────────────────────────────────────────────────────────────────────────
   // 6. Public Actions (Audio / Video / Screen Share)
   // ─────────────────────────────────────────────────────────────────────────────
   const toggleAudio = async () => {
-    const nextState = !audioEnabled;
+    const nextState = !audioEnabledRef.current;
     let track = localStreamRef.current?.getAudioTracks()[0];
 
     if (nextState) {
@@ -1154,20 +1250,25 @@ export function useWebRTC({
             if (track) {
               if (localStreamRef.current) {
                 localStreamRef.current.addTrack(track);
+                setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
               } else {
                 localStreamRef.current = audioStream;
                 setLocalStream(audioStream);
               }
               peerConnectionsRef.current.forEach((pc) => {
-                const sender = pc.getSenders().find(
-                  (s) =>
-                    (s.track && s.track.kind === 'audio') ||
-                    (!s.track && pc.getTransceivers().find((t) => t.sender === s)?.receiver.track?.kind === 'audio')
-                );
+                const sender = findSenderByKind(pc, 'audio');
                 if (sender) {
-                  sender.replaceTrack(track || null);
+                  sender.replaceTrack(track || null).catch(() => {});
                 }
               });
+              if (cfHostPcRef.current) {
+                const cfSender = findSenderByKind(cfHostPcRef.current, 'audio');
+                if (cfSender) {
+                  cfSender.replaceTrack(track || null).catch(() => {});
+                } else if (localStreamRef.current) {
+                  publishToCloudflare(localStreamRef.current, myPeerIdRef.current);
+                }
+              }
             }
           } catch (e) {
             console.warn('Could not acquire audio track on toggle:', e);
@@ -1182,12 +1283,13 @@ export function useWebRTC({
       }
     }
 
+    audioEnabledRef.current = nextState;
     setAudioEnabled(nextState);
-    broadcastMediaState(!nextState, !videoEnabled, isScreenSharing);
+    broadcastMediaState(!nextState, !videoEnabledRef.current, isScreenSharingRef.current);
   };
 
   const toggleVideo = async () => {
-    const nextState = !videoEnabled;
+    const nextState = !videoEnabledRef.current;
 
     if (nextState) {
       // ── Turn Video ON: Re-acquire camera hardware & stream at pristine 1080p Full HD ──
@@ -1222,17 +1324,22 @@ export function useWebRTC({
 
             // Replace track in peer connections so all participants see live camera in crystal clarity
             peerConnectionsRef.current.forEach((pc) => {
-              const sender = pc.getSenders().find(
-                (s) =>
-                  (s.track && s.track.kind === 'video') ||
-                  (!s.track && pc.getTransceivers().find((t) => t.sender === s)?.receiver.track?.kind === 'video')
-              );
+              const sender = findSenderByKind(pc, 'video');
               if (sender) {
                 sender.replaceTrack(track).then(() => {
                   boostSenders(pc, false);
                 }).catch(() => {});
               }
             });
+
+            if (cfHostPcRef.current) {
+              const cfSender = findSenderByKind(cfHostPcRef.current, 'video');
+              if (cfSender) {
+                cfSender.replaceTrack(track).catch(() => {});
+              } else if (localStreamRef.current) {
+                publishToCloudflare(localStreamRef.current, myPeerIdRef.current);
+              }
+            }
           }
         } catch (e) {
           console.warn('Could not acquire video track on toggle:', e);
@@ -1254,23 +1361,26 @@ export function useWebRTC({
 
       // Tell WebRTC senders to transmit null (avoids sending frozen frames and frees bandwidth)
       peerConnectionsRef.current.forEach((pc) => {
-        const sender = pc.getSenders().find(
-          (s) =>
-            (s.track && s.track.kind === 'video') ||
-            (!s.track && pc.getTransceivers().find((t) => t.sender === s)?.receiver.track?.kind === 'video')
-        );
+        const sender = findSenderByKind(pc, 'video');
         if (sender) {
           sender.replaceTrack(null).catch(() => {});
         }
       });
+      if (cfHostPcRef.current) {
+        const cfSender = findSenderByKind(cfHostPcRef.current, 'video');
+        if (cfSender) {
+          cfSender.replaceTrack(null).catch(() => {});
+        }
+      }
     }
 
+    videoEnabledRef.current = nextState;
     setVideoEnabled(nextState);
-    broadcastMediaState(!audioEnabled, !nextState, isScreenSharing);
+    broadcastMediaState(!audioEnabledRef.current, !nextState, isScreenSharingRef.current);
   };
 
   const toggleScreenShare = async () => {
-    if (!isScreenSharing) {
+    if (!isScreenSharingRef.current) {
       try {
         if (!navigator?.mediaDevices?.getDisplayMedia) {
           alert('Screen sharing requires a secure connection (HTTPS or localhost).');
@@ -1292,6 +1402,7 @@ export function useWebRTC({
         });
         screenStreamRef.current = stream;
         setScreenStream(stream);
+        isScreenSharingRef.current = true;
         setIsScreenSharing(true);
 
         const screenVideoTrack = stream.getVideoTracks()[0];
@@ -1301,7 +1412,7 @@ export function useWebRTC({
         }
 
         peerConnectionsRef.current.forEach((pc) => {
-          const sender = pc.getSenders().find((s) => (s.track && s.track.kind === 'video') || (!s.track && pc.getTransceivers().find((t) => t.sender === s)?.receiver.track?.kind === 'video'));
+          const sender = findSenderByKind(pc, 'video');
           if (sender) {
             sender.replaceTrack(screenVideoTrack).then(() => {
               boostSenders(pc, true);
@@ -1313,7 +1424,7 @@ export function useWebRTC({
           stopScreenSharing();
         };
 
-        broadcastMediaState(!audioEnabled, !videoEnabled, true);
+        broadcastMediaState(!audioEnabledRef.current, !videoEnabledRef.current, true);
       } catch (err) {
         console.warn('Screen share cancelled or rejected:', err);
       }
@@ -1328,14 +1439,15 @@ export function useWebRTC({
       screenStreamRef.current = null;
     }
     setScreenStream(null);
+    isScreenSharingRef.current = false;
     setIsScreenSharing(false);
 
-    const cameraVideoTrack = videoEnabled ? (localStreamRef.current?.getVideoTracks()[0] || null) : null;
+    const cameraVideoTrack = videoEnabledRef.current ? (localStreamRef.current?.getVideoTracks()[0] || null) : null;
     if (cameraVideoTrack) {
       cameraVideoTrack.contentHint = 'motion';
     }
     peerConnectionsRef.current.forEach((pc) => {
-      const sender = pc.getSenders().find((s) => (s.track && s.track.kind === 'video') || (!s.track && pc.getTransceivers().find((t) => t.sender === s)?.receiver.track?.kind === 'video'));
+      const sender = findSenderByKind(pc, 'video');
       if (sender) {
         sender.replaceTrack(cameraVideoTrack).then(() => {
           boostSenders(pc, false);
@@ -1343,7 +1455,7 @@ export function useWebRTC({
       }
     });
 
-    broadcastMediaState(!audioEnabled, !videoEnabled, false);
+    broadcastMediaState(!audioEnabledRef.current, !videoEnabledRef.current, false);
   };
 
   const toggleHandRaise = () => {

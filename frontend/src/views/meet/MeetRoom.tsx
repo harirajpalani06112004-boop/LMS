@@ -60,40 +60,6 @@ const VideoTile: React.FC<VideoTileProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  useEffect(() => {
-    if (videoRef.current && stream) {
-      if (videoRef.current.srcObject !== stream) {
-        videoRef.current.srcObject = stream;
-      }
-      videoRef.current.play().catch(() => {});
-    }
-  }, [stream, isVideoOff]);
-
-  useEffect(() => {
-    if (audioRef.current && stream && !isSelf) {
-      if (audioRef.current.srcObject !== stream) {
-        audioRef.current.srcObject = stream;
-      }
-      audioRef.current.play().catch(() => {
-        const unlockAudio = () => {
-          if (audioRef.current) {
-            audioRef.current.play().catch(() => {});
-          }
-          window.removeEventListener('click', unlockAudio);
-          window.removeEventListener('touchstart', unlockAudio);
-        };
-        window.addEventListener('click', unlockAudio, { once: true });
-        window.addEventListener('touchstart', unlockAudio, { once: true });
-      });
-    }
-  }, [stream, isSelf]);
-
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.muted = Boolean(isMuted || isSpeakerMuted);
-    }
-  }, [isMuted, isSpeakerMuted]);
-
   const cleanName = (name && name !== 'Mentor' && name !== 'Course Mentor' && name !== 'Participant') ? name.trim() : '';
   const displayName = cleanName || (isHost ? 'Host' : 'Participant');
   const initials = displayName
@@ -103,14 +69,42 @@ const VideoTile: React.FC<VideoTileProps> = ({
     .map((n: string) => n[0].toUpperCase())
     .join('') || (isHost ? 'H' : 'HC');
 
-  const videoTrack = stream?.getVideoTracks()[0];
   const hasLiveVideo = Boolean(
     stream &&
-    videoTrack &&
-    videoTrack.readyState === 'live' &&
-    videoTrack.enabled &&
-    !isVideoOff
+    !isVideoOff &&
+    stream.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled)
   );
+
+  useEffect(() => {
+    if (videoRef.current && stream && hasLiveVideo) {
+      if (videoRef.current.srcObject !== stream) {
+        videoRef.current.srcObject = stream;
+      }
+      videoRef.current.play().catch(() => {});
+    }
+  }, [stream, hasLiveVideo]);
+
+  useEffect(() => {
+    if (audioRef.current && stream && !isSelf) {
+      if (audioRef.current.srcObject !== stream) {
+        audioRef.current.srcObject = stream;
+      }
+      audioRef.current.muted = Boolean(isMuted || isSpeakerMuted);
+      if (!isMuted && !isSpeakerMuted) {
+        audioRef.current.play().catch(() => {
+          const unlockAudio = () => {
+            if (audioRef.current) {
+              audioRef.current.play().catch(() => {});
+            }
+            window.removeEventListener('click', unlockAudio);
+            window.removeEventListener('touchstart', unlockAudio);
+          };
+          window.addEventListener('click', unlockAudio, { once: true });
+          window.addEventListener('touchstart', unlockAudio, { once: true });
+        });
+      }
+    }
+  }, [stream, isSelf, isMuted, isSpeakerMuted]);
 
   return (
     <div
@@ -537,7 +531,7 @@ export const MeetRoom: React.FC = () => {
         lobbyStreamRef.current = null;
       }
     };
-  }, [isJoined, sessionData, selectedAudioInput, selectedVideoInput, lobbyVideoEnabled, lobbyAudioEnabled, stopLobbyStream]);
+  }, [isJoined, sessionData, selectedAudioInput, selectedVideoInput, lobbyVideoEnabled, stopLobbyStream]);
 
   // Toggle Lobby Video with strict hardware sensor release (turns off webcam LED indicator)
   const toggleLobbyVideo = async () => {
