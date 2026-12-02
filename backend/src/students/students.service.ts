@@ -363,9 +363,9 @@ export class StudentsService {
     }
     await this.profileRepo.save(profile);
 
-    // Enroll in courses
-    const courseIds = dto.courses || dto.categories || [];
-    if (Array.isArray(courseIds) && courseIds.length > 0) {
+    // Enroll in explicit courses (never treat category IDs as course IDs)
+    const courseIds = Array.isArray(dto.courses) ? dto.courses : [];
+    if (courseIds.length > 0) {
       try {
         await this.studentCourseRepo.delete({ student_id: user.id });
         if (profile.id) {

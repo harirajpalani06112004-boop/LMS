@@ -37,6 +37,17 @@ import { AppService } from './app.service';
       entities: ALL_ENTITIES,
       synchronize: false, // Managed by authoritative schema
       logging: false,
+      connectTimeout: 30000,
+      retryAttempts: 10,
+      retryDelay: 3000,
+      extra: {
+        connectionLimit: 5,
+        waitForConnections: true,
+        queueLimit: 0,
+        enableKeepAlive: true,
+        keepAliveInitialDelay: 10000,
+        connectTimeout: 30000,
+      },
     }),
     AuthModule,
     UsersModule,

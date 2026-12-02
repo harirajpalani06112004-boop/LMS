@@ -1,3 +1,16 @@
+import * as dns from 'dns';
+import * as net from 'net';
+
+// Force IPv4-first DNS and disable Node's 250ms Happy Eyeballs timeout
+// which otherwise drops cross-region MySQL/SMTP TCP handshakes.
+dns.setDefaultResultOrder('ipv4first');
+if (typeof net.setDefaultAutoSelectFamily === 'function') {
+  net.setDefaultAutoSelectFamily(false);
+}
+if (typeof net.setDefaultAutoSelectFamilyAttemptTimeout === 'function') {
+  net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
+}
+
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe, Logger } from '@nestjs/common';

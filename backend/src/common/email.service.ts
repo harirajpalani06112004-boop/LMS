@@ -23,6 +23,9 @@ export class EmailService {
       host,
       port,
       secure,
+      connectionTimeout: 6000,
+      greetingTimeout: 6000,
+      socketTimeout: 10000,
       auth: {
         user,
         pass,
