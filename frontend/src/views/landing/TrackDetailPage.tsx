@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useSelector } from 'react-redux';
-import type { RootState } from '../../store';
+import { useParams, Link } from 'react-router-dom';
 import { useBranding } from '../../hooks/useBranding';
 import { TRACKS_DATA, TrackData } from '../../data/tracksData';
 import {
@@ -12,9 +10,7 @@ import {
 
 export const TrackDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
   const { branding } = useBranding();
-  const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
   // Retrieve track by slug, or fallback to 'full-stack' if not found
   const trackKey = slug && TRACKS_DATA[slug] ? slug : 'full-stack';
@@ -56,12 +52,6 @@ export const TrackDetailPage: React.FC = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [track.modules.length]);
 
-  const getDashboardPath = () => {
-    if (!user) return '/login';
-    if (user.role === 'SUPER_ADMIN') return '/admin';
-    if (user.role === 'STAFF') return '/staff';
-    return '/student';
-  };
 
   return (
     <div className="min-h-screen bg-white text-slate-900 font-sans antialiased selection:bg-blue-600 selection:text-white">
@@ -93,22 +83,13 @@ export const TrackDetailPage: React.FC = () => {
 
         {/* Right CTA Actions */}
         <div className="flex items-center gap-3">
-          {isAuthenticated ? (
-            <button
-              onClick={() => navigate(getDashboardPath())}
-              className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-[#0052FF] hover:bg-blue-700 text-white font-extrabold text-xs shadow-sm shadow-blue-500/25 transition-all cursor-pointer"
-            >
-              <span>Go to Dashboard</span>
-            </button>
-          ) : (
-            <Link
-              to="/login"
-              className="px-4 py-2 sm:px-6 sm:py-2.5 rounded-xl bg-[#0052FF] hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-sm shadow-blue-500/25 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <span>Sign In to Enroll</span>
-              <ArrowRight size={14} />
-            </Link>
-          )}
+          <Link
+            to="/login"
+            className="px-4 py-2 sm:px-6 sm:py-2.5 rounded-xl bg-[#0052FF] hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-sm shadow-blue-500/25 transition-all flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>Sign In to Enroll</span>
+            <ArrowRight size={14} />
+          </Link>
         </div>
       </header>
 

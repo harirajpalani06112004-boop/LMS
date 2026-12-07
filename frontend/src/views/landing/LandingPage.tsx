@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { useSelector } from 'react-redux';
-import type { RootState } from '../../store';
+import { Link, useLocation } from 'react-router-dom';
 import { useBranding } from '../../hooks/useBranding';
 import {
   ArrowRight, ChevronRight, Star,
@@ -11,10 +9,8 @@ import {
 } from 'lucide-react';
 
 export const LandingPage: React.FC = () => {
-  const navigate = useNavigate();
   const location = useLocation();
   const { branding } = useBranding();
-  const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
   // FAQ accordion state
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -31,12 +27,6 @@ export const LandingPage: React.FC = () => {
     }
   }, [location.hash]);
 
-  const getDashboardPath = () => {
-    if (!user) return '/login';
-    if (user.role === 'SUPER_ADMIN') return '/admin';
-    if (user.role === 'STAFF') return '/staff';
-    return '/student';
-  };
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -156,23 +146,13 @@ export const LandingPage: React.FC = () => {
 
           {/* Right Action Button: Sleek Pill (Sign In ->) */}
           <div>
-            {isAuthenticated ? (
-              <button
-                onClick={() => navigate(getDashboardPath())}
-                className="px-6 py-2.5 rounded-full border border-white/25 hover:border-[#36b447] hover:text-[#36b447] text-white font-bold text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer backdrop-blur-xs group"
-              >
-                <span>Sign In</span>
-                <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-              </button>
-            ) : (
-              <Link
-                to="/login"
-                className="px-6 py-2.5 rounded-full border border-white/30 hover:border-[#36b447] hover:text-[#36b447] text-white font-bold text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer group backdrop-blur-xs shadow-xs"
-              >
-                <span>Sign In</span>
-                <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-              </Link>
-            )}
+            <Link
+              to="/login"
+              className="px-6 py-2.5 rounded-full border border-white/30 hover:border-[#36b447] hover:text-[#36b447] text-white font-bold text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer group backdrop-blur-xs shadow-xs"
+            >
+              <span>Sign In</span>
+              <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
+            </Link>
           </div>
         </header>
 
