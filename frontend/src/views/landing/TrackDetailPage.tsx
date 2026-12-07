@@ -56,24 +56,24 @@ export const TrackDetailPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-white text-slate-900 font-sans antialiased selection:bg-blue-600 selection:text-white">
       {/* ── 1. FIXED TOP NAVIGATION BAR ── */}
-      <header className="fixed top-0 inset-x-0 z-50 h-16 sm:h-20 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-xs px-4 sm:px-8 flex items-center justify-between">
-        <div className="flex items-center gap-4 sm:gap-6">
+      <header className="fixed top-0 inset-x-0 z-50 h-16 sm:h-20 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-xs px-4 sm:px-8 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 sm:gap-6 min-w-0">
           <Link
             to="/#tracks"
-            className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-600 hover:text-[#0052FF] transition-colors group cursor-pointer"
+            className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-600 hover:text-[#0052FF] transition-colors group cursor-pointer whitespace-nowrap shrink-0"
           >
-            <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
+            <ArrowLeft size={16} className="shrink-0 group-hover:-translate-x-1 transition-transform" />
             <span>All Programs</span>
           </Link>
 
           <div className="h-5 w-px bg-slate-200 hidden sm:block" />
 
           {/* Brand Logo & Name (Official Font from Image 1) */}
-          <Link to="/" className="flex items-center group">
+          <Link to="/" className="flex items-center group min-w-0 shrink">
             <img
               src="/hadescore_brand_logo.png"
               alt="HADESCORE"
-              className="h-7 sm:h-8 w-auto object-contain"
+              className="h-5 sm:h-8 max-w-[115px] sm:max-w-none w-auto object-contain"
               onError={(e) => {
                 (e.target as HTMLImageElement).src = '/logo.png';
               }}
@@ -82,13 +82,14 @@ export const TrackDetailPage: React.FC = () => {
         </div>
 
         {/* Right CTA Actions */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           <Link
             to="/login"
-            className="px-4 py-2 sm:px-6 sm:py-2.5 rounded-xl bg-[#0052FF] hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-sm shadow-blue-500/25 transition-all flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 sm:px-6 sm:py-2.5 rounded-xl bg-[#0052FF] hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-sm shadow-blue-500/25 transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
-            <span>Sign In to Enroll</span>
-            <ArrowRight size={14} />
+            <span className="sm:hidden">Sign In</span>
+            <span className="hidden sm:inline">Sign In to Enroll</span>
+            <ArrowRight size={14} className="shrink-0" />
           </Link>
         </div>
       </header>

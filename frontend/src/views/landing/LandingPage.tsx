@@ -106,13 +106,13 @@ export const LandingPage: React.FC = () => {
          ───────────────────────────────────────────────────────────── */}
       <section className="relative bg-[#0a0b0e] text-white h-screen min-h-[640px] max-h-[1080px] flex flex-col justify-between overflow-hidden select-none">
         {/* ── 1A. CLEAN BORDERLESS TRANSPARENT NAVBAR (Full Size & Confident) ── */}
-        <header className="relative z-50 w-full max-w-[1536px] mx-auto px-6 sm:px-10 lg:px-14 pt-4 sm:pt-6 pb-2 flex items-center justify-between shrink-0">
+        <header className="relative z-50 w-full max-w-[1536px] mx-auto px-4 sm:px-10 lg:px-14 pt-4 sm:pt-6 pb-2 flex items-center justify-between gap-3 shrink-0">
           {/* Left Brand: HADESCORE with Official Custom Font */}
-          <Link to="/" className="flex items-center gap-3 group">
+          <Link to="/" className="flex items-center gap-3 group min-w-0 shrink">
             <img
               src="/hadescore_brand_logo_white.png"
               alt="HADESCORE"
-              className="h-7.5 sm:h-9 w-auto object-contain drop-shadow-md group-hover:scale-105 transition-transform"
+              className="h-6 sm:h-9 max-w-[175px] sm:max-w-none w-auto object-contain object-left drop-shadow-md group-hover:scale-105 transition-transform"
               onError={(e) => {
                 (e.target as HTMLImageElement).src = '/logo.png';
               }}
@@ -145,13 +145,13 @@ export const LandingPage: React.FC = () => {
           </nav>
 
           {/* Right Action Button: Sleek Pill (Sign In ->) */}
-          <div>
+          <div className="shrink-0">
             <Link
               to="/login"
-              className="px-6 py-2.5 rounded-full border border-white/30 hover:border-[#36b447] hover:text-[#36b447] text-white font-bold text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer group backdrop-blur-xs shadow-xs"
+              className="px-4 py-2 sm:px-6 sm:py-2.5 rounded-full border border-white/30 hover:border-[#36b447] hover:text-[#36b447] text-white font-bold text-xs sm:text-sm whitespace-nowrap transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer group backdrop-blur-xs shadow-xs"
             >
               <span>Sign In</span>
-              <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
+              <ArrowRight size={14} className="shrink-0 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>
         </header>
