@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
+import { uploadFileToCloud } from '../../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import {
   Briefcase, Plus, Search, Calendar, CheckCircle2, Clock,
@@ -222,21 +223,10 @@ export const AdminProjectsTab: React.FC<AdminProjectsTabProps> = ({ mode }) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 50 * 1024 * 1024) {
-      toast.error('File size must be under 50MB.');
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folder', 'projects/briefs');
-
     setUploadingEditDoc(true);
     try {
-      const res = await api.post('core/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      setEditDocumentUrl(res.data?.url || res.data?.file_url || '');
+      const res = await uploadFileToCloud(file, { folder: 'projects/briefs' });
+      setEditDocumentUrl(res?.url || res?.file_url || '');
       setEditDocumentName(file.name);
       toast.success(`Attached: ${file.name}`);
     } catch {
@@ -298,21 +288,10 @@ export const AdminProjectsTab: React.FC<AdminProjectsTabProps> = ({ mode }) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 50 * 1024 * 1024) {
-      toast.error('File size must be under 50MB.');
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folder', 'projects/briefs');
-
     setUploadingDoc(true);
     try {
-      const res = await api.post('core/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      const url = res.data?.file_url || res.data?.url || res.data?.cloud_url;
+      const res = await uploadFileToCloud(file, { folder: 'projects/briefs' });
+      const url = res?.file_url || res?.url || res?.cloud_url;
       setDocumentUrl(url);
       setDocumentName(file.name);
       toast.success(`"${file.name}" uploaded successfully!`);
@@ -1008,7 +987,7 @@ export const AdminProjectsTab: React.FC<AdminProjectsTabProps> = ({ mode }) => {
                         <FileText size={13} className="text-slate-600" />
                         <span>Project Brief / Documentation File</span>
                       </span>
-                      <span className="text-[10px] font-normal text-slate-400">PDF, DOCX, ZIP up to 50MB</span>
+                      <span className="text-[10px] font-normal text-slate-400">PDF, DOCX, ZIP (Unlimited size)</span>
                     </label>
 
                     {!documentUrl ? (
@@ -1646,7 +1625,7 @@ export const AdminProjectsTab: React.FC<AdminProjectsTabProps> = ({ mode }) => {
                         <FileText size={13} className="text-slate-600" />
                         <span>Project Brief / Documentation File</span>
                       </span>
-                      <span className="text-[10px] font-normal text-slate-400">PDF, DOCX, ZIP up to 50MB</span>
+                      <span className="text-[10px] font-normal text-slate-400">PDF, DOCX, ZIP (Unlimited size)</span>
                     </label>
 
                     {!editDocumentUrl ? (

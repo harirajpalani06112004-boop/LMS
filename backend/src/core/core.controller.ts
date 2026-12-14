@@ -23,6 +23,7 @@ import { RolesGuard } from '../common/roles.guard';
 import { Roles } from '../common/roles.decorator';
 import { CurrentUser } from '../common/current-user.decorator';
 import { User } from '../entities';
+import { createDiskMulterOptions, createMemoryMulterOptions } from '../common/upload.helper';
 
 @Controller('core')
 export class CoreController {
@@ -110,10 +111,10 @@ export class CoreController {
     return this.coreService.triggerBackup(user, ip);
   }
 
-  // ── File Upload (Direct Multipart & Presigned URLs) ─────────
+  // ── File Upload (Direct Streaming Multipart & Presigned URLs) ─────────
   @UseGuards(JwtAuthGuard)
   @Post(['upload', 'upload/'])
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', createDiskMulterOptions()))
   async uploadFile(
     @UploadedFile() file?: any,
     @Body() body?: any,
@@ -124,6 +125,55 @@ export class CoreController {
     const key = body?.key || body?.filename || `uploads/${Date.now()}`;
     const contentType = body?.content_type || 'application/octet-stream';
     return this.coreService.getUploadUrl(key, contentType);
+  }
+
+  // ── Unlimited Chunked Multipart Upload (Multi-GB Files) ──────────────
+  @UseGuards(JwtAuthGuard)
+  @Post(['upload/multipart/init', 'upload/multipart/init/'])
+  async initMultipartUpload(@Body() body: any) {
+    return this.coreService.initMultipartUpload(body || {});
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(['upload/multipart/part-url', 'upload/multipart/part-url/'])
+  async getMultipartPartUrl(@Body() body: any) {
+    return this.coreService.getMultipartPartUrl(
+      body?.key,
+      body?.upload_id,
+      Number(body?.part_number),
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(['upload/multipart/part', 'upload/multipart/part/'])
+  @UseInterceptors(FileInterceptor('chunk', createMemoryMulterOptions()))
+  async uploadMultipartPart(
+    @UploadedFile() chunk: any,
+    @Body() body: any,
+  ) {
+    return this.coreService.uploadMultipartPart(
+      body?.key,
+      body?.upload_id,
+      Number(body?.part_number),
+      chunk?.buffer,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(['upload/multipart/complete', 'upload/multipart/complete/'])
+  async completeMultipartUpload(@Body() body: any) {
+    return this.coreService.completeMultipartUpload(
+      body?.key,
+      body?.upload_id,
+      body?.parts || [],
+      body?.folder,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(['upload/multipart/abort', 'upload/multipart/abort/'])
+  async abortMultipartUpload(@Body() body: any) {
+    return this.coreService.abortMultipartUpload(body?.key, body?.upload_id);
   }
 
   // ── File Delete (Cloudflare R2 + Local) ───────────────────────

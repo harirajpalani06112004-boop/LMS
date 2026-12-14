@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
+import { uploadFileToCloud } from '../../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import {
   Briefcase, Plus, Search, Calendar, CheckCircle2, Clock,
@@ -239,27 +240,16 @@ export const StaffProjectsTab: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 50 * 1024 * 1024) {
-      toast.error('File size exceeds 50MB limit');
-      return;
-    }
-
     setUploadingDoc(true);
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folder', 'projects/briefs');
-
     try {
-      const res = await api.post('core/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      const fileUrl = res.data?.file_url || res.data?.url || '';
-      const fileName = res.data?.filename || file.name;
+      const res = await uploadFileToCloud(file, { folder: 'projects/briefs' });
+      const fileUrl = res?.file_url || res?.url || res?.cloud_url || '';
+      const fileName = file.name;
       setDocumentUrl(fileUrl);
       setDocumentName(fileName);
       toast.success('Project document uploaded successfully!');
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to upload document');
+      toast.error(err.response?.data?.message || err.message || 'Failed to upload document');
     } finally {
       setUploadingDoc(false);
     }
@@ -299,27 +289,16 @@ export const StaffProjectsTab: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 50 * 1024 * 1024) {
-      toast.error('File size exceeds 50MB limit');
-      return;
-    }
-
     setUploadingEditDoc(true);
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folder', 'projects/briefs');
-
     try {
-      const res = await api.post('core/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      const fileUrl = res.data?.file_url || res.data?.url || '';
-      const fileName = res.data?.filename || file.name;
+      const res = await uploadFileToCloud(file, { folder: 'projects/briefs' });
+      const fileUrl = res?.file_url || res?.url || res?.cloud_url || '';
+      const fileName = file.name;
       setEditDocumentUrl(fileUrl);
       setEditDocumentName(fileName);
       toast.success('Project document uploaded successfully!');
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to upload document');
+      toast.error(err.response?.data?.message || err.message || 'Failed to upload document');
     } finally {
       setUploadingEditDoc(false);
     }
@@ -980,7 +959,7 @@ export const StaffProjectsTab: React.FC = () => {
                         <FileText size={13} className="text-[#009e86]" />
                         <span>Project Brief / Documentation File</span>
                       </span>
-                      <span className="text-[10px] font-normal text-slate-400">PDF, DOCX, ZIP up to 50MB</span>
+                      <span className="text-[10px] font-normal text-slate-400">PDF, DOCX, ZIP (Unlimited size)</span>
                     </label>
 
                     {!documentUrl ? (
@@ -1603,7 +1582,7 @@ export const StaffProjectsTab: React.FC = () => {
                         <FileText size={13} className="text-[#009e86]" />
                         <span>Project Brief / Documentation File</span>
                       </span>
-                      <span className="text-[10px] font-normal text-slate-400">PDF, DOCX up to 50MB</span>
+                      <span className="text-[10px] font-normal text-slate-400">PDF, DOCX, ZIP (Unlimited size)</span>
                     </label>
 
                     {!editDocumentUrl ? (

@@ -1578,71 +1578,63 @@ export class MeetService implements OnModuleInit {
   async saveMeetingRecording(
     secureRoomId: string,
     user: User,
-    file: { buffer: Buffer; size: number; mimetype: string; originalname?: string },
+    file: { buffer?: Buffer; path?: string; size: number; mimetype: string; originalname?: string },
     durationSeconds: number = 0,
   ) {
-    const session = await this.sessionRepo.findOne({
-      where: { secure_room_id: secureRoomId },
-    });
-    if (!session) {
-      throw new NotFoundException('Meeting session not found');
-    }
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { cleanupTempFile } = require('../../common/upload.helper');
+    try {
+      const session = await this.sessionRepo.findOne({
+        where: { secure_room_id: secureRoomId },
+      });
+      if (!session) {
+        throw new NotFoundException('Meeting session not found');
+      }
 
-    const isAuthorized =
-      user.role === 'SUPER_ADMIN' ||
-      user.role === 'ADMIN' ||
-      user.role === 'STAFF' ||
-      session.organizer_id === user.id ||
-      session.assigned_mentor_id === user.id;
+      const isAuthorized =
+        user.role === 'SUPER_ADMIN' ||
+        user.role === 'ADMIN' ||
+        user.role === 'STAFF' ||
+        session.organizer_id === user.id ||
+        session.assigned_mentor_id === user.id;
 
-    if (!isAuthorized) {
-      throw new ForbiddenException('Only the meeting host or administrator can save session recordings.');
-    }
+      if (!isAuthorized) {
+        throw new ForbiddenException('Only the meeting host or administrator can save session recordings.');
+      }
 
-    const filename = `${session.meeting_id}_${Date.now()}.webm`;
-    const key = `recordings/sessions/${session.meeting_id}/${filename}`;
+      const filename = `${session.meeting_id}_${Date.now()}.webm`;
+      const key = `recordings/sessions/${session.meeting_id}/${filename}`;
 
-    let r2Url = '';
-    if (this.storageService.isR2Configured()) {
-      r2Url = await this.storageService.uploadBuffer(
+      const r2Url = await this.storageService.uploadFileSource(
         key,
-        file.buffer,
+        { path: file.path, buffer: file.buffer },
         file.mimetype || 'video/webm',
       );
-    } else {
-      const fs = require('fs');
-      const path = require('path');
-      const recordingDir = path.resolve(process.cwd(), `uploads/recordings/sessions/${session.meeting_id}`);
-      try {
-        if (!fs.existsSync(recordingDir)) await fs.promises.mkdir(recordingDir, { recursive: true });
-        await fs.promises.writeFile(path.join(recordingDir, filename), file.buffer);
-      } catch (e) {
-        // Safe ignore
-      }
-      r2Url = `/media/${key}`;
+
+      const recording = this.recordingRepo.create({
+        session_id: session.id,
+        file_path: r2Url,
+        file_size_bytes: file.size,
+        duration_seconds: durationSeconds || 0,
+        status: 'READY',
+      });
+
+      const saved = await this.recordingRepo.save(recording);
+      this.logger.log(`Saved session recording for ${session.meeting_id}: ${r2Url}`);
+
+      return {
+        id: saved.id,
+        meeting_id: session.meeting_id,
+        session_id: session.id,
+        title: session.title,
+        recording_url: r2Url,
+        duration_seconds: saved.duration_seconds,
+        file_size_bytes: saved.file_size_bytes,
+        created_at: saved.created_at,
+      };
+    } finally {
+      await cleanupTempFile(file);
     }
-
-    const recording = this.recordingRepo.create({
-      session_id: session.id,
-      file_path: r2Url,
-      file_size_bytes: file.size,
-      duration_seconds: durationSeconds || 0,
-      status: 'READY',
-    });
-
-    const saved = await this.recordingRepo.save(recording);
-    this.logger.log(`Saved session recording for ${session.meeting_id}: ${r2Url}`);
-
-    return {
-      id: saved.id,
-      meeting_id: session.meeting_id,
-      session_id: session.id,
-      title: session.title,
-      recording_url: r2Url,
-      duration_seconds: saved.duration_seconds,
-      file_size_bytes: saved.file_size_bytes,
-      created_at: saved.created_at,
-    };
   }
 
   async markRecordingStatus(secureRoomId: string, hasRecording: boolean) {

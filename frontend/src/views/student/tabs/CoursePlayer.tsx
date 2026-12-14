@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
+import { uploadFileToCloud } from '../../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import { 
   HelpCircle, Upload, Download, Trash2, 
@@ -844,15 +845,12 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folder', `courses/${course.title}/submissions`);
     setSubmittingFile(true);
     try {
-      const res = await api.post('core/upload/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+      const res = await uploadFileToCloud(file, {
+        folder: `courses/${course.title}/submissions`,
       });
-      setFileUrl(res.data.url);
+      setFileUrl(res.url);
       toast.success('File uploaded.');
     } catch {
       toast.error('Failed to upload file.');

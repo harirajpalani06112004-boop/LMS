@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
+import { uploadFileToCloud } from '../../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import type { RootState } from '../../../store';
 import { setCachedBranding } from '../../../hooks/useBranding';
@@ -50,24 +51,32 @@ export const SystemSettingsTab: React.FC = () => {
   });
 
   // Handle Logo Upload File Selection
-  const handleLogoFile = (file: File) => {
+  const handleLogoFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       toast.error('Please upload an image file (PNG, JPG, SVG, WebP)');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image size must be less than 5MB');
-      return;
-    }
     setSelectedFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setLogoUrl(reader.result);
-        toast.success(`Logo "${file.name}" loaded into preview. Click Save to apply.`);
+    const toastId = toast.loading(`Uploading logo "${file.name}"...`);
+    try {
+      const res = await uploadFileToCloud(file, { folder: 'branding' });
+      const cloudUrl = res.cloud_url || res.file_url || res.url;
+      if (cloudUrl) {
+        setLogoUrl(cloudUrl);
+        toast.success(`Logo "${file.name}" uploaded. Click Save to apply.`, { id: toastId });
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+      throw new Error('Missing uploaded logo URL');
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setLogoUrl(reader.result);
+          toast.success(`Logo "${file.name}" loaded into preview. Click Save to apply.`, { id: toastId });
+        }
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -373,7 +382,7 @@ export const SystemSettingsTab: React.FC = () => {
                 Click to browse or drag & drop logo image here
               </p>
               <p className="text-[11px] text-slate-400 mt-1">
-                Supports PNG, SVG, JPG, WebP (Max: 5MB). Transparent background recommended.
+                Supports PNG, SVG, JPG, WebP (Unlimited size). Transparent background recommended.
               </p>
 
               {selectedFileName && (

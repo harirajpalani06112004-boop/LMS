@@ -24,6 +24,7 @@ import { MeetService } from './services/meet.service';
 import { MeetEmailService } from './services/meet-email.service';
 import { CloudflareCallsService } from './services/cloudflare-calls.service';
 import { CreateCourseLiveDto, CreateStudentLiveDto, UpdateMeetingDto } from './dto/meet.dto';
+import { createDiskMulterOptions } from '../common/upload.helper';
 
 @Controller('meet')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -216,7 +217,7 @@ export class MeetController {
   // ═══════════════════════════════════════════════════════════════════════════
   @Post(['room/:secureRoomId/recording', 'room/:secureRoomId/recording/'])
   @Roles('STAFF', 'SUPER_ADMIN')
-  @UseInterceptors(FileInterceptor('video'))
+  @UseInterceptors(FileInterceptor('video', createDiskMulterOptions()))
   async uploadRecording(
     @Param('secureRoomId') secureRoomId: string,
     @CurrentUser() user: User,

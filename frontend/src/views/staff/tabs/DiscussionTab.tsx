@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
+import { uploadFileToCloud } from '../../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import { 
   Send, Mic, Paperclip, Smile, CheckCheck, 
@@ -281,24 +282,28 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
     sendReplyMutation.mutate(formattedPayload);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 25 * 1024 * 1024) {
-      toast.error('File size exceeds 25MB limit.');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const dataUrl = reader.result as string;
+    const toastId = toast.loading(`Uploading ${file.name}...`);
+    try {
+      const uploaded = await uploadFileToCloud(file, {
+        folder: 'discussion',
+        onProgress: (pct) => {
+          toast.loading(`Uploading ${file.name}... ${pct}%`, { id: toastId });
+        },
+      });
+      const fileUrl = uploaded.cloud_url || uploaded.file_url || uploaded.url;
       const isImg = file.type.startsWith('image/');
-      const payload = isImg ? `[IMAGE]:${dataUrl}` : `[FILE]:${file.name}|data:${dataUrl}`;
+      const payload = isImg ? `[IMAGE]:${fileUrl}` : `[FILE]:${file.name}|data:${fileUrl}`;
+      toast.dismiss(toastId);
       sendReplyMutation.mutate(payload);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to upload file.', { id: toastId });
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleStartReply = (sender: string, text: string) => {

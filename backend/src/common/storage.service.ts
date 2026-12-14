@@ -4,17 +4,26 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
+  PutBucketCorsCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import axios from 'axios';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
   private s3Client: S3Client | null = null;
   private bucket: string;
+  private corsConfigured = false;
+  private corsAttempted = false;
 
   constructor() {
     this.bucket = process.env.CF_R2_BUCKET || 'hadescore-apex-lms-storage';
@@ -73,12 +82,74 @@ export class StorageService {
     return key.trim();
   }
 
+  getPublicBaseUrl(): string {
+    if (process.env.CF_R2_PUBLIC_URL) {
+      return process.env.CF_R2_PUBLIC_URL.replace(/\/+$/, '');
+    }
+    return `${process.env.CF_R2_ENDPOINT_URL}/${this.bucket}`;
+  }
+
+  /**
+   * Stream a disk temp file or Buffer directly to Cloudflare R2 (zero extra local disk copy
+   * when R2 is active) or move/save locally if R2 is not configured.
+   */
+  async uploadFileSource(
+    key: string,
+    source: { path?: string; buffer?: Buffer },
+    contentType: string = 'application/octet-stream',
+  ): Promise<string> {
+    if (this.s3Client) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { Upload } = require('@aws-sdk/lib-storage');
+      const body = source.path
+        ? fs.createReadStream(source.path)
+        : source.buffer;
+
+      const parallelUpload = new Upload({
+        client: this.s3Client,
+        params: {
+          Bucket: this.bucket,
+          Key: key,
+          Body: body,
+          ContentType: contentType,
+        },
+        queueSize: 4, // Bounded concurrent parts to keep server RAM low on large uploads
+        partSize: 10 * 1024 * 1024, // 10MB part size supports up to ~100GB per object within 10k parts
+        leavePartsOnError: false,
+      });
+
+      await parallelUpload.done();
+      return `${this.getPublicBaseUrl()}/${key}`;
+    }
+
+    // Local disk fallback only when Cloudflare R2 is not configured
+    const localPath = path.join(process.cwd(), 'uploads', key);
+    const dir = path.dirname(localPath);
+    if (!fs.existsSync(dir)) {
+      await fs.promises.mkdir(dir, { recursive: true });
+    }
+    if (source.path) {
+      try {
+        await fs.promises.rename(source.path, localPath);
+      } catch {
+        await fs.promises.copyFile(source.path, localPath);
+      }
+    } else if (source.buffer) {
+      await fs.promises.writeFile(localPath, source.buffer);
+    }
+    return `/media/${key}`;
+  }
+
   async uploadBuffer(
     key: string,
     buffer: Buffer,
     contentType: string = 'application/octet-stream',
   ): Promise<string> {
-    // 1. Save local copy to server disk (uploads/ folder) for instant local access
+    if (this.s3Client) {
+      return this.uploadFileSource(key, { buffer }, contentType);
+    }
+
+    // Local disk fallback when R2 is not configured
     try {
       const localPath = path.join(process.cwd(), 'uploads', key);
       const dir = path.dirname(localPath);
@@ -89,32 +160,202 @@ export class StorageService {
     } catch (diskErr: any) {
       this.logger.warn(`Could not save local disk backup: ${diskErr.message}`);
     }
+    return `/media/${key}`;
+  }
 
-    // 2. Upload to Cloudflare R2 Cloud Storage
+  /**
+   * Ensure R2 bucket CORS allows direct browser PUTs and exposes ETag for multipart uploads.
+   * Non-fatal if the R2 API token lacks bucket-level PutBucketCors permissions.
+   */
+  async ensureBucketCors(): Promise<boolean> {
+    if (!this.s3Client) return false;
+    if (this.corsConfigured) return true;
+    if (this.corsAttempted) return this.corsConfigured;
+
+    this.corsAttempted = true;
+    try {
+      await this.s3Client.send(
+        new PutBucketCorsCommand({
+          Bucket: this.bucket,
+          CORSConfiguration: {
+            CORSRules: [
+              {
+                AllowedOrigins: ['*'],
+                AllowedMethods: ['GET', 'PUT', 'POST', 'HEAD', 'DELETE'],
+                AllowedHeaders: ['*'],
+                ExposeHeaders: ['ETag', 'Content-Length', 'Content-Range', 'Accept-Ranges'],
+                MaxAgeSeconds: 86400,
+              },
+            ],
+          },
+        }),
+      );
+      this.corsConfigured = true;
+      this.logger.log(`Cloudflare R2 CORS verified for direct browser uploads on bucket: ${this.bucket}`);
+    } catch (err: any) {
+      this.logger.warn(`R2 PutBucketCors skipped (${err?.message}); chunk relay fallback remains active.`);
+    }
+    return this.corsConfigured;
+  }
+
+  private getLocalMultipartDir(uploadId: string): string {
+    const safeId = uploadId.replace(/[^a-zA-Z0-9_-]/g, '');
+    return path.join(os.tmpdir(), 'hadescore-lms-multipart', safeId);
+  }
+
+  /**
+   * Initialize an unlimited-size chunked multipart upload (Cloudflare R2 or local temp fallback).
+   */
+  async initMultipartUpload(
+    key: string,
+    contentType: string = 'application/octet-stream',
+  ): Promise<{ uploadId: string; key: string; storage: 'r2' | 'local'; directCorsReady: boolean }> {
     if (this.s3Client) {
-      const { Upload } = require('@aws-sdk/lib-storage');
-      const parallelUpload = new Upload({
-        client: this.s3Client,
-        params: {
+      const [created, directCorsReady] = await Promise.all([
+        this.s3Client.send(
+          new CreateMultipartUploadCommand({
+            Bucket: this.bucket,
+            Key: key,
+            ContentType: contentType,
+          }),
+        ),
+        this.ensureBucketCors(),
+      ]);
+
+      return {
+        uploadId: created.UploadId || '',
+        key,
+        storage: 'r2',
+        directCorsReady,
+      };
+    }
+
+    const uploadId = crypto.randomBytes(16).toString('hex');
+    const dir = this.getLocalMultipartDir(uploadId);
+    await fs.promises.mkdir(dir, { recursive: true });
+    return {
+      uploadId,
+      key,
+      storage: 'local',
+      directCorsReady: false,
+    };
+  }
+
+  async getPresignedPartUploadUrl(key: string, uploadId: string, partNumber: number): Promise<string | null> {
+    if (!this.s3Client) return null;
+    const command = new UploadPartCommand({
+      Bucket: this.bucket,
+      Key: key,
+      UploadId: uploadId,
+      PartNumber: partNumber,
+    });
+    return getSignedUrl(this.s3Client, command, { expiresIn: 3600 });
+  }
+
+  async uploadMultipartPart(
+    key: string,
+    uploadId: string,
+    partNumber: number,
+    body: Buffer,
+  ): Promise<{ partNumber: number; etag: string }> {
+    if (this.s3Client) {
+      const res = await this.s3Client.send(
+        new UploadPartCommand({
           Bucket: this.bucket,
           Key: key,
-          Body: buffer,
-          ContentType: contentType,
-        },
-        queueSize: 6, // 6 concurrent part uploads for maximum throughput
-        partSize: 5 * 1024 * 1024, // 5MB part size for optimal speed
-        leavePartsOnError: false,
-      });
-
-      await parallelUpload.done();
-
-      const publicBase = process.env.CF_R2_PUBLIC_URL
-        ? process.env.CF_R2_PUBLIC_URL.replace(/\/+$/, '')
-        : `${process.env.CF_R2_ENDPOINT_URL}/${this.bucket}`;
-      return `${publicBase}/${key}`;
+          UploadId: uploadId,
+          PartNumber: partNumber,
+          Body: body,
+        }),
+      );
+      return {
+        partNumber,
+        etag: res.ETag || '',
+      };
     }
-    // Fallback: return a synthetic URL
+
+    const dir = this.getLocalMultipartDir(uploadId);
+    if (!fs.existsSync(dir)) {
+      await fs.promises.mkdir(dir, { recursive: true });
+    }
+    const partPath = path.join(dir, `part_${String(partNumber).padStart(6, '0')}`);
+    await fs.promises.writeFile(partPath, body);
+    return {
+      partNumber,
+      etag: `"local-${partNumber}"`,
+    };
+  }
+
+  async completeMultipartUpload(
+    key: string,
+    uploadId: string,
+    parts: Array<{ partNumber: number; etag: string }>,
+  ): Promise<string> {
+    const sorted = [...parts].sort((a, b) => a.partNumber - b.partNumber);
+
+    if (this.s3Client) {
+      await this.s3Client.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: this.bucket,
+          Key: key,
+          UploadId: uploadId,
+          MultipartUpload: {
+            Parts: sorted.map((p) => ({
+              PartNumber: p.partNumber,
+              ETag: p.etag,
+            })),
+          },
+        }),
+      );
+      return `${this.getPublicBaseUrl()}/${key}`;
+    }
+
+    const dir = this.getLocalMultipartDir(uploadId);
+    const localPath = path.join(process.cwd(), 'uploads', key);
+    const targetDir = path.dirname(localPath);
+    if (!fs.existsSync(targetDir)) {
+      await fs.promises.mkdir(targetDir, { recursive: true });
+    }
+
+    const writeStream = fs.createWriteStream(localPath);
+    try {
+      for (const part of sorted) {
+        const partPath = path.join(dir, `part_${String(part.partNumber).padStart(6, '0')}`);
+        await new Promise<void>((resolve, reject) => {
+          const readStream = fs.createReadStream(partPath);
+          readStream.on('error', reject);
+          readStream.on('end', resolve);
+          readStream.pipe(writeStream, { end: false });
+        });
+      }
+      await new Promise<void>((resolve, reject) => {
+        writeStream.on('error', reject);
+        writeStream.end(() => resolve());
+      });
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
     return `/media/${key}`;
+  }
+
+  async abortMultipartUpload(key: string, uploadId: string): Promise<void> {
+    if (this.s3Client) {
+      try {
+        await this.s3Client.send(
+          new AbortMultipartUploadCommand({
+            Bucket: this.bucket,
+            Key: key,
+            UploadId: uploadId,
+          }),
+        );
+      } catch (err: any) {
+        this.logger.warn(`Failed to abort R2 multipart upload (${key}): ${err?.message}`);
+      }
+      return;
+    }
+
+    const dir = this.getLocalMultipartDir(uploadId);
+    await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 
   /**

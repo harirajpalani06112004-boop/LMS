@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
+import { uploadFileToCloud } from '../../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import UniversalVideoPlayer from '../../../components/UniversalVideoPlayer';
 import {
@@ -250,24 +251,17 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append('file', file);
-    const cName = selectedCourse?.title || courseTitle;
-    const currentModName = modules.find((m: any) => m.id === targetModuleId)?.title;
-    if (cName) formData.append('course_name', cName);
-    if (currentModName) formData.append('module_name', currentModName);
-    if (lesTitle) formData.append('lesson_name', lesTitle);
-    if (cName) {
-      formData.append('folder', currentModName ? `courses/${cName}/${currentModName}` : `courses/${cName}`);
-    }
-
     setUploadingField(targetField);
     try {
-      const res = await api.post('core/upload/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 0 // Disable timeout for large video uploads
+      const cName = selectedCourse?.title || courseTitle;
+      const currentModName = modules.find((m: any) => m.id === targetModuleId)?.title;
+      const data = await uploadFileToCloud(file, {
+        ...(cName ? { course_name: cName } : {}),
+        ...(currentModName ? { module_name: currentModName } : {}),
+        ...(lesTitle ? { lesson_name: lesTitle } : {}),
+        ...(cName ? { folder: currentModName ? `courses/${cName}/${currentModName}` : `courses/${cName}` } : {}),
       });
-      const fileUrl = res.data.url;
+      const fileUrl = data.url;
       if (targetField === 'thumbnail') setCourseThumb(fileUrl);
       else if (targetField === 'video') setLesVideoUrl(fileUrl);
       else if (targetField === 'pdf') setLesPdf(fileUrl);
@@ -276,7 +270,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
 
       toast.success('Upload complete.');
     } catch (err: any) {
-      const msg = err?.response?.data?.error || 'Failed to upload file.';
+      const msg = err?.response?.data?.error || err?.message || 'Failed to upload file.';
       toast.error(msg);
     } finally {
       setUploadingField(null);
@@ -1690,12 +1684,11 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                     value={courseThumb}
                     onChange={(url) => setCourseThumb(url)}
                     accept="image/*"
-                    maxSizeMB={25}
                     courseName={courseTitle}
                     folder={isRecordingsMode ? `live_recordings/${courseTitle || 'live_classes'}/images` : (courseTitle ? `courses/${courseTitle}/images` : 'courses/images')}
                     label={isRecordingsMode ? 'Upload Live Class Banner' : 'Upload Course Banner'}
                     helperText="Drag & drop banner (PNG, JPG, WebP), or click to browse"
-                    fileTypeLabel="Supports 4K/HD images up to 25MB • 16:9 ratio recommended"
+                    fileTypeLabel="Supports 4K/HD images • Unlimited size • 16:9 ratio recommended"
                   />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1801,14 +1794,13 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                       value={lesVideoUrl}
                       onChange={(url) => setLesVideoUrl(url)}
                       accept="video/*"
-                      maxSizeMB={1024}
                       courseName={selectedCourse?.title}
                       moduleName={currentModName}
                       lessonName={lesTitle}
                       folder={isRecordingsMode ? `live_recordings/${selectedCourse?.title || 'live_classes'}` : undefined}
                       label={isRecordingsMode ? 'Recorded Session Video' : 'Lesson Video'}
                       helperText={isRecordingsMode ? 'Drag & drop recorded session video (MP4, WebM), or click to browse' : 'Drag & drop lesson video (MP4, WebM), or click to browse'}
-                      fileTypeLabel="High-speed streaming • Supports videos up to 1GB"
+                      fileTypeLabel="High-speed chunked streaming • Unlimited video size"
                       showPreview={false}
                     />
                     {lesVideoUrl && (
@@ -1834,13 +1826,12 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                         value={lesPdf}
                         onChange={(url) => setLesPdf(url)}
                         accept=".pdf"
-                        maxSizeMB={100}
                         courseName={selectedCourse?.title}
                         moduleName={currentModName}
                         lessonName={lesTitle}
                         label={isRecordingsMode ? 'Session PDF Slides / Notes (Optional)' : 'Lesson PDF Slides (Optional)'}
                         helperText="Drag & drop slides / notes (.pdf)"
-                        fileTypeLabel="PDF files up to 100MB"
+                        fileTypeLabel="PDF files • Unlimited size"
                       />
                     </div>
                     <div>
@@ -1848,13 +1839,12 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                         value={lesZip}
                         onChange={(url) => setLesZip(url)}
                         accept=".zip,.tar,.gz,.rar,.7z"
-                        maxSizeMB={500}
                         courseName={selectedCourse?.title}
                         moduleName={currentModName}
                         lessonName={lesTitle}
                         label={isRecordingsMode ? 'Session Code / Resources (Optional)' : 'Project Starter Archive (Optional)'}
                         helperText="Drag & drop code template (.zip)"
-                        fileTypeLabel="ZIP archives up to 500MB"
+                        fileTypeLabel="ZIP archives • Unlimited size"
                       />
                     </div>
                   </div>
@@ -1908,12 +1898,11 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                     value={assignFileUrl}
                     onChange={(url) => setAssignFileUrl(url)}
                     accept="*/*"
-                    maxSizeMB={100}
                     courseName={selectedCourse?.title}
                     folder={selectedCourse?.title ? `courses/${selectedCourse.title}/assignments` : 'courses/assignments'}
                     label="Guideline file attachment (Optional)"
                     helperText="Drag & drop guidelines, starter zip, or document"
-                    fileTypeLabel="PDF, DOCX, ZIP files up to 100MB"
+                    fileTypeLabel="PDF, DOCX, ZIP & any file • Unlimited size"
                   />
                 </div>
                 <button

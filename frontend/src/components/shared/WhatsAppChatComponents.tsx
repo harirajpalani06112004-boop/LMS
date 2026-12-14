@@ -7,12 +7,21 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatDisplayTime } from '../../utils/dateTimeUtils';
+import { downloadFileDirectly as downloadRemoteOrLocal } from '../../utils/downloadHelper';
 
 /* ─── QUICK EMOJIS ────────────────────────────────────────────────── */
 export const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 /* ─── FILE DOWNLOAD HELPER ────────────────────────────────────────── */
 export const downloadFileDirectly = (fileName: string, fileData: string) => {
+  if (!fileData) {
+    toast.error('Download link not available.');
+    return;
+  }
+  if (fileData.startsWith('http://') || fileData.startsWith('https://') || fileData.startsWith('/')) {
+    downloadRemoteOrLocal(fileData, fileName || 'attachment');
+    return;
+  }
   try {
     const link = document.createElement('a');
     link.href = fileData;

@@ -21,6 +21,7 @@ import { RolesGuard } from '../common/roles.guard';
 import { Roles } from '../common/roles.decorator';
 import { CurrentUser } from '../common/current-user.decorator';
 import { User } from '../entities';
+import { createMemoryMulterOptions } from '../common/upload.helper';
 
 @Controller('quizzes')
 @UseGuards(JwtAuthGuard)
@@ -87,7 +88,7 @@ export class QuizzesController {
   @UseGuards(RolesGuard)
   @Roles('SUPER_ADMIN', 'ADMIN', 'STAFF')
   @Post(['ai-generate-from-file', 'ai-generate-from-file/'])
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', createMemoryMulterOptions()))
   async aiGenerateFromFile(
     @UploadedFile() file: any,
     @Body() body: any,

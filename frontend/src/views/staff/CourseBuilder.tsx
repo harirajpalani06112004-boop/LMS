@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
+import { uploadFileToCloud } from '../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import { 
   Plus, Trash2, Video, ChevronRight, ChevronDown, 
@@ -148,30 +149,21 @@ const CourseBuilder: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append('file', file);
-    const cName = selectedCourse?.title;
-    const mName = modules.find(m => m.id === targetModuleId)?.title;
-    if (cName) formData.append('course_name', cName);
-    if (mName) formData.append('module_name', mName);
-    if (lesTitle) formData.append('lesson_name', lesTitle);
-    if (cName) {
-      formData.append('folder', mName ? `courses/${cName}/${mName}` : `courses/${cName}`);
-    }
-
     setUploadingFile(targetField);
     setUploadProgress(0);
     try {
-      const res = await api.post('core/upload/', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-        onUploadProgress: (progressEvent) => {
-          const pct = progressEvent.total ? Math.round((progressEvent.loaded * 100) / progressEvent.total) : 0;
+      const cName = selectedCourse?.title;
+      const mName = modules.find(m => m.id === targetModuleId)?.title;
+      const res = await uploadFileToCloud(file, {
+        ...(cName ? { course_name: cName } : {}),
+        ...(mName ? { module_name: mName } : {}),
+        ...(lesTitle ? { lesson_name: lesTitle } : {}),
+        ...(cName ? { folder: mName ? `courses/${cName}/${mName}` : `courses/${cName}` } : {}),
+        onProgress: (pct) => {
           setUploadProgress(pct);
         },
       });
-      const fileUrl = res.data.url;
+      const fileUrl = res.url;
       
       if (targetField === 'thumbnail') {
         setCourseThumb(fileUrl);

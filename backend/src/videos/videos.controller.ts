@@ -22,6 +22,7 @@ import { RolesGuard } from '../common/roles.guard';
 import { Roles } from '../common/roles.decorator';
 import { CurrentUser } from '../common/current-user.decorator';
 import { User } from '../entities';
+import { createDiskMulterOptions } from '../common/upload.helper';
 
 @Controller('videos')
 export class VideosController {
@@ -37,7 +38,7 @@ export class VideosController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('SUPER_ADMIN', 'ADMIN', 'STAFF')
   @Post(['', '/'])
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', createDiskMulterOptions()))
   async create(
     @Body() dto: any,
     @CurrentUser() user: User,

@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store';
 import { motion, type Variants } from 'framer-motion';
 import api from '../../../services/api';
+import { uploadFileToCloud } from '../../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import { 
   FileText, Upload, Download, 
@@ -154,16 +155,13 @@ export const AssignmentsTab: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folder', `assignments/submissions/task_${assignId}`);
-
     setUploadingId(assignId);
     try {
-      const res = await api.post('core/upload/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+      const res = await uploadFileToCloud(file, {
+        folder: `assignments/submissions/task_${assignId}`,
+        assignment_id: assignId,
       });
-      setLocalUrls(prev => ({ ...prev, [assignId]: res.data.url }));
+      setLocalUrls(prev => ({ ...prev, [assignId]: res.url }));
       toast.success(`Uploaded: ${file.name}`);
     } catch {
       toast.error('File upload failed.');

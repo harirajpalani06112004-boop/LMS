@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import api from '../../../services/api';
+import { uploadFileToCloud } from '../../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import { Download, FileText, Archive, Search, Plus, Loader2, Check, X } from 'lucide-react';
 import { downloadFileDirectly } from '../../../utils/downloadHelper';
@@ -46,16 +47,10 @@ export const DownloadsTab: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folder', 'resources/downloads');
-
     setUploading(true);
     try {
-      const res = await api.post('core/upload/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-      setUploadedUrl(res.data.url);
+      const res = await uploadFileToCloud(file, { folder: 'resources/downloads' });
+      setUploadedUrl(res.url);
       toast.success('Core resource uploaded successfully!');
     } catch {
       toast.error('Failed to upload file.');

@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { UploadCloud, FileText, CheckCircle2, X, Loader2, AlertCircle } from 'lucide-react';
 import api from '../../services/api';
+import { uploadFileToCloud } from '../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 
 export interface DragDropUploaderProps {
@@ -28,7 +29,6 @@ export const DragDropUploader: React.FC<DragDropUploaderProps> = ({
   value = '',
   onChange,
   accept = '*/*',
-  maxSizeMB = 500,
   label,
   helperText = 'Drag & drop file here, or click to browse',
   fileTypeLabel,
@@ -60,45 +60,33 @@ export const DragDropUploader: React.FC<DragDropUploaderProps> = ({
   };
 
   const uploadFile = async (file: File) => {
-    if (file.size > maxSizeMB * 1024 * 1024) {
-      toast.error(`File size exceeds maximum allowed ${maxSizeMB}MB.`);
-      return;
-    }
-
     setIsUploading(true);
-    setUploadProgress(10);
+    setUploadProgress(1);
     setFileName(file.name);
     setFileSize(formatBytes(file.size));
 
-    const formData = new FormData();
-    formData.append('file', file);
-    if (folder) formData.append('folder', folder);
-    if (courseName) formData.append('course_name', courseName);
-    if (moduleName) formData.append('module_name', moduleName);
-    if (lessonName) formData.append('lesson_name', lessonName);
-    if (cohortName) formData.append('cohort_name', cohortName);
-    if (sessionTitle) formData.append('session_title', sessionTitle);
-    if (assignmentId) formData.append('assignment_id', String(assignmentId));
-    if (studentName) formData.append('student_name', studentName);
-
     try {
-      const res = await api.post('core/upload/', formData, {
-        timeout: 0,
-        onUploadProgress: (progressEvent) => {
-          if (progressEvent.total) {
-            const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-            setUploadProgress(Math.min(95, percent));
-          }
+      const data = await uploadFileToCloud(file, {
+        folder,
+        course_name: courseName,
+        module_name: moduleName,
+        lesson_name: lessonName,
+        cohort_name: cohortName,
+        session_title: sessionTitle,
+        assignment_id: assignmentId,
+        student_name: studentName,
+        onProgress: (percent) => {
+          setUploadProgress(percent);
         },
       });
 
       setUploadProgress(100);
-      const url = res.data?.cloud_url || res.data?.file_url || res.data?.url || res.data?.local_url || '';
+      const url = data?.cloud_url || data?.file_url || data?.url || data?.local_url || '';
       onChange(url, { name: file.name, size: file.size });
       toast.success('File uploaded successfully!');
     } catch (err: any) {
       console.error('File upload error:', err);
-      toast.error(err.response?.data?.message || 'Failed to upload file.');
+      toast.error(err.response?.data?.message || err.message || 'Failed to upload file.');
       setFileName('');
       setFileSize('');
     } finally {
@@ -286,7 +274,7 @@ export const DragDropUploader: React.FC<DragDropUploaderProps> = ({
               </p>
 
               <p className="text-[10px] text-muted-foreground mt-1">
-                {fileTypeLabel || `Supports files up to ${maxSizeMB}MB`}
+                {fileTypeLabel || 'Unlimited file size supported'}
               </p>
             </>
           )}

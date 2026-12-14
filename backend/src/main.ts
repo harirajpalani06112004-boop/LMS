@@ -71,6 +71,7 @@ async function bootstrap() {
   };
   app.use('/uploads', expressStatic(path.join(frontendPublic, 'uploads'), safeStaticOptions));
   app.use('/uploads', expressStatic(path.join(backendRoot, 'uploads'), safeStaticOptions));
+  app.use('/media', expressStatic(path.join(backendRoot, 'uploads'), safeStaticOptions));
   app.use('/courses', expressStatic(path.join(frontendPublic, 'courses'), safeStaticOptions));
   app.use('/courses', expressStatic(path.join(backendRoot, 'courses'), safeStaticOptions));
   app.use('/recordings', expressStatic(path.join(frontendPublic, 'recordings'), safeStaticOptions));
@@ -143,7 +144,11 @@ async function bootstrap() {
   );
 
   const port = process.env.PORT || 8000;
-  await app.listen(port, '0.0.0.0');
+  const server = await app.listen(port, '0.0.0.0');
+  // Disable Node's default request timeout so multi-GB uploads/streams never disconnect prematurely
+  if (server && typeof server.requestTimeout === 'number') {
+    server.requestTimeout = 0;
+  }
   logger.log(`Hadescore LMS NestJS Backend is running on: http://localhost:${port}/api`);
 }
 

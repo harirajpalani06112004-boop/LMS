@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
+import { uploadFileToCloud } from '../../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import { 
   FileText, Download, Upload, Trash2, Search, X, Loader2, ArrowLeft,
@@ -145,14 +146,9 @@ export const LiveAssignmentsTab: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsUploadingFile(true);
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('folder', 'assignments/tasks');
     try {
-      const res = await api.post('core/upload/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      setUploadedFileUrl(res.data.url);
+      const res = await uploadFileToCloud(file, { folder: 'assignments/tasks' });
+      setUploadedFileUrl(res.url);
       setUploadedFileName(file.name);
       toast.success(`Project file uploaded: ${file.name}`);
     } catch {

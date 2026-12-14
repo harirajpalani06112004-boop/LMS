@@ -5,6 +5,7 @@ import { spawnSync } from 'child_process';
 import { AuditLog, PlatformSetting, User } from '../entities';
 import { StorageService } from '../common/storage.service';
 import { EmailService } from '../common/email.service';
+import { cleanupTempFile } from '../common/upload.helper';
 
 @Injectable()
 export class CoreService {
@@ -222,9 +223,12 @@ export class CoreService {
     });
   }
 
-  // ── Direct File Upload (Multipart with Hierarchical Cloud Partitioning & Security Filtering) ──
-  async uploadDirect(
-    file: { originalname: string; buffer: Buffer; mimetype: string },
+  /**
+   * Shared upload validation + hierarchical cloud folder/key builder.
+   */
+  private resolveUploadTarget(
+    originalname: string,
+    mimetype: string,
     options?: {
       folder?: string;
       upload_folder?: string;
@@ -236,10 +240,10 @@ export class CoreService {
       assignment_id?: string | number;
       student_name?: string;
     },
-  ) {
-    const fs = require('fs');
+  ): { key: string; folder: string; filename: string } {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const path = require('path');
-    const ext = path.extname(file.originalname || '') || '.bin';
+    const ext = path.extname(originalname || '') || '.bin';
     const cleanExt = ext.toLowerCase();
 
     // Enterprise Security Guard: Block dangerous executables, binaries, and server scripts
@@ -256,10 +260,10 @@ export class CoreService {
     }
 
     const isVideo =
-      (file.mimetype || '').startsWith('video/') ||
+      (mimetype || '').startsWith('video/') ||
       ['.mp4', '.mkv', '.webm', '.mov', '.avi'].includes(cleanExt);
     const isImage =
-      (file.mimetype || '').startsWith('image/') ||
+      (mimetype || '').startsWith('image/') ||
       ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif', '.ico'].includes(cleanExt);
 
     const sanitizeSlug = (str?: string) => {
@@ -272,12 +276,6 @@ export class CoreService {
         .replace(/^_+|_+$/g, '');
     };
 
-    // ── Hierarchical Cloud Storage Folder Resolution ──────────
-    // 1. Course Mode: courses/{course_name}/{module_name}/{lesson_name}/
-    // 2. Live Recordings: live_recordings/{course_or_cohort_name}/{date}_{session_title}/
-    // 3. Assignments: assignments/submissions/{assignment_id}/{student_name}/
-    // 4. Profiles: profiles/avatars/
-    // 5. Default unassigned uploads: uploads/videos, uploads/images, uploads/files
     let folder = '';
     const explicitFolder = options?.folder || options?.upload_folder;
 
@@ -314,48 +312,166 @@ export class CoreService {
       folder = isVideo ? 'uploads/videos' : isImage ? 'uploads/images' : 'uploads/files';
     }
 
-    const cleanName = path.basename(file.originalname || 'upload', ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const cleanName = path.basename(originalname || 'upload', ext).replace(/[^a-zA-Z0-9_-]/g, '_');
     const filename = `${cleanName}-${Date.now()}${ext}`;
     const key = `${folder}/${filename}`;
+    return { key, folder, filename };
+  }
 
-    if (this.storageService.isR2Configured()) {
-      try {
-        // ── Pure Cloudflare R2 Cloud Storage (0 local disk clutter) ──
-        const cloudUrl = await this.storageService.uploadBuffer(
-          key,
-          file.buffer,
-          file.mimetype || 'application/octet-stream',
-        );
-        this.logger.log(`Cloudflare R2 structured cloud upload completed: ${cloudUrl}`);
+  // ── Direct File Upload (Streaming Multipart with Hierarchical Cloud Partitioning & Security Filtering) ──
+  async uploadDirect(
+    file: { originalname: string; buffer?: Buffer; path?: string; mimetype: string },
+    options?: {
+      folder?: string;
+      upload_folder?: string;
+      course_name?: string;
+      module_name?: string;
+      lesson_name?: string;
+      cohort_name?: string;
+      session_title?: string;
+      assignment_id?: string | number;
+      student_name?: string;
+    },
+  ) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fs = require('fs');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const path = require('path');
 
-        return {
-          url: cloudUrl,
-          file_url: cloudUrl,
-          cloud_url: cloudUrl,
-          key,
-          folder,
-          status: 'ready',
-        };
-      } catch (r2Err: any) {
-        this.logger.warn(`Cloudflare R2 push failed, gracefully saving to local storage: ${r2Err.message}`);
+    try {
+      const { key, folder, filename } = this.resolveUploadTarget(
+        file.originalname || 'upload',
+        file.mimetype || 'application/octet-stream',
+        options,
+      );
+
+      if (this.storageService.isR2Configured()) {
+        try {
+          const cloudUrl = await this.storageService.uploadFileSource(
+            key,
+            { path: file.path, buffer: file.buffer },
+            file.mimetype || 'application/octet-stream',
+          );
+          this.logger.log(`Cloudflare R2 structured cloud upload completed: ${cloudUrl}`);
+
+          return {
+            url: cloudUrl,
+            file_url: cloudUrl,
+            cloud_url: cloudUrl,
+            key,
+            folder,
+            status: 'ready',
+          };
+        } catch (r2Err: any) {
+          this.logger.warn(`Cloudflare R2 push failed, gracefully saving to local storage: ${r2Err.message}`);
+        }
       }
+
+      // Fallback: Local disk ONLY if R2 is not configured or failed
+      const localDir = path.resolve(process.cwd(), 'uploads', folder);
+      if (!fs.existsSync(localDir)) await fs.promises.mkdir(localDir, { recursive: true });
+      const destPath = path.join(localDir, filename);
+      if (file.path && fs.existsSync(file.path)) {
+        try {
+          await fs.promises.rename(file.path, destPath);
+        } catch {
+          await fs.promises.copyFile(file.path, destPath);
+        }
+      } else if (file.buffer) {
+        await fs.promises.writeFile(destPath, file.buffer);
+      }
+      const localUrl = `/media/${key}`;
+
+      return {
+        url: localUrl,
+        file_url: localUrl,
+        cloud_url: localUrl,
+        local_url: localUrl,
+        key,
+        folder,
+        status: 'ready',
+      };
+    } finally {
+      await cleanupTempFile(file);
     }
+  }
 
-    // ── Fallback: Local disk cache ONLY if Cloudflare R2 credentials are not set ──
-    const localDir = path.resolve(process.cwd(), 'uploads', folder);
-    if (!fs.existsSync(localDir)) await fs.promises.mkdir(localDir, { recursive: true });
-    await fs.promises.writeFile(path.join(localDir, filename), file.buffer);
-    const localUrl = `/media/${key}`;
-
+  // ── Unlimited Chunked Multipart Upload (Supports Multi-GB Files) ─────────────
+  async initMultipartUpload(dto: {
+    filename: string;
+    content_type?: string;
+    folder?: string;
+    upload_folder?: string;
+    course_name?: string;
+    module_name?: string;
+    lesson_name?: string;
+    cohort_name?: string;
+    session_title?: string;
+    assignment_id?: string | number;
+    student_name?: string;
+  }) {
+    const contentType = dto.content_type || 'application/octet-stream';
+    const { key, folder } = this.resolveUploadTarget(dto.filename || 'upload.bin', contentType, dto);
+    const session = await this.storageService.initMultipartUpload(key, contentType);
     return {
-      url: localUrl,
-      file_url: localUrl,
-      cloud_url: localUrl,
-      local_url: localUrl,
-      key,
+      upload_id: session.uploadId,
+      key: session.key,
       folder,
+      storage: session.storage,
+      direct_cors_ready: session.directCorsReady,
+      status: 'initialized',
+    };
+  }
+
+  async getMultipartPartUrl(key: string, uploadId: string, partNumber: number) {
+    if (!key || !uploadId || !partNumber || partNumber < 1) {
+      throw new BadRequestException('Invalid multipart upload parameters.');
+    }
+    const uploadUrl = await this.storageService.getPresignedPartUploadUrl(key, uploadId, Number(partNumber));
+    return { upload_url: uploadUrl, part_number: Number(partNumber) };
+  }
+
+  async uploadMultipartPart(key: string, uploadId: string, partNumber: number, chunkBuffer: Buffer) {
+    if (!key || !uploadId || !partNumber || !chunkBuffer) {
+      throw new BadRequestException('Missing multipart chunk upload fields.');
+    }
+    const result = await this.storageService.uploadMultipartPart(key, uploadId, Number(partNumber), chunkBuffer);
+    return {
+      part_number: result.partNumber,
+      etag: result.etag,
+    };
+  }
+
+  async completeMultipartUpload(
+    key: string,
+    uploadId: string,
+    parts: Array<{ partNumber?: number; part_number?: number; etag: string }>,
+    folder?: string,
+  ) {
+    if (!key || !uploadId || !Array.isArray(parts) || parts.length === 0) {
+      throw new BadRequestException('Missing multipart completion payload.');
+    }
+    const normalizedParts = parts.map((p) => ({
+      partNumber: Number(p.partNumber ?? p.part_number),
+      etag: p.etag,
+    }));
+    const url = await this.storageService.completeMultipartUpload(key, uploadId, normalizedParts);
+    this.logger.log(`Multipart upload completed: ${url} (${normalizedParts.length} parts)`);
+    return {
+      url,
+      file_url: url,
+      cloud_url: url,
+      key,
+      folder: folder || key.split('/').slice(0, -1).join('/'),
       status: 'ready',
     };
+  }
+
+  async abortMultipartUpload(key: string, uploadId: string) {
+    if (key && uploadId) {
+      await this.storageService.abortMultipartUpload(key, uploadId);
+    }
+    return { success: true };
   }
 
   // ── Delete File (Cloudflare R2 + Stream + Local cleanup) ───────────────

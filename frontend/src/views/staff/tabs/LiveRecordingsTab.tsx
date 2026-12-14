@@ -644,12 +644,12 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                     value={recordingUrl}
                     onChange={(url) => setRecordingUrl(url)}
                     accept="video/*"
-                    maxSizeMB={1024}
                     cohortName="live_classes"
                     sessionTitle={title || `session_${sessionDate}`}
                     folder="live_recordings"
-                    label="Upload Replay Video (.mp4, .mov, .webm up to 1GB)"
+                    label="Upload Replay Video (.mp4, .mov, .webm)"
                     helperText="Drag & drop class recording here, or click to browse"
+                    fileTypeLabel="High-speed chunked upload • Unlimited video size"
                   />
                 </div>
 
@@ -662,12 +662,12 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                     value={notesUrl}
                     onChange={(url) => setNotesUrl(url)}
                     accept=".pdf,.ppt,.pptx,.zip"
-                    maxSizeMB={50}
                     cohortName="live_classes"
                     sessionTitle={title || `session_${sessionDate}`}
                     folder="live_recordings"
                     label="Upload Notes PDF / PPT"
                     helperText="Drag & drop presentation slides or reference PDF"
+                    fileTypeLabel="PDF, PPT, ZIP • Unlimited size"
                   />
                 </div>
 

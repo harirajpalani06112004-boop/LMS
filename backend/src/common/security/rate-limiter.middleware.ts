@@ -95,8 +95,10 @@ export class RateLimiterMiddleware implements NestMiddleware {
       }
     }
 
-    // 2. High-Volume Tier: File Uploads (Max 30 uploads per minute per IP)
-    const isUploadRoute = path.includes('/upload') || path.includes('/recording');
+    // 2. High-Volume Tier: Single File Uploads (Max 30 uploads per minute per IP);
+    // Chunked multipart upload parts are exempt from the 30/min throttle so multi-GB files upload smoothly.
+    const isMultipartChunk = path.includes('/upload/multipart/');
+    const isUploadRoute = !isMultipartChunk && (path.includes('/upload') || path.includes('/recording'));
     if (isUploadRoute) {
       const windowMs = 60 * 1000;
       const maxLimit = 30;
