@@ -1477,7 +1477,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
                     {activeLesson.pdf_ppt_url && (
                       <button
                         type="button"
-                        onClick={() => downloadFileDirectly(activeLesson.pdf_ppt_url!, `${activeLesson.title || 'Lesson'}_Slides.pdf`)}
+                        onClick={() => downloadFileDirectly(activeLesson.pdf_ppt_url!, `${activeLesson.title || 'Lesson'}_Slides`)}
                         className="px-3 py-1.5 rounded-xl bg-card hover:bg-primary text-foreground hover:text-primary-foreground border border-border hover:border-primary text-xs font-bold transition-all flex items-center gap-2 cursor-pointer active:scale-95 group shadow-2xs"
                       >
                         <FileText size={13} className="text-primary group-hover:text-primary-foreground transition-colors" />
@@ -1524,7 +1524,11 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
                   {activeTab === 'content' && (
                     <div className="prose prose-sm max-w-none">
                       <h4 className="text-sm font-extrabold text-foreground mb-2">{activeLesson.title}</h4>
-                      <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">{activeLesson.content || 'No text content listed for this lesson.'}</p>
+                      {activeLesson.content?.trim() ? (
+                        <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">{activeLesson.content}</p>
+                      ) : (
+                        <p className="text-muted-foreground text-xs">Watch the lesson video above and use the attached slides, resources, or AI Tutor tab for help.</p>
+                      )}
                     </div>
                   )}
 

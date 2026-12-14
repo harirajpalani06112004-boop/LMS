@@ -643,31 +643,31 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
                   <DragDropUploader
                     value={recordingUrl}
                     onChange={(url) => setRecordingUrl(url)}
-                    accept="video/*"
+                    accept="*/*"
                     cohortName="live_classes"
                     sessionTitle={title || `session_${sessionDate}`}
                     folder="live_recordings"
-                    label="Upload Replay Video (.mp4, .mov, .webm)"
+                    label="Upload Replay Video (Any video format)"
                     helperText="Drag & drop class recording here, or click to browse"
-                    fileTypeLabel="High-speed chunked upload • Unlimited video size"
+                    fileTypeLabel="All video formats supported • Unlimited video size"
                   />
                 </div>
 
                 {/* 5. NOTES ATTACHMENT */}
                 <div className="space-y-2">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Session Notes / PDF Attachment (Optional)
+                    Session Notes / Slides Attachment (Optional)
                   </label>
                   <DragDropUploader
                     value={notesUrl}
                     onChange={(url) => setNotesUrl(url)}
-                    accept=".pdf,.ppt,.pptx,.zip"
+                    accept="*/*"
                     cohortName="live_classes"
                     sessionTitle={title || `session_${sessionDate}`}
                     folder="live_recordings"
-                    label="Upload Notes PDF / PPT"
-                    helperText="Drag & drop presentation slides or reference PDF"
-                    fileTypeLabel="PDF, PPT, ZIP • Unlimited size"
+                    label="Upload Slides / Notes / Any File"
+                    helperText="Drag & drop presentation slides, PDF, PPT, or any reference file"
+                    fileTypeLabel="Any file format supported • Unlimited size"
                   />
                 </div>
 

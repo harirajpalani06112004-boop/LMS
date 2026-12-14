@@ -62,6 +62,15 @@ function buildMetaPayload(file: File, options?: CloudUploadOptions) {
   };
 }
 
+export function formatLessonTitleFromFilename(filename: string): string {
+  if (!filename) return '';
+  return filename
+    .replace(/\.[^/.]+$/, '')
+    .replace(/[_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
  * Upload any file of unlimited size to Hadescore Cloud Storage (Cloudflare R2 / local fallback).
  * - Small files (<= 15MB): Single streaming multipart POST.

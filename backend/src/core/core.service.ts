@@ -261,7 +261,7 @@ export class CoreService {
 
     const isVideo =
       (mimetype || '').startsWith('video/') ||
-      ['.mp4', '.mkv', '.webm', '.mov', '.avi'].includes(cleanExt);
+      ['.mp4', '.mkv', '.webm', '.mov', '.avi', '.flv', '.wmv', '.m4v', '.3gp', '.ts', '.mpeg', '.mpg', '.ogv'].includes(cleanExt);
     const isImage =
       (mimetype || '').startsWith('image/') ||
       ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif', '.ico'].includes(cleanExt);

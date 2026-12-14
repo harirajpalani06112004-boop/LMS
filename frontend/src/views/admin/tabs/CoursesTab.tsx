@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
-import { uploadFileToCloud } from '../../../utils/uploadHelper';
+import { uploadFileToCloud, formatLessonTitleFromFilename } from '../../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import UniversalVideoPlayer from '../../../components/UniversalVideoPlayer';
 import {
@@ -180,6 +180,11 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
 
   // Upload loaders
   const [uploadingField, setUploadingField] = useState<string | null>(null);
+  const [isLessonMediaUploading, setIsLessonMediaUploading] = useState(false);
+  const [autoFilledLessonTitle, setAutoFilledLessonTitle] = useState('');
+  const [quickUploadingModuleId, setQuickUploadingModuleId] = useState<number | null>(null);
+  const [quickUploadText, setQuickUploadText] = useState('');
+  const [rowUploadingLessonId, setRowUploadingLessonId] = useState<number | null>(null);
 
   // Queries
   const { data: courses = [] } = useQuery<Course[]>({
@@ -274,6 +279,114 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       toast.error(msg);
     } finally {
       setUploadingField(null);
+    }
+  };
+
+  const handleQuickModuleLessonUpload = async (
+    modId: number,
+    modTitle: string,
+    fileList: FileList | null,
+  ) => {
+    if (!fileList || fileList.length === 0 || !selectedCourse) return;
+    const files = Array.from(fileList);
+    setQuickUploadingModuleId(modId);
+
+    const existingModLessons = lessons.filter((l) => l.module === modId);
+    let nextOrder =
+      existingModLessons.reduce((max, l) => Math.max(max, Number(l.order) || 0), 0) + 1;
+    let uploadedCount = 0;
+
+    try {
+      for (let idx = 0; idx < files.length; idx++) {
+        const file = files[idx];
+        const autoTitle = formatLessonTitleFromFilename(file.name) || `Lesson ${nextOrder}`;
+        setQuickUploadText(`Uploading ${idx + 1}/${files.length}: ${autoTitle} (0%)`);
+
+        const res = await uploadFileToCloud(file, {
+          course_name: selectedCourse.title,
+          module_name: modTitle,
+          lesson_name: autoTitle,
+          ...(isRecordingsMode
+            ? { folder: `live_recordings/${selectedCourse.title || 'live_classes'}` }
+            : {}),
+          onProgress: (pct) => {
+            setQuickUploadText(`Uploading ${idx + 1}/${files.length}: ${autoTitle} (${pct}%)`);
+          },
+        });
+
+        const fileUrl = res?.cloud_url || res?.file_url || res?.url || res?.local_url || '';
+        if (!fileUrl) {
+          throw new Error(`Upload succeeded without URL for ${file.name}`);
+        }
+
+        await api.post('lessons/', {
+          title: autoTitle,
+          content: '',
+          module: modId,
+          video_url: fileUrl,
+          cf_stream_id: fileUrl,
+          pdf_ppt_url: '',
+          zip_source_url: '',
+          order: nextOrder,
+        });
+
+        nextOrder += 1;
+        uploadedCount += 1;
+      }
+
+      await refetchLessons();
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['staff-dashboard-stats'] });
+      toast.success(
+        uploadedCount === 1
+          ? 'Lesson uploaded & saved!'
+          : `${uploadedCount} lessons uploaded & saved!`,
+      );
+    } catch (err: any) {
+      await refetchLessons();
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to upload lesson.');
+    } finally {
+      setQuickUploadingModuleId(null);
+      setQuickUploadText('');
+    }
+  };
+
+  const handleQuickLessonRowVideoUpload = async (
+    lesson: Lesson,
+    modTitle: string,
+    file?: File,
+  ) => {
+    if (!file || !selectedCourse) return;
+    setRowUploadingLessonId(lesson.id);
+    const cleanTitle =
+      lesson.title?.trim() || formatLessonTitleFromFilename(file.name) || 'Lesson';
+    const toastId = toast.loading(`Uploading video for "${cleanTitle}"...`);
+    try {
+      const res = await uploadFileToCloud(file, {
+        course_name: selectedCourse.title,
+        module_name: modTitle,
+        lesson_name: cleanTitle,
+        ...(isRecordingsMode
+          ? { folder: `live_recordings/${selectedCourse.title || 'live_classes'}` }
+          : {}),
+        onProgress: (pct) => {
+          toast.loading(`Uploading "${cleanTitle}"... ${pct}%`, { id: toastId });
+        },
+      });
+      const fileUrl = res?.cloud_url || res?.file_url || res?.url || res?.local_url || '';
+      await api.put(`lessons/${lesson.id}/`, {
+        title: cleanTitle,
+        video_url: fileUrl,
+        cf_stream_id: fileUrl,
+      });
+      await refetchLessons();
+      toast.success(`Video saved to "${cleanTitle}"`, { id: toastId });
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Video upload failed.', {
+        id: toastId,
+      });
+    } finally {
+      setRowUploadingLessonId(null);
     }
   };
 
@@ -520,17 +633,30 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
   // Lesson CRUD
   const saveLessonMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedCourse || !targetModuleId) return;
+      if (!selectedCourse || !targetModuleId) {
+        throw new Error('Course or module not selected.');
+      }
+      if (isLessonMediaUploading) {
+        throw new Error('Please wait for file upload to finish before saving.');
+      }
+      const fallbackTitle = lesVideoUrl
+        ? formatLessonTitleFromFilename(decodeURIComponent(lesVideoUrl.split('?')[0].split('/').pop() || ''))
+        : '';
+      const resolvedTitle = lesTitle.trim() || fallbackTitle || 'Untitled Lesson';
+      const existingOrder = editingLesson
+        ? editingLesson.order
+        : lessons.filter(l => l.module === targetModuleId).reduce((m, l) => Math.max(m, Number(l.order) || 0), 0) + 1;
+
       const payload = {
-        title: lesTitle,
-        content: lesContent,
+        title: resolvedTitle,
+        content: lesContent || '',
         module: targetModuleId,
         video_url: lesVideoUrl || '',
         cf_stream_id: lesVideoUrl || '',
         pdf_ppt_url: lesPdf || '',
         zip_source_url: lesZip || '',
         additional_notes: lesNotes || undefined,
-        order: lessons.filter(l => l.module === targetModuleId).length + 1
+        order: existingOrder,
       };
       if (editingLesson) {
         await api.put(`lessons/${editingLesson.id}/`, payload);
@@ -538,50 +664,17 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
         await api.post('lessons/', payload);
       }
     },
-    onMutate: async () => {
-      if (!selectedCourse || !targetModuleId) return;
-      await queryClient.cancelQueries({ queryKey: ['lessons', selectedCourse.id] });
-      const previousLessons = queryClient.getQueryData(['lessons', selectedCourse.id]);
-      
-      const newLesson = {
-        id: editingLesson ? editingLesson.id : Math.random(),
-        title: lesTitle,
-        content: lesContent,
-        module: targetModuleId,
-        video_url: lesVideoUrl || null,
-        cf_stream_id: lesVideoUrl || null,
-        pdf_ppt_url: lesPdf || null,
-        zip_source_url: lesZip || null,
-        additional_notes: lesNotes || null,
-        order: lessons.filter(l => l.module === targetModuleId).length + 1
-      };
-      
-      queryClient.setQueryData(['lessons', selectedCourse.id], (old: any) => {
-        if (editingLesson) {
-          return (old || []).map((l: any) => l.id === editingLesson.id ? newLesson : l);
-        } else {
-          return [...(old || []), newLesson];
-        }
-      });
-      
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save lesson.');
+    },
+    onSuccess: async () => {
       setShowLesModal(false);
-      return { previousLessons };
-    },
-    onError: (err, variables, context: any) => {
-      if (context?.previousLessons && selectedCourse) {
-        queryClient.setQueryData(['lessons', selectedCourse.id], context.previousLessons);
-      }
-      toast.error('Failed to save lesson.');
-    },
-    onSuccess: () => {
       resetLessonForm();
-      toast.success('Lesson saved.');
-    },
-    onSettled: () => {
-      refetchLessons();
+      await refetchLessons();
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['staff-dashboard-stats'] });
-    }
+      toast.success(isRecordingsMode ? 'Recording session saved.' : 'Lesson saved.');
+    },
   });
 
   const deleteLessonMutation = useMutation({
@@ -1103,6 +1196,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
     setTargetModuleId(lesson.module);
     setEditingLesson(lesson);
     setLesTitle(lesson.title);
+    setAutoFilledLessonTitle('');
     setLesContent(lesson.content || '');
     setLesVideoUrl(lesson.video_url || lesson.cf_stream_id || '');
     setLesPdf(lesson.pdf_ppt_url || '');
@@ -1113,11 +1207,13 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
 
   const resetLessonForm = () => {
     setLesTitle('');
+    setAutoFilledLessonTitle('');
     setLesContent('');
     setLesVideoUrl('');
     setLesPdf('');
     setLesZip('');
     setLesNotes('');
+    setIsLessonMediaUploading(false);
   };
 
   const openCreateAssign = (modId: number) => {
@@ -1451,15 +1547,44 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                         <div className="border-t border-border bg-muted/5 p-4 space-y-4 pl-8">
                           {/* Lessons sub list */}
                           <div className="space-y-2">
-                            <div className="flex justify-between items-center">
+                            <div className="flex flex-wrap justify-between items-center gap-2">
                               <span className="font-bold text-muted-foreground block text-[10px] uppercase">
                                 {isRecordingsMode ? 'Recorded Sessions List' : 'Lessons List'}
                               </span>
-                              {!isRecordingsMode && (
-                                <button onClick={() => openCreateLesson(mod.id)} className="text-primary font-bold flex items-center gap-0.5 hover:underline">
-                                  <Plus size={11} /> <span>Add Lesson</span>
+                              <div className="flex items-center gap-3">
+                                <label
+                                  className={`text-emerald-600 font-bold flex items-center gap-1 cursor-pointer hover:underline ${
+                                    quickUploadingModuleId === mod.id ? 'opacity-60 pointer-events-none' : ''
+                                  }`}
+                                  title="Upload one or more video files directly to create lessons automatically"
+                                >
+                                  {quickUploadingModuleId === mod.id ? (
+                                    <Loader2 size={11} className="animate-spin" />
+                                  ) : (
+                                    <Upload size={11} />
+                                  )}
+                                  <span>
+                                    {quickUploadingModuleId === mod.id
+                                      ? quickUploadText || 'Uploading...'
+                                      : isRecordingsMode
+                                      ? 'Upload Recording(s)'
+                                      : 'Upload Lesson(s)'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    multiple
+                                    accept="*/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      handleQuickModuleLessonUpload(mod.id, mod.title, e.target.files);
+                                      e.target.value = '';
+                                    }}
+                                  />
+                                </label>
+                                <button onClick={() => openCreateLesson(mod.id)} className="text-primary font-bold flex items-center gap-0.5 hover:underline cursor-pointer">
+                                  <Plus size={11} /> <span>{isRecordingsMode ? 'Add Recording' : 'Add Lesson'}</span>
                                 </button>
-                              )}
+                              </div>
                             </div>
                             <div className="space-y-2">
                               {modLessons.map(les => {
@@ -1475,6 +1600,28 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                                         <span className="font-semibold truncate">{les.title}</span>
                                       </div>
                                       <div className="flex items-center gap-2 shrink-0">
+                                        <label
+                                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-muted hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors cursor-pointer ${
+                                            rowUploadingLessonId === les.id ? 'opacity-60 pointer-events-none' : ''
+                                          }`}
+                                          title={hasVideo ? 'Replace lesson video' : 'Upload lesson video'}
+                                        >
+                                          {rowUploadingLessonId === les.id ? (
+                                            <Loader2 size={11} className="animate-spin" />
+                                          ) : (
+                                            <Upload size={11} />
+                                          )}
+                                          <span className="hidden sm:inline">{hasVideo ? 'Replace Video' : 'Upload Video'}</span>
+                                          <input
+                                            type="file"
+                                            accept="*/*"
+                                            className="hidden"
+                                            onChange={(e) => {
+                                              handleQuickLessonRowVideoUpload(les, mod.title, e.target.files?.[0]);
+                                              e.target.value = '';
+                                            }}
+                                          />
+                                        </label>
                                         {hasVideo && (
                                           <button 
                                             onClick={() => setPreviewVideoLesson(isPlaying ? null : { id: les.id, title: les.title, url: videoUrl })}
@@ -1778,30 +1925,41 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
               </div>
               <form onSubmit={(e) => { e.preventDefault(); saveLessonMutation.mutate(); }} className="space-y-4">
                 <div>
-                  <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">{isRecordingsMode ? 'Session Title *' : 'Lesson Title *'}</label>
-                  <input type="text" value={lesTitle} onChange={(e) => setLesTitle(e.target.value)} required placeholder={isRecordingsMode ? 'e.g. Session 1: System Design Architecture' : 'e.g. Variables and Data Types'} className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none" />
-                </div>
-                <div>
-                  <div className="mb-1">
-                    <label className="block text-[10px] text-muted-foreground uppercase font-bold">{isRecordingsMode ? 'Session Notes & Key Concepts *' : 'Markdown Lesson Content *'}</label>
-                  </div>
-                  <textarea value={lesContent} onChange={(e) => setLesContent(e.target.value)} required rows={5} className="w-full p-3 bg-muted/40 border border-border rounded-xl outline-none resize-none font-mono text-[11px]" />
+                  <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">{isRecordingsMode ? 'Session Title *' : 'Lesson Name *'}</label>
+                  <input type="text" value={lesTitle} onChange={(e) => setLesTitle(e.target.value)} required placeholder="Auto-fills from uploaded video or type manually" className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none" />
                 </div>
                 <div className="space-y-4">
                   {/* Video Drag & Drop */}
                   <div className="space-y-2">
                     <DragDropUploader
                       value={lesVideoUrl}
-                      onChange={(url) => setLesVideoUrl(url)}
-                      accept="video/*"
+                      accept="*/*"
                       courseName={selectedCourse?.title}
                       moduleName={currentModName}
                       lessonName={lesTitle}
                       folder={isRecordingsMode ? `live_recordings/${selectedCourse?.title || 'live_classes'}` : undefined}
                       label={isRecordingsMode ? 'Recorded Session Video' : 'Lesson Video'}
-                      helperText={isRecordingsMode ? 'Drag & drop recorded session video (MP4, WebM), or click to browse' : 'Drag & drop lesson video (MP4, WebM), or click to browse'}
-                      fileTypeLabel="High-speed chunked streaming • Unlimited video size"
+                      helperText={isRecordingsMode ? 'Drag & drop any recorded session video file, or click to browse' : 'Drag & drop any lesson video file, or click to browse'}
+                      fileTypeLabel="All video formats supported (.mp4, .mkv, .mov, .webm, .avi, etc.) • Unlimited size"
                       showPreview={false}
+                      onUploadingChange={setIsLessonMediaUploading}
+                      onFileSelect={(file) => {
+                        const autoName = formatLessonTitleFromFilename(file.name);
+                        if (autoName && (!lesTitle.trim() || lesTitle === autoFilledLessonTitle)) {
+                          setLesTitle(autoName);
+                          setAutoFilledLessonTitle(autoName);
+                        }
+                      }}
+                      onChange={(url, fileData) => {
+                        setLesVideoUrl(url);
+                        if (fileData?.name) {
+                          const autoName = formatLessonTitleFromFilename(fileData.name);
+                          if (autoName && (!lesTitle.trim() || lesTitle === autoFilledLessonTitle)) {
+                            setLesTitle(autoName);
+                            setAutoFilledLessonTitle(autoName);
+                          }
+                        }
+                      }}
                     />
                     {lesVideoUrl && (
                       <div className="rounded-2xl bg-card border border-border p-3.5 space-y-2.5 shadow-sm">
@@ -1825,26 +1983,28 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                       <DragDropUploader
                         value={lesPdf}
                         onChange={(url) => setLesPdf(url)}
-                        accept=".pdf"
+                        onUploadingChange={setIsLessonMediaUploading}
+                        accept="*/*"
                         courseName={selectedCourse?.title}
                         moduleName={currentModName}
                         lessonName={lesTitle}
-                        label={isRecordingsMode ? 'Session PDF Slides / Notes (Optional)' : 'Lesson PDF Slides (Optional)'}
-                        helperText="Drag & drop slides / notes (.pdf)"
-                        fileTypeLabel="PDF files • Unlimited size"
+                        label={isRecordingsMode ? 'Session Slides / Notes / Files (Optional)' : 'Lesson Slides / PPT / Files (Optional)'}
+                        helperText="Drag & drop slides, PDF, PPT, docs, or any file"
+                        fileTypeLabel="Any file format supported (PDF, PPT, PPTX, DOCX, etc.) • Unlimited size"
                       />
                     </div>
                     <div>
                       <DragDropUploader
                         value={lesZip}
                         onChange={(url) => setLesZip(url)}
-                        accept=".zip,.tar,.gz,.rar,.7z"
+                        onUploadingChange={setIsLessonMediaUploading}
+                        accept="*/*"
                         courseName={selectedCourse?.title}
                         moduleName={currentModName}
                         lessonName={lesTitle}
-                        label={isRecordingsMode ? 'Session Code / Resources (Optional)' : 'Project Starter Archive (Optional)'}
-                        helperText="Drag & drop code template (.zip)"
-                        fileTypeLabel="ZIP archives • Unlimited size"
+                        label={isRecordingsMode ? 'Session Code / Resources (Optional)' : 'Project Starter / Extra Resources (Optional)'}
+                        helperText="Drag & drop archive or resource file"
+                        fileTypeLabel="Any archive or file format supported • Unlimited size"
                       />
                     </div>
                   </div>
@@ -1862,9 +2022,25 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
                     </p>
                   </div>
                 </div>
-                <button type="submit" disabled={saveLessonMutation.isPending} className="w-full py-2.5 bg-primary text-primary-foreground font-bold rounded-xl cursor-pointer flex items-center justify-center gap-2">
-                  {saveLessonMutation.isPending && <Loader2 size={14} className="animate-spin" />}
-                  <span>{isRecordingsMode ? (editingLesson ? 'Save Recording Session' : 'Add Recording Session') : (editingLesson ? 'Update Lesson' : 'Save Lesson')}</span>
+                <button
+                  type="submit"
+                  disabled={saveLessonMutation.isPending || isLessonMediaUploading}
+                  className="w-full py-2.5 bg-primary text-primary-foreground font-bold rounded-xl cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {(saveLessonMutation.isPending || isLessonMediaUploading) && <Loader2 size={14} className="animate-spin" />}
+                  <span>
+                    {isLessonMediaUploading
+                      ? 'Uploading file(s)... please wait'
+                      : saveLessonMutation.isPending
+                      ? 'Saving...'
+                      : isRecordingsMode
+                      ? editingLesson
+                        ? 'Save Recording Session'
+                        : 'Add Recording Session'
+                      : editingLesson
+                      ? 'Update Lesson'
+                      : 'Save Lesson'}
+                  </span>
                 </button>
               </form>
             </motion.div>

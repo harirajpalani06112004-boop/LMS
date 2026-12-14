@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
-import { uploadFileToCloud } from '../../utils/uploadHelper';
+import { uploadFileToCloud, formatLessonTitleFromFilename } from '../../utils/uploadHelper';
 import toast from 'react-hot-toast';
 import { 
   Plus, Trash2, Video, ChevronRight, ChevronDown, 
@@ -148,6 +148,11 @@ const CourseBuilder: React.FC = () => {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, targetField: 'thumbnail' | 'lesThumbnail' | 'video' | 'pdf' | 'zip' | 'attachment') => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (targetField === 'video' && !lesTitle.trim()) {
+      const autoName = formatLessonTitleFromFilename(file.name);
+      if (autoName) setLesTitle(autoName);
+    }
 
     setUploadingFile(targetField);
     setUploadProgress(0);
@@ -497,81 +502,45 @@ const CourseBuilder: React.FC = () => {
 
   const handleAddLesson = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCourse || !targetModuleId || !lesTitle.trim()) return;
+    if (!selectedCourse || !targetModuleId) return;
+    if (uploadingFile !== null) {
+      toast.error('Please wait for file upload to finish.');
+      return;
+    }
 
-    const prevLessons = [...lessons];
-    const tempId = Date.now();
+    const fallbackTitle = lesVideoId
+      ? formatLessonTitleFromFilename(decodeURIComponent(lesVideoId.split('?')[0].split('/').pop() || ''))
+      : '';
+    const resolvedTitle = lesTitle.trim() || fallbackTitle || 'Untitled Lesson';
     const parsedLinks = lesLinks.split(',').map(l => l.trim()).filter(Boolean);
     const payload = {
       module: targetModuleId,
-      title: lesTitle,
-      content: lesContent,
+      title: resolvedTitle,
+      content: lesContent || '',
       thumbnail: lesThumbnail || undefined,
-      pdf_ppt_url: lesPdf || undefined,
-      zip_source_url: lesZip || undefined,
+      video_url: lesVideoId || '',
+      cf_stream_id: lesVideoId || '',
+      pdf_ppt_url: lesPdf || '',
+      zip_source_url: lesZip || '',
       additional_notes: lesNotes || undefined,
       external_links: parsedLinks,
       order: editingLesson ? editingLesson.order : lessons.filter(l => l.module === targetModuleId).length + 1
     };
 
-    if (editingLesson) {
-      // Optimistic Update
-      setLessons(prev => prev.map(l => l.id === editingLesson.id ? { ...l, ...payload } : l));
-      toast.success("Lesson outline updated.");
-      setShowLesModal(false);
-      try {
-        let lessonId = editingLesson.id;
-        await api.put(`lessons/${editingLesson.id}/`, payload);
-        if (lesVideoId.trim()) {
-          if (editingLesson.video_id) {
-            await api.put(`videos/${editingLesson.video_id}/`, {
-              lesson: lessonId,
-              cf_stream_id: lesVideoId,
-              status: 'ready'
-            });
-          } else {
-            await api.post('videos/', {
-              lesson: lessonId,
-              cf_stream_id: lesVideoId,
-              status: 'ready'
-            });
-          }
-        } else if (editingLesson.video_id) {
-          await api.delete(`videos/${editingLesson.video_id}/`);
-        }
-        const finalLessonRes = await api.get(`lessons/${lessonId}/`);
-        setLessons(prev => prev.map(l => l.id === lessonId ? finalLessonRes.data : l));
-      } catch {
-        setLessons(prevLessons);
-        toast.error("Failed to save lesson.");
-      }
-    } else {
-      // Optimistic Update
-      const optimisticLesson = {
-        id: tempId,
-        ...payload,
-        cf_stream_id: lesVideoId || undefined,
-        video_status: 'ready'
-      };
-      setLessons(prev => [...prev, optimisticLesson]);
-      toast.success("Outline lesson compiled.");
-      setShowLesModal(false);
-      try {
+    try {
+      if (editingLesson) {
+        const res = await api.put(`lessons/${editingLesson.id}/`, payload);
+        setLessons(prev => prev.map(l => l.id === editingLesson.id ? res.data : l));
+        toast.success('Lesson updated.');
+      } else {
         const lessonRes = await api.post('lessons/', payload);
-        const lessonId = lessonRes.data.id;
-        if (lesVideoId.trim()) {
-          await api.post('videos/', {
-            lesson: lessonId,
-            cf_stream_id: lesVideoId,
-            status: 'ready'
-          });
-        }
-        const finalLessonRes = await api.get(`lessons/${lessonId}/`);
-        setLessons(prev => prev.map(l => l.id === tempId ? finalLessonRes.data : l));
-      } catch {
-        setLessons(prev => prev.filter(l => l.id !== tempId));
-        toast.error("Failed to save lesson.");
+        setLessons(prev => [...prev, lessonRes.data]);
+        toast.success('Lesson created & saved.');
       }
+      setShowLesModal(false);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to save lesson.');
+      return;
     }
 
     setEditingLesson(null);
@@ -1387,7 +1356,7 @@ const CourseBuilder: React.FC = () => {
                         {uploadingFile === 'video' ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
                         <input 
                           type="file" 
-                          accept="video/*"
+                          accept="*/*"
                           className="sr-only" 
                           onChange={(e) => handleFileUpload(e, 'video')} 
                           disabled={uploadingFile !== null}
@@ -1399,20 +1368,20 @@ const CourseBuilder: React.FC = () => {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block font-semibold text-muted-foreground mb-1">PDF/PPT Slide Attachment URL</label>
+                    <label className="block font-semibold text-muted-foreground mb-1">Slides / PPT / Document URL (Any file)</label>
                     <div className="flex gap-2">
                       <input 
                         type="text" 
                         value={lesPdf} 
                         onChange={(e) => setLesPdf(e.target.value)}
                         className="flex-1 h-10 px-3 bg-muted/50 border border-border rounded-xl outline-none focus:border-primary/40 text-xs"
-                        placeholder="Enter PDF attachment URL"
+                        placeholder="Enter slides / document URL"
                       />
-                      <label className="h-10 w-10 bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 rounded-xl flex items-center justify-center cursor-pointer transition-all shrink-0" title="Upload PDF/PPT">
+                      <label className="h-10 w-10 bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 rounded-xl flex items-center justify-center cursor-pointer transition-all shrink-0" title="Upload Slides / Any File">
                         {uploadingFile === 'pdf' ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
                         <input 
                           type="file" 
-                          accept=".pdf,.ppt,.pptx"
+                          accept="*/*"
                           className="sr-only" 
                           onChange={(e) => handleFileUpload(e, 'pdf')} 
                           disabled={uploadingFile !== null}
@@ -1424,20 +1393,20 @@ const CourseBuilder: React.FC = () => {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block font-semibold text-muted-foreground mb-1">ZIP Source Code URL</label>
+                    <label className="block font-semibold text-muted-foreground mb-1">Source Code / Resource File URL (Any file)</label>
                     <div className="flex gap-2">
                       <input 
                         type="text" 
                         value={lesZip} 
                         onChange={(e) => setLesZip(e.target.value)}
                         className="flex-1 h-10 px-3 bg-muted/50 border border-border rounded-xl outline-none focus:border-primary/40 text-xs"
-                        placeholder="Enter source code ZIP URL"
+                        placeholder="Enter resource file URL"
                       />
-                      <label className="h-10 w-10 bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 rounded-xl flex items-center justify-center cursor-pointer transition-all shrink-0" title="Upload ZIP">
+                      <label className="h-10 w-10 bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 rounded-xl flex items-center justify-center cursor-pointer transition-all shrink-0" title="Upload Any Resource">
                         {uploadingFile === 'zip' ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
                         <input 
                           type="file" 
-                          accept=".zip,.rar,.tar,.gz"
+                          accept="*/*"
                           className="sr-only" 
                           onChange={(e) => handleFileUpload(e, 'zip')} 
                           disabled={uploadingFile !== null}
@@ -1455,17 +1424,6 @@ const CourseBuilder: React.FC = () => {
                       placeholder="Enter reference URLs (comma separated)"
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-muted-foreground mb-1">Lesson Content (Markdown Editor)</label>
-                  <textarea 
-                    value={lesContent} 
-                    onChange={(e) => setLesContent(e.target.value)}
-                    rows={4}
-                    className="w-full p-3 bg-muted/50 border border-border rounded-xl outline-none focus:border-primary/40 font-mono"
-                    placeholder="Enter markdown notes and summary"
-                  />
                 </div>
 
                 <div>

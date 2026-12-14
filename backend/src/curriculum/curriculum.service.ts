@@ -272,15 +272,39 @@ export class CurriculumService {
   }
 
   async createLesson(dto: any, user: User, ip?: string) {
+    const moduleId = Number(dto.module || dto.module_id);
+    const videoUrl = dto.video_url || dto.cf_stream_id || dto.video || '';
+    const pdfUrl = dto.pdf_ppt_url || dto.pdf || '';
+    const zipUrl = dto.zip_source_url || dto.zip || '';
+
+    let title = typeof dto.title === 'string' ? dto.title.trim() : '';
+    if (!title) {
+      const sourceUrl = videoUrl || pdfUrl || zipUrl;
+      if (sourceUrl) {
+        const rawBase = decodeURIComponent(sourceUrl.split('?')[0].split('/').pop() || '');
+        title = rawBase.replace(/-\d+(?=\.[^.]+$)/, '').replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      }
+      if (!title) title = 'Untitled Lesson';
+    }
+
+    let targetOrder = dto.order !== undefined && dto.order !== null && Number(dto.order) > 0 ? Number(dto.order) : 0;
+    if (!targetOrder && moduleId) {
+      const maxLesson = await this.lessonRepo.findOne({
+        where: { module_id: moduleId },
+        order: { order: 'DESC' },
+      });
+      targetOrder = (maxLesson?.order || 0) + 1;
+    }
+
     const lesson = this.lessonRepo.create({
-      title: dto.title,
-      module_id: dto.module || dto.module_id,
-      content: dto.content || '',
-      video_url: dto.video_url || dto.cf_stream_id || dto.video || '',
-      pdf_ppt_url: dto.pdf_ppt_url || dto.pdf || '',
-      zip_source_url: dto.zip_source_url || dto.zip || '',
+      title,
+      module_id: moduleId,
+      content: dto.content ?? '',
+      video_url: videoUrl,
+      pdf_ppt_url: pdfUrl,
+      zip_source_url: zipUrl,
       duration: dto.duration || 0,
-      order: dto.order || 0,
+      order: targetOrder || 1,
       is_preview: dto.is_preview || false,
       is_active: dto.is_active !== undefined ? dto.is_active : true,
     });

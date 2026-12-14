@@ -7,6 +7,8 @@ import toast from 'react-hot-toast';
 export interface DragDropUploaderProps {
   value?: string;
   onChange: (url: string, fileData?: { name: string; size: number }) => void;
+  onFileSelect?: (file: File) => void;
+  onUploadingChange?: (isUploading: boolean) => void;
   accept?: string;
   maxSizeMB?: number;
   label?: string;
@@ -28,6 +30,8 @@ export interface DragDropUploaderProps {
 export const DragDropUploader: React.FC<DragDropUploaderProps> = ({
   value = '',
   onChange,
+  onFileSelect,
+  onUploadingChange,
   accept = '*/*',
   label,
   helperText = 'Drag & drop file here, or click to browse',
@@ -60,7 +64,9 @@ export const DragDropUploader: React.FC<DragDropUploaderProps> = ({
   };
 
   const uploadFile = async (file: File) => {
+    onFileSelect?.(file);
     setIsUploading(true);
+    onUploadingChange?.(true);
     setUploadProgress(1);
     setFileName(file.name);
     setFileSize(formatBytes(file.size));
@@ -91,6 +97,7 @@ export const DragDropUploader: React.FC<DragDropUploaderProps> = ({
       setFileSize('');
     } finally {
       setIsUploading(false);
+      onUploadingChange?.(false);
       setUploadProgress(0);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
