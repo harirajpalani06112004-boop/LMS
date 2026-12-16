@@ -2,13 +2,14 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { 
   Play, Pause, Volume2, Volume1, VolumeX, 
   Maximize, Minimize, PictureInPicture2, Loader2, Check, AlertCircle, Lock, ShieldCheck,
-  RotateCcw, RotateCw, Settings, SkipForward
+  RotateCcw, RotateCw, Settings, SkipForward, Music, Download
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../store';
 import { getBaseURL } from '../services/api';
 import { useBranding } from '../hooks/useBranding';
+import { downloadFileDirectly } from '../utils/downloadHelper';
 import toast from 'react-hot-toast';
 
 interface UniversalVideoPlayerProps {
@@ -161,6 +162,19 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
   const [showControls, setShowControls] = useState(true);
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const [showQualityMenu, setShowQualityMenu] = useState(false);
+  const [activeStreamUrl, setActiveStreamUrl] = useState(parsed.url);
+  const [usedProxyFallback, setUsedProxyFallback] = useState(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
+
+  const isAudioMedia = /\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)(\?|$)/i.test(parsed.url || '');
+
+  useEffect(() => {
+    setActiveStreamUrl(parsed.url);
+    setUsedProxyFallback(false);
+    setPlaybackError(null);
+    setIsPlaying(false);
+    setIsBuffering(false);
+  }, [parsed.url]);
 
   // HUD & Double-Tap Seek Feedback States
   const [hudFeedback, setHudFeedback] = useState<{ icon: React.ReactNode; text: string } | null>(null);
@@ -816,10 +830,10 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Video element */}
+      {/* Video / Audio element */}
       <video
         ref={videoElement}
-        src={parsed.url}
+        src={activeStreamUrl || parsed.url}
         poster={poster}
         preload="auto"
         className="w-full h-full object-contain cursor-pointer pointer-events-none"
@@ -829,32 +843,80 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         controlsList="nodownload noplaybackrate nofullscreen"
         disablePictureInPicture={true}
         disableRemotePlayback={true}
-        onError={(e) => {
-          const currentSrc = (e.currentTarget as HTMLVideoElement).src;
-          if (currentSrc.includes('.r2.dev/')) {
-            const pathPart = currentSrc.split('.r2.dev/')[1];
-            if (pathPart) {
-              (e.currentTarget as HTMLVideoElement).src = `/${pathPart}`;
-            }
+        onError={() => {
+          const baseUrl = parsed.url || '';
+          const canProxyRetry =
+            !usedProxyFallback &&
+            (baseUrl.startsWith('http://') || baseUrl.startsWith('https://')) &&
+            !baseUrl.includes('/videos/stream');
+
+          if (canProxyRetry) {
+            const apiBase = getBaseURL().replace(/\/+$/, '');
+            setUsedProxyFallback(true);
+            setIsBuffering(true);
+            setActiveStreamUrl(`${apiBase}/videos/stream/?url=${encodeURIComponent(baseUrl)}`);
+            return;
           }
+
+          setIsBuffering(false);
+          setIsPlaying(false);
+          setPlaybackError(
+            'This media format or codec could not play directly in your browser (for example, .MOV files using Apple ProRes/HEVC or .AVI). Convert videos to MP4 (H.264) for universal playback, or download the file below.'
+          );
         }}
         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
         onDragStart={(e) => { e.preventDefault(); return false; }}
         onTimeUpdate={handleTimeUpdateInternal}
         onDurationChange={handleDurationChange}
-        onLoadedMetadata={handleLoadedMetadataInternal}
+        onLoadedMetadata={(e) => {
+          setPlaybackError(null);
+          handleLoadedMetadataInternal(e);
+        }}
         onEnded={() => {
           setIsPlaying(false);
           maxWatchedRef.current = duration;
           setMaxWatchedTime(duration);
           if (onEnded) onEnded();
         }}
-        onPlay={() => setIsPlaying(true)}
+        onPlay={() => {
+          setPlaybackError(null);
+          setIsPlaying(true);
+        }}
         onPause={() => setIsPlaying(false)}
         onWaiting={() => setIsBuffering(true)}
         onPlaying={() => setIsBuffering(false)}
         onCanPlay={() => setIsBuffering(false)}
       />
+
+      {/* Audio Lesson Visual Backdrop (for MP3, WAV, M4A, AAC, OGG, FLAC) */}
+      {isAudioMedia && !playbackError && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 pointer-events-none z-0 px-6 text-center">
+          <div className={`w-16 h-16 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary mb-3 shadow-lg ${isPlaying ? 'animate-pulse' : ''}`}>
+            <Music size={28} />
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-widest text-primary/80">Audio Lesson Stream</span>
+          {title && <p className="text-sm font-bold text-white mt-1 max-w-md truncate">{title}</p>}
+        </div>
+      )}
+
+      {/* Unsupported Codec / Playback Error Fallback Overlay */}
+      {playbackError && (
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/95 p-6 text-center space-y-3 pointer-events-auto">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+            <AlertCircle size={24} />
+          </div>
+          <h4 className="text-sm font-bold text-white">Media Playback Not Supported in This Browser</h4>
+          <p className="text-xs text-slate-300 max-w-md leading-relaxed">{playbackError}</p>
+          <button
+            type="button"
+            onClick={() => downloadFileDirectly(parsed.url, title || 'lesson_media')}
+            className="px-4 py-2 rounded-xl bg-primary hover:brightness-110 text-primary-foreground text-xs font-bold flex items-center gap-2 cursor-pointer shadow-lg"
+          >
+            <Download size={14} />
+            <span>Download / Open File</span>
+          </button>
+        </div>
+      )}
 
       {/* Skipping Locked Warning Banner */}
       <AnimatePresence>

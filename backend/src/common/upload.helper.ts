@@ -55,6 +55,66 @@ export function createMemoryMulterOptions() {
 }
 
 /**
+ * Resolve accurate Content-Type from filename extension when browser/OS omits MIME
+ * or sends generic octet-stream / quicktime types that block inline HTML5 playback.
+ */
+export function resolveMediaContentType(filename?: string, providedMime?: string): string {
+  const cleanPath = (filename || '').split('?')[0].toLowerCase();
+  const ext = path.extname(cleanPath);
+
+  const EXT_MIME_MAP: Record<string, string> = {
+    '.mp4': 'video/mp4',
+    '.m4v': 'video/mp4',
+    '.mov': 'video/mp4', // Enables inline H.264 .mov playback across Chrome, Edge & Safari
+    '.webm': 'video/webm',
+    '.mkv': 'video/webm',
+    '.ogv': 'video/ogg',
+    '.avi': 'video/x-msvideo',
+    '.wmv': 'video/x-ms-wmv',
+    '.flv': 'video/x-flv',
+    '.3gp': 'video/3gpp',
+    '.ts': 'video/mp2t',
+    '.mpeg': 'video/mpeg',
+    '.mpg': 'video/mpeg',
+    '.mp3': 'audio/mpeg',
+    '.wav': 'audio/wav',
+    '.m4a': 'audio/mp4',
+    '.aac': 'audio/aac',
+    '.ogg': 'audio/ogg',
+    '.oga': 'audio/ogg',
+    '.opus': 'audio/opus',
+    '.flac': 'audio/flac',
+    '.pdf': 'application/pdf',
+    '.ppt': 'application/vnd.ms-powerpoint',
+    '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    '.doc': 'application/msword',
+    '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    '.zip': 'application/zip',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.svg': 'image/svg+xml',
+    '.gif': 'image/gif',
+  };
+
+  const raw = (providedMime || '').trim().toLowerCase();
+  const mapped = EXT_MIME_MAP[ext];
+  if (
+    mapped &&
+    (!raw ||
+      raw === 'application/octet-stream' ||
+      raw === 'binary/octet-stream' ||
+      raw === 'video/quicktime' ||
+      raw === 'video/x-matroska')
+  ) {
+    return mapped;
+  }
+
+  return raw || mapped || 'application/octet-stream';
+}
+
+/**
  * Safely delete a temporary Multer disk file after cloud upload completes.
  */
 export async function cleanupTempFile(file?: { path?: string } | null): Promise<void> {

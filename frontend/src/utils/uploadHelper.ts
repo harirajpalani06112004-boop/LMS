@@ -44,10 +44,34 @@ function appendMetaFields(formData: FormData, options?: CloudUploadOptions) {
   if (options.student_name) formData.append('student_name', options.student_name);
 }
 
+function resolveClientContentType(file: File): string {
+  const raw = (file.type || '').trim().toLowerCase();
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const map: Record<string, string> = {
+    mp4: 'video/mp4',
+    m4v: 'video/mp4',
+    mov: 'video/mp4',
+    webm: 'video/webm',
+    mkv: 'video/webm',
+    ogv: 'video/ogg',
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+    m4a: 'audio/mp4',
+    aac: 'audio/aac',
+    ogg: 'audio/ogg',
+    flac: 'audio/flac',
+    opus: 'audio/opus',
+  };
+  if (map[ext] && (!raw || raw === 'application/octet-stream' || raw === 'video/quicktime' || raw === 'video/x-matroska')) {
+    return map[ext];
+  }
+  return raw || map[ext] || 'application/octet-stream';
+}
+
 function buildMetaPayload(file: File, options?: CloudUploadOptions) {
   return {
     filename: file.name,
-    content_type: file.type || 'application/octet-stream',
+    content_type: resolveClientContentType(file),
     ...(options?.folder ? { folder: options.folder } : {}),
     ...(options?.upload_folder ? { upload_folder: options.upload_folder } : {}),
     ...(options?.course_name ? { course_name: options.course_name } : {}),

@@ -22,7 +22,7 @@ import { RolesGuard } from '../common/roles.guard';
 import { Roles } from '../common/roles.decorator';
 import { CurrentUser } from '../common/current-user.decorator';
 import { User } from '../entities';
-import { createDiskMulterOptions } from '../common/upload.helper';
+import { createDiskMulterOptions, resolveMediaContentType } from '../common/upload.helper';
 
 @Controller('videos')
 export class VideosController {
@@ -96,7 +96,11 @@ export class VideosController {
       });
 
       res.status(response.status);
-      res.setHeader('Content-Type', String(response.headers['content-type'] || 'video/mp4'));
+      const resolvedContentType = resolveMediaContentType(
+        targetUrl,
+        String(response.headers['content-type'] || ''),
+      );
+      res.setHeader('Content-Type', resolvedContentType);
       res.setHeader('Accept-Ranges', 'bytes');
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type');
@@ -111,6 +115,12 @@ export class VideosController {
       if (response.headers['content-length']) {
         res.setHeader('Content-Length', String(response.headers['content-length']));
       }
+
+      res.on('close', () => {
+        if (response.data && typeof response.data.destroy === 'function') {
+          response.data.destroy();
+        }
+      });
 
       response.data.pipe(res);
     } catch (err: any) {

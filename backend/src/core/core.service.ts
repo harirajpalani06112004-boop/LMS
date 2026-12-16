@@ -5,7 +5,7 @@ import { spawnSync } from 'child_process';
 import { AuditLog, PlatformSetting, User } from '../entities';
 import { StorageService } from '../common/storage.service';
 import { EmailService } from '../common/email.service';
-import { cleanupTempFile } from '../common/upload.helper';
+import { cleanupTempFile, resolveMediaContentType } from '../common/upload.helper';
 
 @Injectable()
 export class CoreService {
@@ -339,9 +339,10 @@ export class CoreService {
     const path = require('path');
 
     try {
+      const resolvedMime = resolveMediaContentType(file.originalname, file.mimetype);
       const { key, folder, filename } = this.resolveUploadTarget(
         file.originalname || 'upload',
-        file.mimetype || 'application/octet-stream',
+        resolvedMime,
         options,
       );
 
@@ -350,7 +351,7 @@ export class CoreService {
           const cloudUrl = await this.storageService.uploadFileSource(
             key,
             { path: file.path, buffer: file.buffer },
-            file.mimetype || 'application/octet-stream',
+            resolvedMime,
           );
           this.logger.log(`Cloudflare R2 structured cloud upload completed: ${cloudUrl}`);
 
@@ -410,7 +411,7 @@ export class CoreService {
     assignment_id?: string | number;
     student_name?: string;
   }) {
-    const contentType = dto.content_type || 'application/octet-stream';
+    const contentType = resolveMediaContentType(dto.filename, dto.content_type);
     const { key, folder } = this.resolveUploadTarget(dto.filename || 'upload.bin', contentType, dto);
     const session = await this.storageService.initMultipartUpload(key, contentType);
     return {
