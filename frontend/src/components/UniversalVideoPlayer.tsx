@@ -1,12 +1,10 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { 
   Play, Pause, Volume2, Volume1, VolumeX, 
-  Maximize, Minimize, PictureInPicture2, Loader2, Check, AlertCircle, Lock, ShieldCheck,
+  Maximize, Minimize, PictureInPicture2, Loader2, Check, AlertCircle, Lock,
   RotateCcw, RotateCw, Settings, SkipForward, Music, Download
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useSelector } from 'react-redux';
-import type { RootState } from '../store';
 import { getBaseURL } from '../services/api';
 import { useBranding } from '../hooks/useBranding';
 import { downloadFileDirectly } from '../utils/downloadHelper';
@@ -135,20 +133,6 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
 
   const parsed = parseVideoSource(src);
   const { branding } = useBranding();
-
-  const { user: authUser } = useSelector((state: RootState) => state.auth);
-  const localUser = (() => {
-    try {
-      const stored = localStorage.getItem('user');
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  })();
-  const user = authUser || localUser;
-  const userEmail = user?.email || (user as any)?.username || 'student@hadescoretech.com';
-  const userName = user?.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : (userEmail.split('@')[0] || 'Student');
-  const watermarkText = `${userName} • ${userEmail} • ID:${user?.id || 'HC'}`;
 
   // Player States
   const [isPlaying, setIsPlaying] = useState(false);
@@ -683,24 +667,6 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
           onTouchStart={(e) => { e.stopPropagation(); }}
         />
 
-        {/* Dynamic Anti-Screen Recording Floating Watermark (Iframe) */}
-        <motion.div
-          animate={{
-            left: ['8%', '75%', '30%', '68%', '12%', '55%', '8%'],
-            top: ['10%', '20%', '75%', '48%', '35%', '82%', '10%'],
-            opacity: [0.12, 0.20, 0.14, 0.22, 0.13, 0.18, 0.12]
-          }}
-          transition={{
-            duration: 28,
-            repeat: Infinity,
-            ease: "easeInOut"
-          }}
-          className="absolute z-30 pointer-events-none select-none text-[10px] font-mono text-white/50 tracking-wider flex items-center gap-1 px-2 py-0.5 rounded bg-black/20 backdrop-blur-[1px] shadow-none"
-        >
-          <ShieldCheck size={11} className="text-white/40" />
-          <span className="font-normal text-white/50">{watermarkText}</span>
-        </motion.div>
-
         {/* Sleek Title Bar overlay */}
         {title && (
           <div className="absolute top-0 inset-x-0 p-3.5 bg-gradient-to-b from-black/90 via-black/50 to-transparent pointer-events-none z-20 flex items-center gap-2">
@@ -741,24 +707,6 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
       onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
       className={`relative w-full h-full bg-black overflow-hidden group select-none focus:outline-none ${className}`}
     >
-      {/* Dynamic Anti-Screen Recording Floating Watermark (HTML5) */}
-      <motion.div
-        animate={{
-          left: ['8%', '75%', '30%', '68%', '12%', '55%', '8%'],
-          top: ['10%', '20%', '75%', '48%', '35%', '82%', '10%'],
-          opacity: [0.15, 0.25, 0.16, 0.26, 0.15, 0.22, 0.15]
-        }}
-        transition={{
-          duration: 28,
-          repeat: Infinity,
-          ease: "easeInOut"
-        }}
-        className="absolute z-30 pointer-events-none select-none text-[10px] font-mono text-white/60 tracking-wider flex items-center gap-1.5 px-2.5 py-1 rounded bg-black/40 backdrop-blur-[2px] shadow-sm border border-white/10"
-      >
-        <ShieldCheck size={12} className="text-emerald-400/70" />
-        <span className="font-semibold text-white/60">{watermarkText}</span>
-      </motion.div>
-
       {/* YouTube-Style Double-Tap Left/Right 10s Seek Zones with Ripple Animation */}
       <div className="absolute inset-0 z-10 flex select-none pointer-events-auto">
         {/* Left 42% Zone (Rewind 10s on double-tap) */}

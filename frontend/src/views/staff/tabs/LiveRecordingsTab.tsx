@@ -345,8 +345,8 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
             <ShieldCheck size={20} />
           </div>
           <div>
-            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Anti-Piracy Shield</p>
-            <p className="text-sm font-extrabold text-emerald-600">Dynamic Watermark Active</p>
+            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Cloud Playback</p>
+            <p className="text-sm font-extrabold text-emerald-600">HD Streaming Active</p>
           </div>
         </div>
       </div>

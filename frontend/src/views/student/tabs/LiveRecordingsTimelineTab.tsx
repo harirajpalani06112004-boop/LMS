@@ -99,12 +99,6 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
             Watch class recordings and access session notes sent directly by your mentor, stamped with date.
           </p>
         </div>
-
-        {/* Anti-Piracy Protection Badge */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 text-[#0052FF] border border-blue-200/80 text-[11px] font-bold shrink-0">
-          <ShieldCheck size={14} />
-          <span>Forensic Watermarked</span>
-        </div>
       </div>
 
       {/* ── SEARCH BAR ── */}
@@ -230,7 +224,7 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
         </div>
       )}
 
-      {/* ── PLAYBACK MODAL (SECURE FORENSIC WATERMARKED PLAYER) ── */}
+      {/* ── PLAYBACK MODAL ── */}
       {activePlayback && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
           <div className="bg-black border border-white/10 rounded-3xl w-full max-w-4xl overflow-hidden shadow-2xl space-y-2 p-4">
