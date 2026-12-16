@@ -342,6 +342,11 @@ Hadescore Team`;
         student_type: user.student_profile?.student_type || (user.student_profile?.enrolled_categories?.length ? 'LIVE_CLASS' : 'COURSE'),
         assigned_staff_id: user.student_profile?.assigned_staff_id || user.student_profile?.mentor_id || null,
         enrolled_categories: user.student_profile?.enrolled_categories || [],
+        start_date: user.student_profile?.enrollment_date || null,
+        end_date: user.student_profile?.expiration_date || null,
+        days_remaining: user.student_profile?.expiration_date
+          ? Math.max(0, Math.ceil((new Date(`${String(user.student_profile.expiration_date).slice(0, 10)}T00:00:00.000Z`).getTime() - new Date(`${todayStr}T00:00:00.000Z`).getTime()) / 86400000))
+          : null,
       },
     };
   }

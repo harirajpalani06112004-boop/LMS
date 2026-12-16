@@ -10,7 +10,13 @@ import {
 } from 'lucide-react';
 import { downloadFileDirectly } from '../../../utils/downloadHelper';
 import { motion, AnimatePresence } from 'framer-motion';
-import { formatDisplayDate, formatDisplayDateTime } from '../../../utils/dateTimeUtils';
+import {
+  addDaysToDateInput,
+  formatDisplayDate,
+  formatDisplayDateTime,
+  getTodayDateInput,
+} from '../../../utils/dateTimeUtils';
+import { CourseAccessDurationPicker } from '../../../components/shared/CourseAccessDurationPicker';
 
 interface Student {
   id: number;
@@ -56,8 +62,8 @@ export const StudentsTab: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [profilePhoto, setProfilePhoto] = useState('');
   const [courseDuration, setCourseDuration] = useState('90');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [startDate, setStartDate] = useState(() => getTodayDateInput());
+  const [endDate, setEndDate] = useState(() => addDaysToDateInput(getTodayDateInput(), 90));
   const [notes, setNotes] = useState('');
   const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState('');
@@ -132,7 +138,7 @@ export const StudentsTab: React.FC = () => {
         profile_photo: profilePhoto,
         course_duration: courseDuration,
         start_date: startDate || undefined,
-        end_date: courseDuration === 'CUSTOM' ? endDate : undefined,
+        end_date: endDate || undefined,
         notes,
         courses: selectedCourseIds,
         student_type: liveMode ? 'LIVE_CLASS' : 'COURSE'
@@ -180,7 +186,7 @@ export const StudentsTab: React.FC = () => {
         profile_photo: profilePhoto,
         course_duration: courseDuration,
         start_date: startDate || undefined,
-        end_date: courseDuration === 'CUSTOM' ? (endDate || undefined) : undefined,
+        end_date: endDate || undefined,
         notes,
         courses: selectedCourseIds,
         assigned_staff: selectedStudent.assigned_staff ?? undefined,
@@ -272,9 +278,10 @@ export const StudentsTab: React.FC = () => {
     setLastName('');
     setPhone('');
     setProfilePhoto('');
+    const todayStr = getTodayDateInput();
     setCourseDuration('90');
-    setStartDate(new Date().toISOString().split('T')[0]);
-    setEndDate('');
+    setStartDate(todayStr);
+    setEndDate(addDaysToDateInput(todayStr, 90));
     setNotes('');
     setSelectedCourseIds([]);
     setPassword('');
@@ -292,9 +299,13 @@ export const StudentsTab: React.FC = () => {
     setLastName(student.last_name);
     setPhone(student.phone || '');
     setProfilePhoto(student.profile_photo || '');
-    setCourseDuration(student.course_duration);
-    setStartDate(student.start_date || '');
-    setEndDate(student.end_date || '');
+    const todayStr = getTodayDateInput();
+    const initStart = student.start_date || todayStr;
+    const initDays = String(student.course_duration || '90');
+    const initEnd = student.end_date || addDaysToDateInput(initStart, parseInt(initDays, 10) || 90);
+    setCourseDuration(initDays);
+    setStartDate(initStart);
+    setEndDate(initEnd);
     setNotes(student.notes || '');
     setSelectedCourseIds(student.courses || []);
 
@@ -445,8 +456,8 @@ export const StudentsTab: React.FC = () => {
                       </div>
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-muted-foreground">{student.course_duration} Days</td>
-                    <td className="py-3.5 px-4 font-mono font-semibold">
-                      {student.end_date ? formatDisplayDate(student.end_date) : 'N/A'}
+                    <td className="py-3.5 px-4 font-mono text-xs font-semibold">
+                      <div>{student.start_date ? formatDisplayDate(student.start_date) : 'Joined'} → {student.end_date ? formatDisplayDate(student.end_date) : 'N/A'}</div>
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="space-y-1">
@@ -564,23 +575,16 @@ export const StudentsTab: React.FC = () => {
                     </button>
                   </div>
                 </div>
-                <div>
-                  <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">Course Expiry Duration *</label>
-                  <select value={courseDuration} onChange={(e) => setCourseDuration(e.target.value)} className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none">
-                    <option value="30">30 Days</option>
-                    <option value="60">60 Days</option>
-                    <option value="90">90 Days</option>
-                    <option value="180">180 Days</option>
-                    <option value="365">365 Days</option>
-                    <option value="CUSTOM">Custom Date</option>
-                  </select>
-                </div>
-                {courseDuration === 'CUSTOM' && (
-                  <div>
-                    <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">Custom Expiry Date</label>
-                    <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none" />
-                  </div>
-                )}
+                <CourseAccessDurationPicker
+                  label="Access Duration"
+                  startDate={startDate}
+                  endDate={endDate}
+                  duration={courseDuration}
+                  onStartDateChange={setStartDate}
+                  onEndDateChange={setEndDate}
+                  onDurationChange={setCourseDuration}
+                  compact
+                />
                 {!liveMode && (
                 <div>
                   <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">Assigned Courses</label>
@@ -660,23 +664,16 @@ export const StudentsTab: React.FC = () => {
                     <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} required className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none" />
                   </div>
                 </div>
-                <div>
-                  <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">Course Expiry Duration *</label>
-                  <select value={courseDuration} onChange={(e) => setCourseDuration(e.target.value)} className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none">
-                    <option value="30">30 Days</option>
-                    <option value="60">60 Days</option>
-                    <option value="90">90 Days</option>
-                    <option value="180">180 Days</option>
-                    <option value="365">365 Days</option>
-                    <option value="CUSTOM">Custom Date</option>
-                  </select>
-                </div>
-                {courseDuration === 'CUSTOM' && (
-                  <div>
-                    <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">Custom Expiry Date</label>
-                    <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none" />
-                  </div>
-                )}
+                <CourseAccessDurationPicker
+                  label="Access Duration"
+                  startDate={startDate}
+                  endDate={endDate}
+                  duration={courseDuration}
+                  onStartDateChange={setStartDate}
+                  onEndDateChange={setEndDate}
+                  onDurationChange={setCourseDuration}
+                  compact
+                />
                 {!liveMode && (
                 <div>
                   <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">Assigned Courses</label>

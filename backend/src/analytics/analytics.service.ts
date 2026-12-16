@@ -514,6 +514,16 @@ export class AnalyticsService {
         where: { user_id: user.id },
       });
 
+      const todayDateStr = new Date().toISOString().split('T')[0];
+      const accessStartDate = profile?.enrollment_date || null;
+      const accessEndDate = profile?.expiration_date || null;
+      const accessDaysRemaining = accessEndDate
+        ? Math.max(0, Math.ceil((new Date(`${String(accessEndDate).slice(0, 10)}T00:00:00.000Z`).getTime() - new Date(`${todayDateStr}T00:00:00.000Z`).getTime()) / 86400000))
+        : null;
+      const accessDurationDays = (accessStartDate && accessEndDate)
+        ? Math.max(1, Math.round((new Date(`${String(accessEndDate).slice(0, 10)}T00:00:00.000Z`).getTime() - new Date(`${String(accessStartDate).slice(0, 10)}T00:00:00.000Z`).getTime()) / 86400000))
+        : accessDaysRemaining;
+
       studentSpecific = {
         assigned_courses_count: assignedCourses,
         upcoming_live_classes: upcomingLive,
@@ -522,6 +532,10 @@ export class AnalyticsService {
         certificates_count: certs,
         mentee_queries_count: queries,
         total_assignments_scope: studentTotalAssignments,
+        access_start_date: accessStartDate,
+        access_end_date: accessEndDate,
+        days_remaining: accessDaysRemaining,
+        course_duration: accessDurationDays,
       } as any;
     }
 
@@ -587,6 +601,10 @@ export class AnalyticsService {
       assigned_courses_count: studentSpecific.assigned_courses_count || totalCourses,
       mentor_info: mentorInfo,
       student_domain: studentDomain,
+      access_start_date: (studentSpecific as any).access_start_date ?? null,
+      access_end_date: (studentSpecific as any).access_end_date ?? null,
+      days_remaining: (studentSpecific as any).days_remaining ?? null,
+      course_duration: (studentSpecific as any).course_duration ?? null,
       recent_logs: logsData,
       recent_activity: logsData,
     };

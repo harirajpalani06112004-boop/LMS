@@ -226,8 +226,11 @@ export const CertificatesTab: React.FC<CertificatesTabProps> = ({ mode }) => {
             const certFocus = rawFocus.replace(/^Certificate of (Project|Course|Internship) Completion - /i, '').trim() || rawFocus || 'Accredited Program';
             const recipientName = ((cert as any).student_name || studentName || 'Student').toUpperCase();
 
-            const certStartDate = cert.start_date || ((user as any)?.created_at ? new Date((user as any).created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '10 Jan 2026');
-            const certEndDate = cert.end_date || '10 Apr 2026';
+            const certStartDate = cert.start_date
+              || ((user as any)?.start_date ? formatDisplayDate((user as any).start_date) : '')
+              || ((user as any)?.created_at ? formatDisplayDate((user as any).created_at) : '');
+            const certEndDate = cert.end_date
+              || ((user as any)?.end_date ? formatDisplayDate((user as any).end_date) : '');
 
             return (
               <div

@@ -10,6 +10,13 @@ import {
   Sparkles, BookOpen, Check, Layers, Copy, CheckCheck, Mail
 } from 'lucide-react';
 import { DragDropUploader } from '../../../components/shared/DragDropUploader';
+import { CourseAccessDurationPicker } from '../../../components/shared/CourseAccessDurationPicker';
+import {
+  addDaysToDateInput,
+  diffDaysBetweenInputs,
+  formatDisplayDate,
+  getTodayDateInput,
+} from '../../../utils/dateTimeUtils';
 import { downloadFileDirectly } from '../../../utils/downloadHelper';
 import { cleanDisplayName } from '../../../utils/stringUtils';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -97,6 +104,8 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
   const [certCode, setCertCode] = useState('');
   const [uploadingCert, setUploadingCert] = useState(false);
   const [duration, setDuration] = useState('365');
+  const [startDate, setStartDate] = useState(() => getTodayDateInput());
+  const [endDate, setEndDate] = useState(() => addDaysToDateInput(getTodayDateInput(), 365));
   const [assignedStaffId, setAssignedStaffId] = useState<string>('');
   const [assignedLiveStaffId, setAssignedLiveStaffId] = useState<string>('');
   const [studentType, setStudentType] = useState<string>('COURSE');
@@ -108,6 +117,7 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
   const [showRenewModal, setShowRenewModal] = useState(false);
   const [renewStudent, setRenewStudent] = useState<Student | null>(null);
   const [renewDays, setRenewDays] = useState('365');
+  const [renewEndDate, setRenewEndDate] = useState(() => addDaysToDateInput(getTodayDateInput(), 365));
 
   const generateRandomPassword = () => {
     const generated = 'hades' + Math.floor(1000 + Math.random() * 9000);
@@ -235,6 +245,8 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
       password?: string; 
       studentType: string; 
       duration: string; 
+      startDate?: string;
+      endDate?: string;
       assignedStaffId: string; 
       assignedLiveStaffId: string; 
       courses: number[];
@@ -261,6 +273,8 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
         last_name: payload.lastName.trim(),
         password: payload.password && payload.password.trim() ? payload.password.trim() : undefined,
         course_duration: payload.duration,
+        start_date: payload.startDate || undefined,
+        end_date: payload.endDate || undefined,
         student_type: activeStudentType,
         live_mode: liveMode,
         assigned_staff: payload.assignedStaffId ? Number(payload.assignedStaffId) : null,
@@ -289,20 +303,22 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
       const previousStudents = queryClient.getQueryData<Student[]>(['students-list', liveMode]);
       
       const days = parseInt(payload.duration, 10) || 365;
-      const todayStr = new Date().toISOString().split('T')[0];
-      const newEndDate = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+      const todayStr = getTodayDateInput();
+      const effStart = payload.startDate || todayStr;
+      const effEnd = payload.endDate || addDaysToDateInput(effStart, days);
+      const daysLeft = Math.max(0, diffDaysBetweenInputs(todayStr, effEnd));
 
       const newStudentOpt: Student = {
         id: -Date.now(),
         email: payload.email.trim(),
         first_name: payload.firstName.trim(),
         last_name: payload.lastName.trim(),
-        course_duration: String(days),
-        start_date: todayStr,
-        end_date: newEndDate,
-        days_remaining: days,
-        is_expired: false,
-        is_active: true,
+        course_duration: String(diffDaysBetweenInputs(effStart, effEnd) || days),
+        start_date: effStart,
+        end_date: effEnd,
+        days_remaining: daysLeft,
+        is_expired: effEnd < todayStr,
+        is_active: effEnd >= todayStr,
         student_type: payload.studentType || (liveMode ? 'LIVE_CLASS' : 'COURSE'),
         assigned_staff: payload.assignedStaffId ? Number(payload.assignedStaffId) : null,
         assigned_staff_name: staffMentors.find(m => m.id === Number(payload.assignedStaffId))?.name || null,
@@ -355,6 +371,8 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
       firstName: string; 
       lastName: string; 
       duration: string; 
+      startDate?: string;
+      endDate?: string;
       studentType: string; 
       assignedStaffId: string; 
       assignedLiveStaffId: string; 
@@ -369,6 +387,8 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
         first_name: payload.firstName,
         last_name: payload.lastName,
         course_duration: payload.duration,
+        start_date: payload.startDate || undefined,
+        end_date: payload.endDate || undefined,
         student_type: payload.studentType,
         assigned_staff: payload.assignedStaffId ? Number(payload.assignedStaffId) : null,
         assigned_live_staff: payload.assignedLiveStaffId ? Number(payload.assignedLiveStaffId) : null,
@@ -401,20 +421,23 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
       const currentItem = previousStudents?.find(s => s.id === payload.id);
       
       const days = parseInt(payload.duration, 10) || 365;
-      const todayStr = new Date().toISOString().split('T')[0];
-      const newEndDate = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+      const todayStr = getTodayDateInput();
+      const effStart = payload.startDate || currentItem?.start_date || todayStr;
+      const effEnd = payload.endDate || addDaysToDateInput(effStart, days);
+      const isExp = effEnd < todayStr;
+      const daysLeft = isExp ? 0 : diffDaysBetweenInputs(todayStr, effEnd);
 
       const updatedStudent: Student = {
         id: payload.id,
         email: payload.email,
         first_name: payload.firstName,
         last_name: payload.lastName,
-        course_duration: String(days),
-        start_date: currentItem?.start_date || todayStr,
-        end_date: newEndDate,
-        days_remaining: days,
-        is_expired: false,
-        is_active: true,
+        course_duration: String(diffDaysBetweenInputs(effStart, effEnd) || days),
+        start_date: effStart,
+        end_date: effEnd,
+        days_remaining: daysLeft,
+        is_expired: isExp,
+        is_active: !isExp,
         student_type: payload.studentType,
         assigned_staff: payload.assignedStaffId ? Number(payload.assignedStaffId) : null,
         assigned_staff_name: staffMentors.find(m => m.id === Number(payload.assignedStaffId))?.name || null,
@@ -578,29 +601,31 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
   });
 
   const renewStudentMutation = useMutation({
-    mutationFn: async ({ studentId, days }: { studentId: number; days: string | number }) => {
+    mutationFn: async ({ studentId, days, endDateOverride }: { studentId: number; days: string | number; endDateOverride?: string }) => {
       const res = await api.post(`students/${studentId}/extend/`, {
-        course_duration: String(days)
+        course_duration: String(days),
+        end_date: endDateOverride || undefined,
       });
       return res.data;
     },
-    onMutate: async ({ studentId, days }) => {
+    onMutate: async ({ studentId, days, endDateOverride }) => {
       await queryClient.cancelQueries({ queryKey: ['students-list', liveMode] });
       const previousStudents = queryClient.getQueryData<Student[]>(['students-list', liveMode]);
       const daysNum = Number(days) || 30;
-      const today = new Date();
-      const newEndDate = new Date(today.getTime() + daysNum * 86400000).toISOString().split('T')[0];
+      const todayStr = getTodayDateInput();
+      const newEndDate = endDateOverride || addDaysToDateInput(todayStr, daysNum);
+      const daysLeft = Math.max(0, diffDaysBetweenInputs(todayStr, newEndDate));
 
       if (previousStudents) {
         queryClient.setQueryData<Student[]>(
           ['students-list', liveMode],
           previousStudents.map(s => s.id === studentId ? {
             ...s,
-            is_active: true,
-            is_expired: false,
+            is_active: newEndDate >= todayStr,
+            is_expired: newEndDate < todayStr,
             end_date: newEndDate,
-            days_remaining: daysNum,
-            course_duration: String(daysNum),
+            days_remaining: daysLeft,
+            course_duration: String(diffDaysBetweenInputs(s.start_date, newEndDate) || daysNum),
           } : s)
         );
       }
@@ -642,8 +667,11 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
   });
 
   const openRenew = (s: Student) => {
+    const todayStr = getTodayDateInput();
+    const baseStart = !s.end_date || s.end_date < todayStr ? todayStr : s.end_date;
     setRenewStudent(s);
     setRenewDays('365');
+    setRenewEndDate(addDaysToDateInput(baseStart, 365));
     setShowRenewModal(true);
   };
 
@@ -668,7 +696,14 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
     setEmail(s.email);
     setFirstName(s.first_name);
     setLastName(s.last_name);
-    setDuration(String(s.course_duration || s.days_remaining || '365'));
+    const todayStr = getTodayDateInput();
+    const initStart = s.start_date || todayStr;
+    const initDays = String(s.course_duration || s.days_remaining || '365');
+    const initEnd = s.end_date || addDaysToDateInput(initStart, parseInt(initDays, 10) || 365);
+    const syncedDays = diffDaysBetweenInputs(initStart, initEnd);
+    setStartDate(initStart);
+    setEndDate(initEnd);
+    setDuration(syncedDays > 0 ? String(syncedDays) : initDays);
     setStudentType(s.student_type);
     setAssignedStaffId(s.assigned_staff ? String(s.assigned_staff) : '');
     setAssignedLiveStaffId(s.assigned_live_staff ? String(s.assigned_live_staff) : '');
@@ -717,7 +752,10 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
     setPassword('');
     setShowPassword(false);
     setNewPassword('');
+    const todayStr = getTodayDateInput();
     setDuration('365');
+    setStartDate(todayStr);
+    setEndDate(addDaysToDateInput(todayStr, 365));
     setStudentType(liveMode ? 'LIVE_CLASS' : 'COURSE');
     setAssignedStaffId('');
     setAssignedLiveStaffId('');
@@ -770,6 +808,8 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
       password: finalPassword,
       studentType: liveMode ? 'LIVE_CLASS' : 'COURSE',
       duration,
+      startDate,
+      endDate,
       assignedStaffId,
       assignedLiveStaffId,
       courses: selectedCourses,
@@ -962,9 +1002,10 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
                     )}
                     <td className="py-3.5 px-4">
                       <div className="font-mono font-bold text-xs">{s.course_duration} Days</div>
-                      {s.end_date && (
+                      {(s.start_date || s.end_date) && (
                         <div className={`text-[10px] font-mono mt-0.5 ${isExpired ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
-                          {isExpired ? `Expired: ${s.end_date}` : `Ends: ${s.end_date}`}
+                          {s.start_date ? formatDisplayDate(s.start_date) : 'Joined'} →{' '}
+                          {s.end_date ? formatDisplayDate(s.end_date) : 'Open'}
                         </div>
                       )}
                     </td>
@@ -1235,36 +1276,17 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
                     </div>
                   </div>
 
-                  {/* Duration Limit with Quick Presets */}
+                  {/* Date-wise Course/Live Access Duration */}
                   <div className="pt-2">
-                    <label className="block text-[11px] font-bold text-muted-foreground uppercase mb-1.5">{liveMode ? 'Live Access Duration' : 'Course Access Duration'}</label>
-                    <div className="grid grid-cols-5 gap-2 mb-2">
-                      {DURATION_PRESETS.map((p) => (
-                        <button
-                          key={p.val}
-                          type="button"
-                          onClick={() => setDuration(p.val)}
-                          className={`py-2 px-1 text-center text-xs font-bold rounded-xl border transition-all cursor-pointer ${
-                            duration === p.val
-                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                              : 'bg-muted/30 border-border hover:bg-muted text-foreground'
-                          }`}
-                        >
-                          {p.label}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        min="1"
-                        value={duration}
-                        onChange={(e) => setDuration(e.target.value)}
-                        placeholder="Or enter custom duration in days..."
-                        className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl text-xs font-mono font-bold outline-none focus:border-primary/50"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-semibold">Days</span>
-                    </div>
+                    <CourseAccessDurationPicker
+                      label={liveMode ? 'Live Access Duration' : 'Course Access Duration'}
+                      startDate={startDate}
+                      endDate={endDate}
+                      duration={duration}
+                      onStartDateChange={setStartDate}
+                      onEndDateChange={setEndDate}
+                      onDurationChange={setDuration}
+                    />
                   </div>
 
                   {/* Live Mentor Assignment - Live Mode */}
@@ -1539,6 +1561,8 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
                   firstName: firstName.trim(),
                   lastName: lastName.trim(),
                   duration,
+                  startDate,
+                  endDate,
                   studentType,
                   assignedStaffId,
                   assignedLiveStaffId,
@@ -1585,36 +1609,16 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
                   />
                 </div>
 
-                {/* Duration Limit with Quick Presets */}
-                <div>
-                  <label className="block text-[11px] font-bold text-muted-foreground uppercase mb-1.5">{liveMode ? 'Live Access Duration' : 'Course Access Duration'}</label>
-                  <div className="grid grid-cols-5 gap-2 mb-2">
-                    {DURATION_PRESETS.map((p) => (
-                      <button
-                        key={p.val}
-                        type="button"
-                        onClick={() => setDuration(p.val)}
-                        className={`py-2 px-1 text-center text-xs font-bold rounded-xl border transition-all cursor-pointer ${
-                          duration === p.val
-                            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                            : 'bg-muted/30 border-border hover:bg-muted text-foreground'
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      min="1"
-                      value={duration}
-                      onChange={(e) => setDuration(e.target.value)}
-                      className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl text-xs font-mono font-bold outline-none focus:border-primary/50"
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-semibold">Days</span>
-                  </div>
-                </div>
+                {/* Date-wise Course/Live Access Duration */}
+                <CourseAccessDurationPicker
+                  label={liveMode ? 'Live Access Duration' : 'Course Access Duration'}
+                  startDate={startDate}
+                  endDate={endDate}
+                  duration={duration}
+                  onStartDateChange={setStartDate}
+                  onEndDateChange={setEndDate}
+                  onDurationChange={setDuration}
+                />
 
                 {/* Live Mentor Assignment - Live Mode */}
                 {liveMode && (
@@ -1816,7 +1820,7 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
               </div>
 
               <div>
-                <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">Select Extension Duration</label>
+                <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">Select Extension Duration or End Date</label>
                 <div className="grid grid-cols-4 gap-2 mb-2">
                   {[
                     { label: '30 Days', val: '30' },
@@ -1827,23 +1831,61 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
                     <button
                       key={opt.val}
                       type="button"
-                      onClick={() => setRenewDays(opt.val)}
+                      onClick={() => {
+                        const todayStr = getTodayDateInput();
+                        const base = !renewStudent.end_date || renewStudent.end_date < todayStr ? todayStr : renewStudent.end_date;
+                        setRenewDays(opt.val);
+                        setRenewEndDate(addDaysToDateInput(base, Number(opt.val)));
+                      }}
                       className={`py-2 text-xs font-bold rounded-xl border transition-all cursor-pointer ${renewDays === opt.val ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted/40 hover:bg-muted border-border'}`}
                     >
                       {opt.label}
                     </button>
                   ))}
                 </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min="1"
-                    value={renewDays}
-                    onChange={(e) => setRenewDays(e.target.value)}
-                    placeholder="Or enter custom days..."
-                    className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none text-xs font-mono font-bold"
-                  />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-semibold">Days</span>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">New End Date</label>
+                    <input
+                      type="date"
+                      value={renewEndDate}
+                      min={getTodayDateInput()}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setRenewEndDate(val);
+                        if (val) {
+                          const todayStr = getTodayDateInput();
+                          const base = !renewStudent.end_date || renewStudent.end_date < todayStr ? todayStr : renewStudent.end_date;
+                          const diff = diffDaysBetweenInputs(base, val);
+                          setRenewDays(String(Math.max(1, diff)));
+                        }
+                      }}
+                      className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none text-xs font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-muted-foreground uppercase mb-1 font-bold">Extension Days</label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="1"
+                        value={renewDays}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setRenewDays(val);
+                          const daysNum = parseInt(val, 10);
+                          if (!isNaN(daysNum) && daysNum > 0) {
+                            const todayStr = getTodayDateInput();
+                            const base = !renewStudent.end_date || renewStudent.end_date < todayStr ? todayStr : renewStudent.end_date;
+                            setRenewEndDate(addDaysToDateInput(base, daysNum));
+                          }
+                        }}
+                        placeholder="Days..."
+                        className="w-full h-10 px-3 bg-muted/40 border border-border rounded-xl outline-none text-xs font-mono font-bold"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-semibold">Days</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1857,8 +1899,8 @@ export const StudentManagementTab: React.FC<StudentManagementTabProps> = ({ type
                 </button>
                 <button
                   type="button"
-                  disabled={renewStudentMutation.isPending || !renewDays || Number(renewDays) <= 0}
-                  onClick={() => renewStudentMutation.mutate({ studentId: renewStudent.id, days: renewDays })}
+                  disabled={renewStudentMutation.isPending || !renewEndDate || renewEndDate < getTodayDateInput()}
+                  onClick={() => renewStudentMutation.mutate({ studentId: renewStudent.id, days: renewDays, endDateOverride: renewEndDate })}
                   className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 disabled:opacity-50 cursor-pointer"
                 >
                   {renewStudentMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <RotateCw size={13} />}

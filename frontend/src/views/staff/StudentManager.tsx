@@ -8,7 +8,13 @@ import {
 } from 'lucide-react';
 import { downloadFileDirectly } from '../../utils/downloadHelper';
 import { motion, AnimatePresence } from 'framer-motion';
-import { formatDisplayDate, formatDisplayDateTime } from '../../utils/dateTimeUtils';
+import {
+  addDaysToDateInput,
+  formatDisplayDate,
+  formatDisplayDateTime,
+  getTodayDateInput,
+} from '../../utils/dateTimeUtils';
+import { CourseAccessDurationPicker } from '../../components/shared/CourseAccessDurationPicker';
 
 interface Student {
   courses: any;
@@ -55,8 +61,8 @@ const StudentManager: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [profilePhoto, setProfilePhoto] = useState('');
   const [courseDuration, setCourseDuration] = useState('90');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [startDate, setStartDate] = useState(() => getTodayDateInput());
+  const [endDate, setEndDate] = useState(() => addDaysToDateInput(getTodayDateInput(), 90));
   const [notes, setNotes] = useState('');
   const [selectedCatIds, setSelectedCatIds] = useState<number[]>([]);
   const [password, setPassword] = useState('');
@@ -112,9 +118,10 @@ const StudentManager: React.FC = () => {
     setFirstName('');
     setLastName('');
     setProfilePhoto('');
+    const todayStr = getTodayDateInput();
     setCourseDuration('90');
-    setStartDate(new Date().toISOString().split('T')[0]);
-    setEndDate('');
+    setStartDate(todayStr);
+    setEndDate(addDaysToDateInput(todayStr, 90));
     setNotes('');
     setSelectedCatIds([]);
     setPassword('');
@@ -156,7 +163,7 @@ const StudentManager: React.FC = () => {
         profile_photo: profilePhoto,
         course_duration: courseDuration,
         start_date: startDate || undefined,
-        end_date: courseDuration === 'CUSTOM' ? endDate : undefined,
+        end_date: endDate || undefined,
         notes,
         courses: selectedCatIds,
         categories: selectedCatIds,
@@ -213,8 +220,8 @@ const StudentManager: React.FC = () => {
         is_active: selectedStudent.is_active,
         profile_photo: profilePhoto,
         course_duration: courseDuration,
-        start_date: startDate,
-        end_date: courseDuration === 'CUSTOM' ? endDate : undefined,
+        start_date: startDate || undefined,
+        end_date: endDate || undefined,
         notes,
         courses: selectedCatIds,
         categories: selectedCatIds,
@@ -302,9 +309,13 @@ const StudentManager: React.FC = () => {
     setLastName(currentStudent.last_name);
     setPhone(currentStudent.phone || '');
     setProfilePhoto(currentStudent.profile_photo || '');
-    setCourseDuration(currentStudent.course_duration);
-    setStartDate(currentStudent.start_date || '');
-    setEndDate(currentStudent.end_date || '');
+    const todayStr = getTodayDateInput();
+    const initStart = currentStudent.start_date || todayStr;
+    const initDays = String(currentStudent.course_duration || '90');
+    const initEnd = currentStudent.end_date || addDaysToDateInput(initStart, parseInt(initDays, 10) || 90);
+    setCourseDuration(initDays);
+    setStartDate(initStart);
+    setEndDate(initEnd);
     setNotes(currentStudent.notes || '');
     setSelectedCatIds(currentStudent.courses || (currentStudent as any).categories || []);
     setShowEditModal(true);
@@ -620,42 +631,18 @@ const StudentManager: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Duration Config */}
-                <div className="grid gap-4 sm:grid-cols-3 border-t border-border pt-4">
-                  <div>
-                    <label className="block font-semibold text-muted-foreground mb-1">Access Duration</label>
-                    <select
-                      value={courseDuration}
-                      onChange={(e) => setCourseDuration(e.target.value)}
-                      className="w-full h-10 px-2 bg-muted/50 border border-border rounded-xl outline-none focus:border-primary/40 focus:bg-background transition-all"
-                    >
-                      <option value="30">30 Days</option>
-                      <option value="60">60 Days</option>
-                      <option value="90">90 Days</option>
-                      <option value="180">180 Days</option>
-                      <option value="365">365 Days</option>
-                      <option value="CUSTOM">Custom Dates</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-muted-foreground mb-1">Start Date</label>
-                    <input 
-                      type="date" 
-                      value={startDate} 
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full h-10 px-3 bg-muted/50 border border-border rounded-xl outline-none focus:border-primary/40 focus:bg-background transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-muted-foreground mb-1">End Date {courseDuration !== 'CUSTOM' && '(Auto Calculated)'}</label>
-                    <input 
-                      type="date" 
-                      value={endDate} 
-                      onChange={(e) => setEndDate(e.target.value)}
-                      disabled={courseDuration !== 'CUSTOM'}
-                      className="w-full h-10 px-3 bg-muted border border-border rounded-xl outline-none text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted/30"
-                    />
-                  </div>
+                {/* Date-wise Access Duration */}
+                <div className="border-t border-border pt-4">
+                  <CourseAccessDurationPicker
+                    label="Course Access Duration"
+                    startDate={startDate}
+                    endDate={endDate}
+                    duration={courseDuration}
+                    onStartDateChange={setStartDate}
+                    onEndDateChange={setEndDate}
+                    onDurationChange={setCourseDuration}
+                    compact
+                  />
                 </div>
 
                 {/* Category selectors */}
@@ -855,42 +842,18 @@ const StudentManager: React.FC = () => {
                   />
                 </div>
 
-                {/* Duration Config */}
-                <div className="grid gap-4 sm:grid-cols-3 border-t border-border pt-4">
-                  <div>
-                    <label className="block font-semibold text-muted-foreground mb-1">Access Duration</label>
-                    <select
-                      value={courseDuration}
-                      onChange={(e) => setCourseDuration(e.target.value)}
-                      className="w-full h-10 px-2 bg-muted/50 border border-border rounded-xl outline-none focus:border-primary/40 focus:bg-background transition-all"
-                    >
-                      <option value="30">30 Days</option>
-                      <option value="60">60 Days</option>
-                      <option value="90">90 Days</option>
-                      <option value="180">180 Days</option>
-                      <option value="365">365 Days</option>
-                      <option value="CUSTOM">Custom Dates</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-muted-foreground mb-1">Start Date</label>
-                    <input 
-                      type="date" 
-                      value={startDate} 
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full h-10 px-3 bg-muted/50 border border-border rounded-xl outline-none focus:border-primary/40"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-muted-foreground mb-1">End Date {courseDuration !== 'CUSTOM' && '(Auto Calculated)'}</label>
-                    <input 
-                      type="date" 
-                      value={endDate} 
-                      onChange={(e) => setEndDate(e.target.value)}
-                      disabled={courseDuration !== 'CUSTOM'}
-                      className="w-full h-10 px-3 bg-muted border border-border rounded-xl outline-none text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted/30"
-                    />
-                  </div>
+                {/* Date-wise Access Duration */}
+                <div className="border-t border-border pt-4">
+                  <CourseAccessDurationPicker
+                    label="Course Access Duration"
+                    startDate={startDate}
+                    endDate={endDate}
+                    duration={courseDuration}
+                    onStartDateChange={setStartDate}
+                    onEndDateChange={setEndDate}
+                    onDurationChange={setCourseDuration}
+                    compact
+                  />
                 </div>
 
                 {/* Category selectors */}

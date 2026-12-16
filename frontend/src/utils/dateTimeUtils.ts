@@ -100,3 +100,32 @@ export const formatDisplayDateTime = (dateStr?: string | Date | number | null): 
 
   return `${datePart}, ${timePart}`;
 };
+
+/**
+ * Returns today's date as YYYY-MM-DD (UTC date-only, matching backend date strings).
+ */
+export const getTodayDateInput = (): string => {
+  return new Date().toISOString().split('T')[0];
+};
+
+/**
+ * Adds a number of days to a YYYY-MM-DD string and returns YYYY-MM-DD.
+ */
+export const addDaysToDateInput = (startDateStr: string, days: number): string => {
+  const clean = (startDateStr || getTodayDateInput()).slice(0, 10);
+  const base = new Date(`${clean}T00:00:00.000Z`);
+  const valid = isNaN(base.getTime()) ? new Date() : base;
+  const safeDays = Number.isFinite(days) && days > 0 ? days : 1;
+  return new Date(valid.getTime() + safeDays * 86400000).toISOString().split('T')[0];
+};
+
+/**
+ * Calculates whole-day difference between two YYYY-MM-DD strings (minimum 1).
+ */
+export const diffDaysBetweenInputs = (startDateStr?: string | null, endDateStr?: string | null): number => {
+  if (!startDateStr || !endDateStr) return 0;
+  const start = new Date(`${String(startDateStr).slice(0, 10)}T00:00:00.000Z`);
+  const end = new Date(`${String(endDateStr).slice(0, 10)}T00:00:00.000Z`);
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) return 0;
+  return Math.max(0, Math.round((end.getTime() - start.getTime()) / 86400000));
+};

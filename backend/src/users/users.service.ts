@@ -121,11 +121,21 @@ export class UsersService {
         .map((sc) => sc.course?.title)
         .filter(Boolean);
 
+      const startDateStr = profile?.enrollment_date || '';
+      const endDateStr = profile?.expiration_date || '';
+      const daysRemaining = endDateStr
+        ? Math.max(0, Math.ceil((new Date(`${String(endDateStr).slice(0, 10)}T00:00:00.000Z`).getTime() - new Date(`${todayStr}T00:00:00.000Z`).getTime()) / 86400000))
+        : 0;
+      const totalDays = (startDateStr && endDateStr)
+        ? Math.max(1, Math.round((new Date(`${String(endDateStr).slice(0, 10)}T00:00:00.000Z`).getTime() - new Date(`${String(startDateStr).slice(0, 10)}T00:00:00.000Z`).getTime()) / 86400000))
+        : (daysRemaining || 365);
+
       profileData.phone = user.phone_number || '';
       profileData.profile_photo = '';
-      profileData.course_duration = 365;
-      profileData.start_date = profile?.enrollment_date || '';
-      profileData.end_date = profile?.expiration_date || '';
+      profileData.course_duration = totalDays;
+      profileData.start_date = startDateStr;
+      profileData.end_date = endDateStr;
+      profileData.days_remaining = daysRemaining;
       profileData.notes = profile?.flag_reason || '';
       profileData.categories = categories;
       profileData.student_type = profile?.student_type || 'COURSE';

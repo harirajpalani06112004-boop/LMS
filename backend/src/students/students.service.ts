@@ -61,6 +61,24 @@ export class StudentsService {
     @Optional() private pdfService?: PdfService,
   ) {}
 
+  private todayDateStr(): string {
+    return new Date().toISOString().split('T')[0];
+  }
+
+  private addDaysToDateStr(startDateStr: string, days: number): string {
+    const base = new Date(`${startDateStr.slice(0, 10)}T00:00:00.000Z`);
+    const validBase = isNaN(base.getTime()) ? new Date() : base;
+    return new Date(validBase.getTime() + days * 86400000).toISOString().split('T')[0];
+  }
+
+  private diffDaysBetween(startStr?: string | null, endStr?: string | null): number | null {
+    if (!startStr || !endStr) return null;
+    const start = new Date(`${String(startStr).slice(0, 10)}T00:00:00.000Z`);
+    const end = new Date(`${String(endStr).slice(0, 10)}T00:00:00.000Z`);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
+    return Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000));
+  }
+
   async list(user: User, query: any) {
     const qb = this.userRepo
       .createQueryBuilder('u')
@@ -171,8 +189,9 @@ export class StudentsService {
       const todayAttendance = logs.find((l) => l.date === targetDate);
       const isExpired = prof?.expiration_date ? (prof.expiration_date < targetDate) : false;
       const daysRemaining = prof?.expiration_date
-        ? Math.max(0, Math.ceil((new Date(prof.expiration_date).getTime() - new Date(targetDate).getTime()) / 86400000))
+        ? Math.max(0, Math.ceil((new Date(`${prof.expiration_date.slice(0, 10)}T00:00:00.000Z`).getTime() - new Date(`${targetDate.slice(0, 10)}T00:00:00.000Z`).getTime()) / 86400000))
         : 0;
+      const totalAssignedDays = this.diffDaysBetween(prof?.enrollment_date, prof?.expiration_date);
 
       let studentCategories = prof?.enrolled_categories;
       if (typeof studentCategories === 'string') {
@@ -203,7 +222,7 @@ export class StudentsService {
         date_joined: s.created_at,
         phone: s.phone_number || '',
         profile_photo: '',
-        course_duration: daysRemaining || 365,
+        course_duration: totalAssignedDays ?? (daysRemaining || 365),
         start_date: prof?.enrollment_date || '',
         end_date: prof?.expiration_date || '',
         notes: prof?.flag_reason || '',
@@ -255,14 +274,13 @@ export class StudentsService {
       where: { student_id: student.id },
     });
 
-    const targetDate = new Date().toISOString().split('T')[0];
+    const targetDate = this.todayDateStr();
     const isExpired = prof?.expiration_date ? (prof.expiration_date < targetDate) : false;
     const daysRemaining = prof?.expiration_date
-      ? Math.max(0, Math.ceil((new Date(prof.expiration_date).getTime() - new Date(targetDate).getTime()) / 86400000))
+      ? Math.max(0, Math.ceil((new Date(`${prof.expiration_date.slice(0, 10)}T00:00:00.000Z`).getTime() - new Date(`${targetDate.slice(0, 10)}T00:00:00.000Z`).getTime()) / 86400000))
       : 0;
-    const courseDuration = daysRemaining || (prof?.expiration_date && prof?.enrollment_date
-      ? Math.max(1, Math.round((new Date(prof.expiration_date).getTime() - new Date(prof.enrollment_date).getTime()) / 86400000))
-      : 365);
+    const courseDuration =
+      this.diffDaysBetween(prof?.enrollment_date, prof?.expiration_date) ?? (daysRemaining || 365);
 
     let studentCategories = prof?.enrolled_categories;
     if (typeof studentCategories === 'string') {
@@ -356,11 +374,20 @@ export class StudentsService {
       await this.userRepo.save(user);
     }
 
-    const startDate = dto.start_date || new Date().toISOString().split('T')[0];
-    let endDate = dto.end_date;
+    const todayStr = this.todayDateStr();
+    const startDate = dto.start_date && String(dto.start_date).trim()
+      ? String(dto.start_date).trim()
+      : todayStr;
+    let endDate = dto.end_date && String(dto.end_date).trim()
+      ? String(dto.end_date).trim()
+      : '';
     if (!endDate) {
       const days = parseInt(dto.course_duration || '90', 10) || 90;
-      endDate = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+      endDate = this.addDaysToDateStr(startDate, days);
+    }
+    if (endDate < todayStr && dto.is_active === undefined) {
+      user.is_active = false;
+      await this.userRepo.save(user);
     }
 
     const studentType = dto.student_type || dto.studentType || (dto.live_mode ? 'LIVE_CLASS' : 'COURSE');
@@ -409,7 +436,7 @@ export class StudentsService {
     }
 
     // Send Dynamic Welcome Email asynchronously so slow/blocked SMTP never stalls student creation
-    const durationVal = dto.course_duration || '365';
+    const durationVal = String(this.diffDaysBetween(startDate, endDate) ?? (parseInt(dto.course_duration || '365', 10) || 365));
     setImmediate(() => {
       this.sendWelcomeEmail(user, profile, rawPassword, durationVal).catch(() => {});
     });
@@ -453,23 +480,32 @@ export class StudentsService {
       profile = this.profileRepo.create({ user_id: student.id });
     }
 
-    // Process duration limit / course_duration
-    if (dto.course_duration !== undefined || dto.duration !== undefined) {
+    const todayStr = this.todayDateStr();
+    if (dto.start_date !== undefined && String(dto.start_date).trim()) {
+      profile.enrollment_date = String(dto.start_date).trim();
+    }
+
+    if (dto.end_date !== undefined && String(dto.end_date).trim()) {
+      // Explicit date-wise end_date takes priority
+      profile.expiration_date = String(dto.end_date).trim();
+      if (!profile.enrollment_date) {
+        profile.enrollment_date = todayStr;
+      }
+    } else if (dto.course_duration !== undefined || dto.duration !== undefined) {
+      // Fallback for days-only updates without explicit end_date
       const days = parseInt(dto.course_duration || dto.duration, 10);
       if (!isNaN(days) && days > 0) {
-        const todayStr = new Date().toISOString().split('T')[0];
-        profile.expiration_date = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
         if (!profile.enrollment_date) {
           profile.enrollment_date = todayStr;
         }
-        if (profile.expiration_date >= todayStr) {
-          student.is_active = true;
-        }
+        const baseStart = dto.start_date ? profile.enrollment_date : todayStr;
+        profile.expiration_date = this.addDaysToDateStr(baseStart, days);
       }
     }
 
-    if (dto.start_date !== undefined) profile.enrollment_date = dto.start_date;
-    if (dto.end_date !== undefined) profile.expiration_date = dto.end_date;
+    if (profile.expiration_date && dto.is_active === undefined) {
+      student.is_active = profile.expiration_date >= todayStr;
+    }
     if (dto.notes !== undefined) profile.flag_reason = dto.notes;
     if (dto.student_type !== undefined) profile.student_type = dto.student_type;
     const mentorChanged = dto.assigned_staff !== undefined || dto.assigned_live_staff !== undefined;
@@ -683,21 +719,26 @@ export class StudentsService {
     }
 
     const duration = dto.course_duration;
-    let newEndDate = dto.end_date;
+    if (dto.start_date && String(dto.start_date).trim()) {
+      profile.enrollment_date = String(dto.start_date).trim();
+    } else if (!profile.enrollment_date) {
+      profile.enrollment_date = this.todayDateStr();
+    }
+    let newEndDate = dto.end_date && String(dto.end_date).trim() ? String(dto.end_date).trim() : '';
 
     if (!newEndDate) {
       const days = parseInt(duration || '30', 10) || 30;
-      const today = new Date();
+      const todayStr = this.todayDateStr();
       // If expired or missing, renew from today. Otherwise extend from current expiration date
-      const isAlreadyExpired = !profile.expiration_date || new Date(profile.expiration_date) < today;
-      const baseDate = isAlreadyExpired ? today : new Date(profile.expiration_date);
-      newEndDate = new Date(baseDate.getTime() + days * 86400000).toISOString().split('T')[0];
+      const isAlreadyExpired = !profile.expiration_date || profile.expiration_date < todayStr;
+      const baseDateStr = isAlreadyExpired ? todayStr : profile.expiration_date;
+      newEndDate = this.addDaysToDateStr(baseDateStr, days);
     }
 
     profile.expiration_date = newEndDate;
     await this.profileRepo.save(profile);
 
-    student.is_active = true;
+    student.is_active = newEndDate >= this.todayDateStr();
     await this.userRepo.save(student);
 
     await this.auditLogRepo.save({
@@ -706,16 +747,19 @@ export class StudentsService {
       ip_address: ip,
     });
 
-    const daysRemaining = Math.max(0, Math.ceil((new Date(newEndDate).getTime() - Date.now()) / 86400000));
+    const todayStr = this.todayDateStr();
+    const daysRemaining = Math.max(0, Math.ceil((new Date(`${newEndDate.slice(0, 10)}T00:00:00.000Z`).getTime() - new Date(`${todayStr}T00:00:00.000Z`).getTime()) / 86400000));
+    const totalDays = this.diffDaysBetween(profile.enrollment_date, newEndDate) ?? (daysRemaining || 365);
 
     return {
       message: 'Student course duration renewed successfully',
-      is_active: true,
+      is_active: student.is_active,
+      start_date: profile.enrollment_date,
       end_date: newEndDate,
       student_id: student.id,
-      course_duration: daysRemaining || 365,
+      course_duration: totalDays,
       days_remaining: daysRemaining,
-      is_expired: false,
+      is_expired: !student.is_active,
     };
   }
 
@@ -782,7 +826,7 @@ export class StudentsService {
       email: student.email,
       first_name: student.first_name,
       last_name: student.last_name,
-      course_duration: 365,
+      course_duration: this.diffDaysBetween(profile?.enrollment_date, profile?.expiration_date) ?? 365,
       start_date: profile?.enrollment_date,
       end_date: profile?.expiration_date,
       lessons_completed: lessonsCompleted,
@@ -864,13 +908,14 @@ export class StudentsService {
     const rows = ['email,first_name,last_name,phone,course_duration,start_date,end_date,status'];
     for (const s of students) {
       const p = s.student_profile;
+      const durationDays = this.diffDaysBetween(p?.enrollment_date, p?.expiration_date) ?? 365;
       rows.push(
         [
           s.email,
           s.first_name,
           s.last_name,
           s.phone_number || '',
-          365,
+          durationDays,
           p?.enrollment_date || '',
           p?.expiration_date || '',
           s.is_active ? 'Active' : 'Inactive',
@@ -898,6 +943,7 @@ Here are your login credentials:
 • Email: {{email}}
 • Password: {{password}}
 • Login URL: {{login_url}}
+• Access Validity: {{start_date}} to {{end_date}} ({{duration}} Days)
 
 Please log in and update your temporary password in Profile Settings. Once signed in, you can access your enrolled courses, watch video lessons, and complete assignments at your own pace.
 
@@ -915,6 +961,7 @@ Here are your login credentials:
 • Email: {{email}}
 • Password: {{password}}
 • Student Portal: {{login_url}}
+• Access Validity: {{start_date}} to {{end_date}} ({{duration}} Days)
 
 Please sign in and change your temporary password in Profile Settings. You can check your Live Class schedule to see upcoming interactive sessions with your assigned mentor.
 
@@ -933,8 +980,10 @@ Hadescore Team`;
       const loginUrl = `${baseUrl}/login`;
       const pass = rawPassword || 'hadescore123';
       const roleStr = isLive ? 'Live Student' : 'Course Student';
-      const dur = String(duration || '365');
+      const startDate = profile?.enrollment_date || this.todayDateStr();
       const endDate = profile?.expiration_date || '';
+      const computedDays = this.diffDaysBetween(startDate, endDate);
+      const dur = String(computedDays ?? duration ?? '365');
 
       const finalSubject = rawSubject
         .replace(/\{\{\s*full_name\s*\}\}/gi, fullName)
@@ -950,7 +999,8 @@ Hadescore Team`;
         .replace(/\{\{\s*password\s*\}\}/gi, pass)
         .replace(/\{\{\s*login_url\s*\}\}/gi, loginUrl)
         .replace(/\{\{\s*duration\s*\}\}/gi, dur)
-        .replace(/\{\{\s*end_date\s*\}\}/gi, endDate);
+        .replace(/\{\{\s*start_date\s*\}\}/gi, startDate)
+        .replace(/\{\{\s*end_date\s*\}\}/gi, endDate || 'Active');
 
       const finalHtml = this.emailService.formatEmailHtml(finalSubject, finalBody);
       const sent = await this.emailService.sendEmail(user.email, finalSubject, finalBody, finalHtml);

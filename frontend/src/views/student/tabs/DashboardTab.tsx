@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store';
-import { formatDisplayDateTime } from '../../../utils/dateTimeUtils';
+import { formatDisplayDate, formatDisplayDateTime } from '../../../utils/dateTimeUtils';
 
 interface MentorInfo {
   id: number;
@@ -30,6 +30,10 @@ interface DashboardStats {
   mentee_queries_count?: number;
   mentor_info?: MentorInfo | null;
   student_domain?: string | null;
+  access_start_date?: string | null;
+  access_end_date?: string | null;
+  days_remaining?: number | null;
+  course_duration?: number | null;
 }
 
 interface CourseItem {
@@ -140,6 +144,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
 
   const assignedMentor = stats?.mentor_info;
   const studentDomain = stats?.student_domain || assignedMentor?.domain || 'Live Mentoring';
+  const accessStartDate = stats?.access_start_date ?? (user as any)?.start_date ?? null;
+  const accessEndDate = stats?.access_end_date ?? (user as any)?.end_date ?? null;
+  const accessDaysLeft = stats?.days_remaining ?? (user as any)?.days_remaining ?? null;
 
   /* ─── Last Watched Progress for Instant Resume Playback ─── */
   const [lastWatched, setLastWatched] = React.useState<{
@@ -200,9 +207,29 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 backdrop-blur-xl border border-white/95 shadow-2xs text-xs font-semibold text-slate-700">
-            <Sparkles size={13} className="text-[#0052FF]" />
-            <span>Interactive Cohort Learning</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {(accessStartDate || accessEndDate) && (
+              <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border shadow-2xs text-xs font-bold ${
+                accessDaysLeft !== null && accessDaysLeft <= 7
+                  ? 'bg-amber-50 border-amber-200 text-amber-700'
+                  : 'bg-white/90 backdrop-blur-xl border-white/95 text-slate-700'
+              }`}>
+                <Calendar size={12} className="text-[#0052FF]" />
+                <span>
+                  {accessStartDate ? formatDisplayDate(accessStartDate) : 'Joined'} →{' '}
+                  {accessEndDate ? formatDisplayDate(accessEndDate) : 'Open'}
+                </span>
+                {accessDaysLeft !== null && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-[#0052FF] font-extrabold">
+                    {accessDaysLeft}d left
+                  </span>
+                )}
+              </div>
+            )}
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 backdrop-blur-xl border border-white/95 shadow-2xs text-xs font-semibold text-slate-700">
+              <Sparkles size={13} className="text-[#0052FF]" />
+              <span>Interactive Cohort Learning</span>
+            </div>
           </div>
         </div>
 
@@ -585,9 +612,29 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 backdrop-blur-xl border border-white/95 shadow-2xs text-xs font-semibold text-slate-700">
-          <Sparkles size={13} className="text-[#0052FF] shrink-0" />
-          <span>Keep your momentum high</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {(accessStartDate || accessEndDate) && (
+            <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border shadow-2xs text-xs font-bold ${
+              accessDaysLeft !== null && accessDaysLeft <= 7
+                ? 'bg-amber-50 border-amber-200 text-amber-700'
+                : 'bg-white/90 backdrop-blur-xl border-white/95 text-slate-700'
+            }`}>
+              <Calendar size={12} className="text-[#0052FF] shrink-0" />
+              <span>
+                {accessStartDate ? formatDisplayDate(accessStartDate) : 'Joined'} →{' '}
+                {accessEndDate ? formatDisplayDate(accessEndDate) : 'Open'}
+              </span>
+              {accessDaysLeft !== null && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-[#0052FF] font-extrabold">
+                  {accessDaysLeft}d left
+                </span>
+              )}
+            </div>
+          )}
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 backdrop-blur-xl border border-white/95 shadow-2xs text-xs font-semibold text-slate-700">
+            <Sparkles size={13} className="text-[#0052FF] shrink-0" />
+            <span>Keep your momentum high</span>
+          </div>
         </div>
       </div>
 
