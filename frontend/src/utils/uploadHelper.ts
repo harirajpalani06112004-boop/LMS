@@ -96,6 +96,36 @@ export function formatLessonTitleFromFilename(filename: string): string {
 }
 
 /**
+ * Detect macOS AppleDouble hidden metadata sidecar files (`._filename`, typically 4096 bytes
+ * starting with magic bytes 0x00051607 "Mac OS X") which contain no actual media data.
+ */
+export async function isMacAppleDoubleFile(file: File): Promise<boolean> {
+  if (!file) return false;
+  const baseName = file.name.split(/[\\/]/).pop() || file.name;
+  if (baseName.startsWith('._')) return true;
+  if (file.size > 0 && file.size <= 16384) {
+    try {
+      const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+      if (
+        header.length >= 16 &&
+        header[0] === 0x00 &&
+        header[1] === 0x05 &&
+        header[2] === 0x16 &&
+        header[3] === 0x07 &&
+        header[8] === 0x4d &&
+        header[9] === 0x61 &&
+        header[10] === 0x63
+      ) {
+        return true;
+      }
+    } catch {
+      // Ignore slice errors
+    }
+  }
+  return false;
+}
+
+/**
  * Upload any file of unlimited size to Hadescore Cloud Storage (Cloudflare R2 / local fallback).
  * - Small files (<= 15MB): Single streaming multipart POST.
  * - Large files (> 15MB, multi-GB): Chunked S3/R2 multipart upload with concurrency, retries,
@@ -105,6 +135,15 @@ export async function uploadFileToCloud(
   file: File,
   options?: CloudUploadOptions,
 ): Promise<CloudUploadResult> {
+  if (file.size === 0) {
+    throw new Error(`"${file.name}" is an empty (0 byte) file and cannot be uploaded.`);
+  }
+  if (await isMacAppleDoubleFile(file)) {
+    throw new Error(
+      `"${file.name}" is a 4KB macOS hidden metadata file (._*), not the real media file. Please select the actual file without "._".`,
+    );
+  }
+
   const onProgress = options?.onProgress;
 
   // 1. Small/medium file direct upload

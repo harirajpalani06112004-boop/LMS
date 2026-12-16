@@ -288,7 +288,15 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
     fileList: FileList | null,
   ) => {
     if (!fileList || fileList.length === 0 || !selectedCourse) return;
-    const files = Array.from(fileList);
+    const rawFiles = Array.from(fileList);
+    const files = rawFiles.filter((f) => !(f.name.split(/[\\/]/).pop() || f.name).startsWith('._'));
+    if (files.length === 0) {
+      toast.error('Only hidden 4KB macOS "._" metadata files were selected. Please choose the actual video files.');
+      return;
+    }
+    if (files.length < rawFiles.length) {
+      toast(`Skipped ${rawFiles.length - files.length} hidden macOS "._" metadata file(s).`);
+    }
     setQuickUploadingModuleId(modId);
 
     const existingModLessons = lessons.filter((l) => l.module === modId);

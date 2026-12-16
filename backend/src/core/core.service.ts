@@ -244,7 +244,14 @@ export class CoreService {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const path = require('path');
     const ext = path.extname(originalname || '') || '.bin';
+    const baseName = path.basename(originalname || '');
     const cleanExt = ext.toLowerCase();
+
+    if (baseName.startsWith('._')) {
+      throw new BadRequestException(
+        `Invalid file "${baseName}": macOS hidden AppleDouble metadata file (._*) is not the actual media file. Please upload the real file without "._".`,
+      );
+    }
 
     // Enterprise Security Guard: Block dangerous executables, binaries, and server scripts
     const FORBIDDEN_EXTS = [
@@ -339,6 +346,33 @@ export class CoreService {
     const path = require('path');
 
     try {
+      // Reject macOS 4KB AppleDouble resource fork payloads even if renamed
+      let headerBuf: Buffer | null = null;
+      if (file.buffer && file.buffer.length >= 12) {
+        headerBuf = file.buffer.subarray(0, 12);
+      } else if (file.path && fs.existsSync(file.path)) {
+        const fd = fs.openSync(file.path, 'r');
+        try {
+          const probe = Buffer.alloc(12);
+          const readBytes = fs.readSync(fd, probe, 0, 12, 0);
+          if (readBytes >= 12) headerBuf = probe;
+        } finally {
+          fs.closeSync(fd);
+        }
+      }
+      if (
+        headerBuf &&
+        headerBuf[0] === 0x00 &&
+        headerBuf[1] === 0x05 &&
+        headerBuf[2] === 0x16 &&
+        headerBuf[3] === 0x07 &&
+        headerBuf.subarray(8, 11).toString('ascii') === 'Mac'
+      ) {
+        throw new BadRequestException(
+          'Invalid file: this is a 4KB macOS AppleDouble metadata file (._*), not an actual video or media file. Please select the real file.',
+        );
+      }
+
       const resolvedMime = resolveMediaContentType(file.originalname, file.mimetype);
       const { key, folder, filename } = this.resolveUploadTarget(
         file.originalname || 'upload',

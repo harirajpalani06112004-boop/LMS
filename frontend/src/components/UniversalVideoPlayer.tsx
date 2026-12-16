@@ -2,12 +2,11 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { 
   Play, Pause, Volume2, Volume1, VolumeX, 
   Maximize, Minimize, PictureInPicture2, Loader2, Check, AlertCircle, Lock,
-  RotateCcw, RotateCw, Settings, SkipForward, Music, Download
+  RotateCcw, RotateCw, Settings, SkipForward, Music
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getBaseURL } from '../services/api';
 import { useBranding } from '../hooks/useBranding';
-import { downloadFileDirectly } from '../utils/downloadHelper';
 import toast from 'react-hot-toast';
 
 interface UniversalVideoPlayerProps {
@@ -809,7 +808,7 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
           setIsBuffering(false);
           setIsPlaying(false);
           setPlaybackError(
-            'This media format or codec could not play directly in your browser (for example, .MOV files using Apple ProRes/HEVC or .AVI). Convert videos to MP4 (H.264) for universal playback, or download the file below.'
+            'Unable to play this video in the browser. Ensure it is a valid video file (not a hidden 4KB "._" macOS metadata file or unsupported ProRes/HEVC/AVI codec).'
           );
         }}
         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); return false; }}
@@ -847,22 +846,14 @@ export const UniversalVideoPlayer: React.FC<UniversalVideoPlayerProps> = ({
         </div>
       )}
 
-      {/* Unsupported Codec / Playback Error Fallback Overlay */}
+      {/* Unsupported Codec / Playback Error Overlay (View-Only, No Download) */}
       {playbackError && (
-        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/95 p-6 text-center space-y-3 pointer-events-auto">
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/95 p-6 text-center space-y-2.5 pointer-events-auto">
           <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
             <AlertCircle size={24} />
           </div>
-          <h4 className="text-sm font-bold text-white">Media Playback Not Supported in This Browser</h4>
+          <h4 className="text-sm font-bold text-white">Video Could Not Be Played</h4>
           <p className="text-xs text-slate-300 max-w-md leading-relaxed">{playbackError}</p>
-          <button
-            type="button"
-            onClick={() => downloadFileDirectly(parsed.url, title || 'lesson_media')}
-            className="px-4 py-2 rounded-xl bg-primary hover:brightness-110 text-primary-foreground text-xs font-bold flex items-center gap-2 cursor-pointer shadow-lg"
-          >
-            <Download size={14} />
-            <span>Download / Open File</span>
-          </button>
         </div>
       )}
 
