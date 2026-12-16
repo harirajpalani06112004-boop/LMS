@@ -209,7 +209,14 @@ export class StorageService {
   async initMultipartUpload(
     key: string,
     contentType: string = 'application/octet-stream',
-  ): Promise<{ uploadId: string; key: string; storage: 'r2' | 'local'; directCorsReady: boolean }> {
+    initialPartsCount: number = 0,
+  ): Promise<{
+    uploadId: string;
+    key: string;
+    storage: 'r2' | 'local';
+    directCorsReady: boolean;
+    partUrls: Record<number, string>;
+  }> {
     if (this.s3Client) {
       const [created, directCorsReady] = await Promise.all([
         this.s3Client.send(
@@ -222,11 +229,23 @@ export class StorageService {
         this.ensureBucketCors(),
       ]);
 
+      const uploadId = created.UploadId || '';
+      const count = Math.min(Math.max(0, Number(initialPartsCount) || 0), 60);
+      const partUrls =
+        uploadId && count > 0
+          ? await this.getPresignedPartUploadUrls(
+              key,
+              uploadId,
+              Array.from({ length: count }, (_, i) => i + 1),
+            )
+          : {};
+
       return {
-        uploadId: created.UploadId || '',
+        uploadId,
         key,
         storage: 'r2',
         directCorsReady,
+        partUrls,
       };
     }
 
@@ -238,6 +257,7 @@ export class StorageService {
       key,
       storage: 'local',
       directCorsReady: false,
+      partUrls: {},
     };
   }
 
@@ -250,6 +270,28 @@ export class StorageService {
       PartNumber: partNumber,
     });
     return getSignedUrl(this.s3Client, command, { expiresIn: 3600 });
+  }
+
+  async getPresignedPartUploadUrls(
+    key: string,
+    uploadId: string,
+    partNumbers: number[],
+  ): Promise<Record<number, string>> {
+    if (!this.s3Client || !uploadId || !Array.isArray(partNumbers) || partNumbers.length === 0) {
+      return {};
+    }
+    const capped = partNumbers.slice(0, 100);
+    const entries = await Promise.all(
+      capped.map(async (partNum) => {
+        const url = await this.getPresignedPartUploadUrl(key, uploadId, Number(partNum));
+        return [Number(partNum), url || ''] as const;
+      }),
+    );
+    const result: Record<number, string> = {};
+    for (const [partNum, url] of entries) {
+      if (url) result[partNum] = url;
+    }
+    return result;
   }
 
   async uploadMultipartPart(

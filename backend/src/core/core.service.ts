@@ -435,6 +435,7 @@ export class CoreService {
   async initMultipartUpload(dto: {
     filename: string;
     content_type?: string;
+    total_parts?: number;
     folder?: string;
     upload_folder?: string;
     course_name?: string;
@@ -447,13 +448,18 @@ export class CoreService {
   }) {
     const contentType = resolveMediaContentType(dto.filename, dto.content_type);
     const { key, folder } = this.resolveUploadTarget(dto.filename || 'upload.bin', contentType, dto);
-    const session = await this.storageService.initMultipartUpload(key, contentType);
+    const session = await this.storageService.initMultipartUpload(
+      key,
+      contentType,
+      dto.total_parts ? Number(dto.total_parts) : 0,
+    );
     return {
       upload_id: session.uploadId,
       key: session.key,
       folder,
       storage: session.storage,
       direct_cors_ready: session.directCorsReady,
+      part_urls: session.partUrls,
       status: 'initialized',
     };
   }
@@ -464,6 +470,14 @@ export class CoreService {
     }
     const uploadUrl = await this.storageService.getPresignedPartUploadUrl(key, uploadId, Number(partNumber));
     return { upload_url: uploadUrl, part_number: Number(partNumber) };
+  }
+
+  async getMultipartPartUrls(key: string, uploadId: string, partNumbers: number[]) {
+    if (!key || !uploadId || !Array.isArray(partNumbers) || partNumbers.length === 0) {
+      throw new BadRequestException('Invalid batch multipart upload parameters.');
+    }
+    const urls = await this.storageService.getPresignedPartUploadUrls(key, uploadId, partNumbers);
+    return { part_urls: urls };
   }
 
   async uploadMultipartPart(key: string, uploadId: string, partNumber: number, chunkBuffer: Buffer) {

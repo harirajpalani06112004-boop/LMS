@@ -23,11 +23,42 @@ export interface CloudUploadResult {
   status?: string;
 }
 
-const MULTIPART_THRESHOLD_BYTES = 15 * 1024 * 1024; // Files > 15MB automatically stream in chunks
-const BASE_CHUNK_SIZE_BYTES = 10 * 1024 * 1024; // 10MB chunks
+const MULTIPART_THRESHOLD_BYTES = 10 * 1024 * 1024; // Files > 10MB stream in parallel chunks
+const DIRECT_CHUNK_SIZE_BYTES = 25 * 1024 * 1024; // 25MB parts for direct R2 edge uploads
+const RELAY_CHUNK_SIZE_BYTES = 15 * 1024 * 1024; // 15MB parts for safe low-RAM backend relay
 const MAX_R2_PARTS = 9500;
-const CHUNK_CONCURRENCY = 3;
+const CHUNK_CONCURRENCY = 6;
 const MAX_PART_RETRIES = 3;
+
+// Remember across uploads in the same session whether browser -> R2 direct CORS PUT works
+let sessionDirectCorsSupported: boolean | null = null;
+
+function putBlobWithProgress(
+  url: string,
+  blob: Blob,
+  onProgress: (loadedBytes: number) => void,
+): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url, true);
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable) {
+        onProgress(evt.loaded);
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        const etag = xhr.getResponseHeader('ETag') || xhr.getResponseHeader('etag');
+        resolve(etag || null);
+      } else {
+        reject(new Error(`Direct R2 PUT failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Direct R2 PUT network/CORS error'));
+    xhr.ontimeout = () => reject(new Error('Direct R2 PUT timeout'));
+    xhr.send(blob);
+  });
+}
 
 function appendMetaFields(formData: FormData, options?: CloudUploadOptions) {
   if (!options) return;
@@ -165,31 +196,57 @@ export async function uploadFileToCloud(
     return res.data;
   }
 
-  // 2. Large / Multi-GB Chunked Multipart Upload (No size cap)
-  const initRes = await api.post('core/upload/multipart/init', buildMetaPayload(file, options));
+  // 2. Large / Multi-GB Parallel Chunked Multipart Upload (No size cap)
+  const baseChunk =
+    sessionDirectCorsSupported === false ? RELAY_CHUNK_SIZE_BYTES : DIRECT_CHUNK_SIZE_BYTES;
+  const chunkSize = Math.max(baseChunk, Math.ceil(file.size / MAX_R2_PARTS));
+  const totalParts = Math.ceil(file.size / chunkSize);
+
+  const initRes = await api.post('core/upload/multipart/init', {
+    ...buildMetaPayload(file, options),
+    total_parts: totalParts,
+  });
   const {
     upload_id: uploadId,
     key,
     folder,
+    storage,
     direct_cors_ready: directCorsReady,
+    part_urls: initialPartUrls = {},
   } = initRes.data || {};
 
   if (!uploadId || !key) {
     throw new Error('Failed to initialize chunked cloud upload.');
   }
 
-  const chunkSize = Math.max(BASE_CHUNK_SIZE_BYTES, Math.ceil(file.size / MAX_R2_PARTS));
-  const totalParts = Math.ceil(file.size / chunkSize);
+  const signedUrlCache: Record<number, string> = { ...initialPartUrls };
   const completedParts: Array<{ partNumber: number; etag: string }> = new Array(totalParts);
   const partBytesLoaded: number[] = new Array(totalParts).fill(0);
-  let useDirectPresigned = Boolean(directCorsReady);
-  let nextPartIndex = 0;
+
+  // Attempt direct Browser -> R2 Edge upload whenever R2 is active (unless probed false this session)
+  let useDirectPresigned =
+    storage === 'r2' && (Boolean(directCorsReady) || sessionDirectCorsSupported !== false);
 
   const emitProgress = () => {
     if (!onProgress) return;
     const totalLoaded = partBytesLoaded.reduce((acc, v) => acc + v, 0);
     const pct = Math.round((totalLoaded * 100) / Math.max(1, file.size));
     onProgress(Math.min(98, Math.max(1, pct)));
+  };
+
+  const ensureBatchSignedUrls = async (partNumber: number): Promise<string | null> => {
+    if (signedUrlCache[partNumber]) return signedUrlCache[partNumber];
+    const startBatch = partNumber;
+    const endBatch = Math.min(totalParts, startBatch + 59);
+    const batchNums = Array.from({ length: endBatch - startBatch + 1 }, (_, i) => startBatch + i);
+    const urlsRes = await api.post('core/upload/multipart/part-urls', {
+      key,
+      upload_id: uploadId,
+      part_numbers: batchNums,
+    });
+    const newUrls = urlsRes.data?.part_urls || {};
+    Object.assign(signedUrlCache, newUrls);
+    return signedUrlCache[partNumber] || null;
   };
 
   const uploadSinglePart = async (partIdx: number): Promise<{ partNumber: number; etag: string }> => {
@@ -201,34 +258,30 @@ export async function uploadFileToCloud(
     let lastErr: any;
     for (let attempt = 1; attempt <= MAX_PART_RETRIES; attempt++) {
       try {
-        // Try direct browser -> R2 presigned PUT when CORS is enabled
         if (useDirectPresigned) {
           try {
-            const urlRes = await api.post('core/upload/multipart/part-url', {
-              key,
-              upload_id: uploadId,
-              part_number: partNumber,
-            });
-            const signedUrl = urlRes.data?.upload_url;
+            const signedUrl = await ensureBatchSignedUrls(partNumber);
             if (signedUrl) {
-              const putResp = await fetch(signedUrl, {
-                method: 'PUT',
-                body: chunkBlob,
+              const etag = await putBlobWithProgress(signedUrl, chunkBlob, (loaded) => {
+                partBytesLoaded[partIdx] = Math.min(chunkBlob.size, loaded);
+                emitProgress();
               });
-              const etag = putResp.headers.get('ETag') || putResp.headers.get('etag');
-              if (putResp.ok && etag) {
+              if (etag) {
+                sessionDirectCorsSupported = true;
                 partBytesLoaded[partIdx] = chunkBlob.size;
                 emitProgress();
                 return { partNumber, etag };
               }
             }
           } catch {
-            // CORS or direct R2 network block — switch all parts cleanly to backend relay
+            // R2 CORS not enabled in Cloudflare Dashboard yet — permanently fall back to relay this session
+            sessionDirectCorsSupported = false;
             useDirectPresigned = false;
+            partBytesLoaded[partIdx] = 0;
           }
         }
 
-        // Reliable backend chunk relay (streams 10MB part straight to R2 without server buffering whole file)
+        // Reliable backend parallel chunk relay
         const partForm = new FormData();
         partForm.append('chunk', chunkBlob, `${file.name}.part${partNumber}`);
         partForm.append('key', key);
@@ -255,7 +308,7 @@ export async function uploadFileToCloud(
         lastErr = err;
         partBytesLoaded[partIdx] = 0;
         if (attempt < MAX_PART_RETRIES) {
-          await new Promise((r) => setTimeout(r, attempt * 800));
+          await new Promise((r) => setTimeout(r, attempt * 600));
         }
       }
     }
@@ -264,7 +317,15 @@ export async function uploadFileToCloud(
   };
 
   try {
-    const workers = Array.from({ length: Math.min(CHUNK_CONCURRENCY, totalParts) }, async () => {
+    // Upload part 1 first when probing R2 CORS so remaining parts don't duplicate preflight errors
+    let startIdx = 0;
+    if (useDirectPresigned && sessionDirectCorsSupported === null && totalParts > 1) {
+      completedParts[0] = await uploadSinglePart(0);
+      startIdx = 1;
+    }
+
+    let nextPartIndex = startIdx;
+    const workers = Array.from({ length: Math.min(CHUNK_CONCURRENCY, Math.max(0, totalParts - startIdx)) }, async () => {
       while (true) {
         const currentIdx = nextPartIndex++;
         if (currentIdx >= totalParts) break;

@@ -145,6 +145,16 @@ export class CoreController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post(['upload/multipart/part-urls', 'upload/multipart/part-urls/'])
+  async getMultipartPartUrls(@Body() body: any) {
+    return this.coreService.getMultipartPartUrls(
+      body?.key,
+      body?.upload_id,
+      body?.part_numbers || [],
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post(['upload/multipart/part', 'upload/multipart/part/'])
   @UseInterceptors(FileInterceptor('chunk', createMemoryMulterOptions()))
   async uploadMultipartPart(
