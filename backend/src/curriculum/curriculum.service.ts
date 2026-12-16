@@ -81,7 +81,14 @@ export class CurriculumService {
   }
 
   async createModule(dto: any, user: User, ip?: string) {
-    const courseId = dto.course || dto.course_id;
+    const courseId = Number(dto.course || dto.course_id);
+    if (!courseId || !Number.isInteger(courseId) || courseId <= 0) {
+      throw new NotFoundException('Invalid or unsaved course selected.');
+    }
+    const courseExists = await this.courseRepo.findOne({ where: { id: courseId } });
+    if (!courseExists) {
+      throw new NotFoundException('Course not found.');
+    }
     let targetOrder = dto.order !== undefined && dto.order !== null ? Number(dto.order) : null;
 
     if (courseId) {

@@ -415,56 +415,20 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
         is_mentoring_track: isRecordingsMode
       };
       if (selectedCourse) {
-        await api.put(`courses/list/${selectedCourse.id}/`, payload);
+        const res = await api.put(`courses/list/${selectedCourse.id}/`, payload);
+        return res.data;
       } else {
-        await api.post('courses/list/', payload);
+        const res = await api.post('courses/list/', payload);
+        return res.data;
       }
     },
-    onMutate: async () => {
-      const payload = {
-        title: courseTitle,
-        description: courseDesc,
-        category: courseCategory ? Number(courseCategory) : null,
-        thumbnail: courseThumb,
-        instructor_name: instructorName,
-        instructor_role: instructorRole,
-        status: courseStatus,
-        requirements: courseReqs,
-        outcomes: courseOuts,
-        slug: courseTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') || `course-${Date.now()}`,
-        is_mentoring_track: isRecordingsMode
-      };
-      await queryClient.cancelQueries({ queryKey: ['courses-list'] });
-      const previousCourses = queryClient.getQueryData<any[]>(['courses-list']);
-      
-      const newCourse = {
-        id: selectedCourse ? selectedCourse.id : Math.random(),
-        ...payload,
-        category_name: categories.find(c => c.id === courseCategory)?.name || '',
-        mentor_name: 'Me',
-        progress_percentage: 0,
-        created_at: new Date().toISOString()
-      };
-      
-      queryClient.setQueryData<any[]>(['courses-list'], (old) => {
-        if (selectedCourse) {
-          return (old || []).map(c => c.id === selectedCourse.id ? newCourse : c);
-        } else {
-          return [...(old || []), newCourse];
-        }
-      });
-      setShowCourseModal(false);
-      return { previousCourses };
-    },
-    onError: (err: any, _variables, context) => {
-      if (context?.previousCourses) {
-        queryClient.setQueryData(['courses-list'], context.previousCourses);
-      }
+    onError: (err: any) => {
       const data = err?.response?.data;
       let msg = 'Failed to save course.';
       if (data) {
         if (typeof data === 'string') msg = data;
         else if (data.detail) msg = data.detail;
+        else if (data.message) msg = data.message;
         else if (data.title) msg = `Title: ${Array.isArray(data.title) ? data.title[0] : data.title}`;
         else if (data.slug) msg = `Slug: ${Array.isArray(data.slug) ? data.slug[0] : data.slug}`;
         else if (data.description) msg = `Description: ${Array.isArray(data.description) ? data.description[0] : data.description}`;
@@ -472,16 +436,15 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
       }
       toast.error(msg);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      setShowCourseModal(false);
       resetCourseForm();
-      toast.success('Course profile saved.');
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['courses-list'] });
+      await queryClient.invalidateQueries({ queryKey: ['courses-list'] });
       queryClient.invalidateQueries({ queryKey: ['courses-dropdown-list'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['staff-dashboard-stats'] });
-    }
+      toast.success('Course profile saved.');
+    },
   });
 
   const deleteCourseMutation = useMutation({
@@ -722,47 +685,17 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
         await api.post('assignments/list/', payload);
       }
     },
-    onMutate: async () => {
-      if (!selectedCourse || !assignModuleId) return;
-      await queryClient.cancelQueries({ queryKey: ['assignments', selectedCourse.id] });
-      const previousAssignments = queryClient.getQueryData(['assignments', selectedCourse.id]);
-      
-      const newAssignment = {
-        id: editingAssignment ? editingAssignment.id : Math.random(),
-        title: assignTitle,
-        description: assignDesc,
-        module: assignModuleId,
-        due_date: assignDueDate || null,
-        file_attachment: assignFileUrl || null,
-        course: selectedCourse.id
-      };
-      
-      queryClient.setQueryData(['assignments', selectedCourse.id], (old: any) => {
-        if (editingAssignment) {
-          return (old || []).map((a: any) => a.id === editingAssignment.id ? newAssignment : a);
-        } else {
-          return [...(old || []), newAssignment];
-        }
-      });
-      
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || 'Failed to save assignment.');
+    },
+    onSuccess: async () => {
       setShowAssignModal(false);
-      return { previousAssignments };
-    },
-    onError: (err, variables, context: any) => {
-      if (context?.previousAssignments && selectedCourse) {
-        queryClient.setQueryData(['assignments', selectedCourse.id], context.previousAssignments);
-      }
-      toast.error('Failed to save assignment.');
-    },
-    onSuccess: () => {
       resetAssignForm();
-      toast.success('Homework assignment saved.');
-    },
-    onSettled: () => {
-      refetchAssignments();
+      await refetchAssignments();
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['staff-dashboard-stats'] });
-    }
+      toast.success('Homework assignment saved.');
+    },
   });
 
   const deleteAssignmentMutation = useMutation({

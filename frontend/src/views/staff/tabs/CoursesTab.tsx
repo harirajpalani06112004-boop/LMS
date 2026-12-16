@@ -624,47 +624,17 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
         await api.post('assignments/list/', payload);
       }
     },
-    onMutate: async () => {
-      if (!selectedCourse || !assignModuleId) return;
-      await queryClient.cancelQueries({ queryKey: ['assignments', selectedCourse.id] });
-      const previousAssignments = queryClient.getQueryData(['assignments', selectedCourse.id]);
-      
-      const newAssignment = {
-        id: editingAssignment ? editingAssignment.id : Math.random(),
-        title: assignTitle,
-        description: assignDesc,
-        module: assignModuleId,
-        due_date: assignDueDate || null,
-        file_attachment: assignFileUrl || null,
-        course: selectedCourse.id
-      };
-      
-      queryClient.setQueryData(['assignments', selectedCourse.id], (old: any) => {
-        if (editingAssignment) {
-          return (old || []).map((a: any) => a.id === editingAssignment.id ? newAssignment : a);
-        } else {
-          return [...(old || []), newAssignment];
-        }
-      });
-      
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || 'Failed to save assignment.');
+    },
+    onSuccess: async () => {
       setShowAssignModal(false);
-      return { previousAssignments };
-    },
-    onError: (err, variables, context: any) => {
-      if (context?.previousAssignments && selectedCourse) {
-        queryClient.setQueryData(['assignments', selectedCourse.id], context.previousAssignments);
-      }
-      toast.error('Failed to save assignment.');
-    },
-    onSuccess: () => {
       resetAssignForm();
-      toast.success('Homework assignment saved.');
-    },
-    onSettled: () => {
-      refetchAssignments();
+      await refetchAssignments();
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['staff-dashboard-stats'] });
-    }
+      toast.success('Homework assignment saved.');
+    },
   });
 
   const deleteAssignmentMutation = useMutation({
