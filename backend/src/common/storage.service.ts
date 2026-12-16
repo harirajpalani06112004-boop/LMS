@@ -23,7 +23,7 @@ export class StorageService {
   private s3Client: S3Client | null = null;
   private bucket: string;
   private corsConfigured = false;
-  private corsAttempted = false;
+  private corsCheckedAt = 0;
 
   constructor() {
     this.bucket = process.env.CF_R2_BUCKET || 'hadescore-apex-lms-storage';
@@ -170,9 +170,10 @@ export class StorageService {
   async ensureBucketCors(): Promise<boolean> {
     if (!this.s3Client) return false;
     if (this.corsConfigured) return true;
-    if (this.corsAttempted) return this.corsConfigured;
+    // Re-check every 60 seconds if not yet configured so dashboard CORS updates apply without restart
+    if (Date.now() - this.corsCheckedAt < 60000) return this.corsConfigured;
 
-    this.corsAttempted = true;
+    this.corsCheckedAt = Date.now();
     try {
       await this.s3Client.send(
         new PutBucketCorsCommand({
@@ -192,10 +193,31 @@ export class StorageService {
       );
       this.corsConfigured = true;
       this.logger.log(`Cloudflare R2 CORS verified for direct browser uploads on bucket: ${this.bucket}`);
-    } catch (err: any) {
-      this.logger.warn(`R2 PutBucketCors skipped (${err?.message}); chunk relay fallback remains active.`);
+      return true;
+    } catch {
+      // Fallback: probe R2 CORS server-side via OPTIONS so browser never logs red CORS errors
+      try {
+        const endpoint = (process.env.CF_R2_ENDPOINT_URL || '').replace(/\/+$/, '');
+        if (endpoint) {
+          const probeRes = await axios.options(`${endpoint}/${this.bucket}/cors-probe`, {
+            headers: {
+              Origin: 'https://lms.hadescoretech.com',
+              'Access-Control-Request-Method': 'PUT',
+            },
+            timeout: 3000,
+            validateStatus: () => true,
+          });
+          if (probeRes.headers['access-control-allow-origin']) {
+            this.corsConfigured = true;
+            this.logger.log(`Cloudflare R2 dashboard CORS detected on bucket: ${this.bucket}`);
+            return true;
+          }
+        }
+      } catch {
+        // Ignore probe errors
+      }
     }
-    return this.corsConfigured;
+    return false;
   }
 
   private getLocalMultipartDir(uploadId: string): string {

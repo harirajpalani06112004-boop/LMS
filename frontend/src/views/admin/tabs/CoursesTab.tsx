@@ -522,46 +522,39 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ isRecordingsMode = false
         throw new Error("Title required");
       }
       if (payload.isEdit) {
-        await api.put(`modules/${payload.editingModuleId}/`, { title: payload.title, course: payload.courseId });
+        const res = await api.put(`modules/${payload.editingModuleId}/`, { title: payload.title, course: payload.courseId });
+        return { data: res.data, payload };
       } else {
-        await api.post('modules/', { 
+        const res = await api.post('modules/', { 
           title: payload.title, 
           course: payload.courseId, 
           order: payload.order !== undefined && payload.order !== null ? payload.order : modules.length + 1 
         });
+        return { data: res.data, payload };
       }
     },
-    onMutate: async (payload) => {
-      if (!payload.title.trim()) return;
-      await queryClient.cancelQueries({ queryKey: ['modules', payload.courseId] });
-      const previousModules = queryClient.getQueryData(['modules', payload.courseId]);
-      
-      if (payload.isEdit) {
-        queryClient.setQueryData(['modules', payload.courseId], (old: any) => 
-          (old || []).map((m: any) => m.id === payload.editingModuleId ? { ...m, title: payload.title } : m)
-        );
-      } else {
-        const insertOrder = payload.order !== undefined && payload.order !== null ? payload.order : modules.length + 1;
-        queryClient.setQueryData(['modules', payload.courseId], (old: any) => [
-          ...(old || []),
-          { id: Math.random(), title: payload.title, course: payload.courseId, order: insertOrder }
-        ]);
+    onSuccess: async ({ data, payload }) => {
+      if (data && data.id) {
+        queryClient.setQueryData(['modules', payload.courseId], (old: any) => {
+          const list = Array.isArray(old) ? old : [];
+          if (payload.isEdit) {
+            return list.map((m: any) => (m.id === payload.editingModuleId ? { ...m, ...data } : m));
+          }
+          return [...list, data];
+        });
       }
-      
       setShowModModal(false);
       setModTitle('');
       setEditingModule(null);
       setTargetInsertOrder(null);
-      return { previousModules, courseId: payload.courseId };
-    },
-    onError: (err, variables, context: any) => {
-      queryClient.setQueryData(['modules', context?.courseId], context?.previousModules);
-    },
-    onSettled: () => {
-      refetchModules();
+      await refetchModules();
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['staff-dashboard-stats'] });
-    }
+      toast.success(payload.isEdit ? 'Module updated.' : 'Module created.');
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save module.');
+    },
   });
 
   const moveModuleMutation = useMutation({

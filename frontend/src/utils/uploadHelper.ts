@@ -223,9 +223,8 @@ export async function uploadFileToCloud(
   const completedParts: Array<{ partNumber: number; etag: string }> = new Array(totalParts);
   const partBytesLoaded: number[] = new Array(totalParts).fill(0);
 
-  // Attempt direct Browser -> R2 Edge upload whenever R2 is active (unless probed false this session)
-  let useDirectPresigned =
-    storage === 'r2' && (Boolean(directCorsReady) || sessionDirectCorsSupported !== false);
+  // Attempt direct Browser -> R2 Edge upload only when backend confirmed R2 CORS is ready
+  let useDirectPresigned = storage === 'r2' && Boolean(directCorsReady);
 
   const emitProgress = () => {
     if (!onProgress) return;

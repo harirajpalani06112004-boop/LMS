@@ -272,7 +272,16 @@ export class CurriculumService {
   }
 
   async createLesson(dto: any, user: User, ip?: string) {
-    const moduleId = Number(dto.module || dto.module_id);
+    const rawModule = dto.module ?? dto.module_id;
+    const moduleId = Number(rawModule);
+    if (!moduleId || !Number.isInteger(moduleId) || moduleId <= 0) {
+      throw new NotFoundException('Invalid or unsaved module selected. Please wait a moment and try again.');
+    }
+    const targetModule = await this.moduleRepo.findOne({ where: { id: moduleId } });
+    if (!targetModule) {
+      throw new NotFoundException('Target module not found. Please refresh and try again.');
+    }
+
     const videoUrl = dto.video_url || dto.cf_stream_id || dto.video || '';
     const pdfUrl = dto.pdf_ppt_url || dto.pdf || '';
     const zipUrl = dto.zip_source_url || dto.zip || '';
@@ -285,6 +294,9 @@ export class CurriculumService {
         title = rawBase.replace(/-\d+(?=\.[^.]+$)/, '').replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
       }
       if (!title) title = 'Untitled Lesson';
+    }
+    if (title.length > 200) {
+      title = title.slice(0, 200);
     }
 
     let targetOrder = dto.order !== undefined && dto.order !== null && Number(dto.order) > 0 ? Number(dto.order) : 0;
