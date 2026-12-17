@@ -56,7 +56,7 @@ export const AssignmentsTab: React.FC = () => {
       const res = await api.get('assignments/submissions/?live_mode=false');
       return res.data;
     },
-    refetchInterval: 5000
+    refetchInterval: 30000
   });
 
   // Grade/Evaluate Mutation

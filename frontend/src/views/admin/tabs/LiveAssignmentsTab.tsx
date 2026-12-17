@@ -60,7 +60,7 @@ export const LiveAssignmentsTab: React.FC = () => {
       const res = await api.get('assignments/?live_mode=true');
       return Array.isArray(res.data) ? res.data : (res.data?.results || []);
     },
-    refetchInterval: 10000,
+    refetchInterval: 30000,
   });
 
   // 2. Fetch Student Submissions (Live Mode Only)
@@ -70,7 +70,7 @@ export const LiveAssignmentsTab: React.FC = () => {
       const res = await api.get('assignments/submissions/?live_mode=true');
       return Array.isArray(res.data) ? res.data : (res.data?.results || []);
     },
-    refetchInterval: 5000,
+    refetchInterval: 30000,
   });
 
   // Delete Assignment Mutation (for Admin)

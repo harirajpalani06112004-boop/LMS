@@ -102,7 +102,7 @@ export const LiveRecordingsTab: React.FC<LiveRecordingsTabProps> = ({ isAdmin = 
       // Filter for sessions with recording or completed replay sessions
       return list.sort((a, b) => new Date(b.scheduled_time).getTime() - new Date(a.scheduled_time).getTime());
     },
-    refetchInterval: 10000,
+    refetchInterval: 30000,
   });
 
   // Extract unique staff mentors who have uploaded recordings

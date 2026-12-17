@@ -74,7 +74,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
   const { data: stats } = useQuery<DashboardStats>({
     queryKey: ['dashboard-stats', liveMode],
     enabled: Boolean(accessToken && user),
-    refetchInterval: 4000,
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await api.get(`analytics/dashboard/?live_mode=${liveMode}`);
       return res.data;
@@ -84,7 +84,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
   const { data: achievements } = useQuery<{ streak: number }>({
     queryKey: ['user-achievements', liveMode],
     enabled: Boolean(accessToken && user),
-    refetchInterval: 5000,
+    refetchInterval: 60000,
     queryFn: async () => {
       const res = await api.get('users/profile/achievements/');
       return res.data;
@@ -95,7 +95,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
   const { data: courses = [] } = useQuery<CourseItem[]>({
     queryKey: ['enrolled-courses-preview', liveMode],
     enabled: Boolean(accessToken && user),
-    refetchInterval: 4000,
+    refetchInterval: 60000,
     queryFn: async () => {
       const res = await api.get(`courses/list/?live_mode=${liveMode}`);
       return res.data;
@@ -106,7 +106,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
   const { data: meetSessions = [] } = useQuery<any[]>({
     queryKey: ['student-meet-sessions-preview', liveMode ? 'LIVE' : 'COURSE'],
     enabled: Boolean(accessToken && user),
-    refetchInterval: 4000,
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await api.get('meet/student/meetings/', {
         params: { mode: liveMode ? 'LIVE' : 'COURSE' }
@@ -119,7 +119,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, onOpenCo
   const { data: liveAssignments = [] } = useQuery<any[]>({
     queryKey: ['student-live-assignments', liveMode],
     enabled: Boolean(accessToken && user && liveMode),
-    refetchInterval: 5000,
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await api.get('assignments/?is_live=true');
       return res.data;

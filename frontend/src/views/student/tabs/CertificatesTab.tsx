@@ -47,7 +47,7 @@ export const CertificatesTab: React.FC<CertificatesTabProps> = ({ mode }) => {
     queryKey: ['certificates', targetMode],
     enabled: Boolean(accessToken && user),
     placeholderData: (prev) => prev,
-    refetchInterval: 6000,
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await api.get(`certificates/?mode=${targetMode}`);
       return res.data;

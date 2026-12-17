@@ -16,6 +16,9 @@ export const DEFAULT_BRANDING: PlatformBranding = {
 };
 
 const STORAGE_KEY = 'hadescore_platform_branding';
+const BRANDING_TTL_MS = 5 * 60 * 1000;
+let lastFetchedAt = 0;
+let inflightBrandingFetch: Promise<PlatformBranding | null> | null = null;
 
 export const getCachedBranding = (): PlatformBranding => {
   if (typeof window === 'undefined') return DEFAULT_BRANDING;
@@ -51,18 +54,33 @@ export const setCachedBranding = (branding: Partial<PlatformBranding>) => {
 export const useBranding = () => {
   const [branding, setBranding] = useState<PlatformBranding>(getCachedBranding);
 
-  const fetchBranding = useCallback(async () => {
+  const fetchBranding = useCallback(async (force: boolean = false) => {
+    if (!force && lastFetchedAt && Date.now() - lastFetchedAt < BRANDING_TTL_MS) {
+      return;
+    }
     try {
-      const res = await api.get('core/branding/');
-      if (res.data) {
-        const fresh: PlatformBranding = {
-          title: res.data.title || DEFAULT_BRANDING.title,
-          subtitle: res.data.subtitle || DEFAULT_BRANDING.subtitle,
-          logo_url: res.data.logo_url || DEFAULT_BRANDING.logo_url,
-          primary_color: res.data.primary_color || DEFAULT_BRANDING.primary_color,
-        };
+      if (!inflightBrandingFetch || force) {
+        inflightBrandingFetch = api
+          .get('core/branding/')
+          .then((res) => {
+            if (!res.data) return null;
+            const fresh: PlatformBranding = {
+              title: res.data.title || DEFAULT_BRANDING.title,
+              subtitle: res.data.subtitle || DEFAULT_BRANDING.subtitle,
+              logo_url: res.data.logo_url || DEFAULT_BRANDING.logo_url,
+              primary_color: res.data.primary_color || DEFAULT_BRANDING.primary_color,
+            };
+            lastFetchedAt = Date.now();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+            return fresh;
+          })
+          .finally(() => {
+            inflightBrandingFetch = null;
+          });
+      }
+      const fresh = await inflightBrandingFetch;
+      if (fresh) {
         setBranding(fresh);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
       }
     } catch {
       // Keep cached or default on error
@@ -113,7 +131,7 @@ export const useBranding = () => {
   return {
     branding,
     setCachedBranding,
-    refetchBranding: fetchBranding,
+    refetchBranding: () => fetchBranding(true),
   };
 };
 

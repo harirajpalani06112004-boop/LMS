@@ -81,7 +81,7 @@ export const CertificatesTab: React.FC<CertificatesTabProps> = ({ mode }) => {
       const res = await api.get(`certificates/?mode=${activeMode}`);
       return res.data;
     },
-    refetchInterval: 5000,
+    refetchInterval: 30000,
   });
 
   // Resend Certificate Email Mutation

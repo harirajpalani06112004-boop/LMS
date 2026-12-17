@@ -55,7 +55,7 @@ export const CoursesTab: React.FC<CoursesTabProps> = ({ onOpenCourse }) => {
     queryKey: ['courses-list', liveMode],
     enabled: Boolean(accessToken && user),
     placeholderData: (prev) => prev,
-    refetchInterval: 3000,
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await api.get(`courses/list/?live_mode=${liveMode}`);
       return res.data;

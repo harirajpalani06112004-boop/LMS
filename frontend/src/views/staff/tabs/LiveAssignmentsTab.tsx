@@ -105,7 +105,7 @@ export const LiveAssignmentsTab: React.FC = () => {
       const res = await api.get('assignments/submissions/?live_mode=true');
       return Array.isArray(res.data) ? res.data : (res.data?.results || []);
     },
-    refetchInterval: 15000,
+    refetchInterval: 30000,
   });
 
   // 2. Fetch Assignments created by this mentor
@@ -135,7 +135,7 @@ export const LiveAssignmentsTab: React.FC = () => {
         return [];
       }
     },
-    refetchInterval: 15000,
+    refetchInterval: 45000,
   });
 
   const getStudentDisplayName = (st: StudentOption) => {

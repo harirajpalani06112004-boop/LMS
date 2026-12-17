@@ -83,11 +83,11 @@ export const DiscussionTab: React.FC = () => {
     }
   });
 
-  // 2. Fetch all Discussion Posts (Auto-refresh every 1.5s for real-time messaging)
+  // 2. Fetch all Discussion Posts
   const { data: posts = [], isLoading, refetch } = useQuery<DiscussionPost[]>({
     queryKey: ['student-mentor-chat-thread', isLive ? 'LIVE' : 'COURSE'],
     enabled: Boolean(accessToken && user),
-    refetchInterval: 1500,
+    refetchInterval: 10000,
     queryFn: async () => {
       const res = await api.get(`courses/discussions/posts/?live_mode=${isLive}&type=${isLive ? 'LIVE' : 'COURSE'}`);
       return res.data;

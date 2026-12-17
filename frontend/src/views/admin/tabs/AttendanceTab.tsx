@@ -47,7 +47,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({ type: propType }) 
   // Fetch Students with attendance_logs strictly isolated by track
   const { data: students = [], isLoading, isFetching, refetch } = useQuery<Student[]>({
     queryKey: ['students-attendance-roster', liveMode ? 'LIVE' : 'COURSE'],
-    refetchInterval: 10000,
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await api.get(`students/?live_mode=${liveMode}&type=${liveMode ? 'LIVE' : 'COURSE'}`);
       return res.data;

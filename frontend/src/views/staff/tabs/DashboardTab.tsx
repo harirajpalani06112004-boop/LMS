@@ -58,8 +58,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate }) => {
     queryKey: ['staff-dashboard-stats', true],
     enabled: Boolean(accessToken && user),
     placeholderData: p => p,
-    refetchInterval: 5000,
-    refetchIntervalInBackground: true,
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await api.get('analytics/dashboard/?live_mode=true');
       return res.data;

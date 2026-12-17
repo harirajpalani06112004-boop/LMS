@@ -15,6 +15,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { json, urlencoded, static as expressStatic } from 'express';
+import compression from 'compression';
 import * as path from 'path';
 import {
   SecurityHeadersMiddleware,
@@ -33,6 +34,17 @@ process.on('uncaughtException', (err) => {
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const logger = new Logger('Bootstrap');
+
+  // Enable HTTP Gzip/Deflate compression for API JSON & text responses (~75-85% bandwidth reduction)
+  app.use(
+    compression({
+      threshold: 1024,
+      filter: (req, res) => {
+        if (req.headers['x-no-compression'] || req.headers.range) return false;
+        return compression.filter(req, res);
+      },
+    }),
+  );
 
   // 1. Enterprise Security Layer: HTTP Hardening & Anti-Clickjacking Headers
   const securityHeaders = new SecurityHeadersMiddleware();

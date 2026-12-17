@@ -10,6 +10,7 @@ import { cleanupTempFile, resolveMediaContentType } from '../common/upload.helpe
 @Injectable()
 export class CoreService {
   private readonly logger = new Logger(CoreService.name);
+  private brandingCache: { data: any; expiresAt: number } | null = null;
 
   constructor(
     @InjectRepository(AuditLog)
@@ -62,17 +63,27 @@ export class CoreService {
   }
 
   async getBranding() {
+    if (this.brandingCache && Date.now() < this.brandingCache.expiresAt) {
+      return this.brandingCache.data;
+    }
     const list = await this.settingsRepo.find();
     const findVal = (key: string) => list.find((s) => s.key === key)?.value;
-    return {
+    const result = {
       title: findVal('branding_title') || 'HADESCORE',
       subtitle: findVal('branding_subtitle') || 'Learn • Build • Grow',
       logo_url: findVal('logo_url') || '/logo.png?v=4',
       primary_color: findVal('primary_color') || '#009e86',
     };
+    this.brandingCache = { data: result, expiresAt: Date.now() + 5 * 60 * 1000 };
+    return result;
+  }
+
+  async resolveDirectDownloadRedirect(targetUrl: string, fileName?: string): Promise<string | null> {
+    return this.storageService.getSignedDownloadUrl(targetUrl, fileName, 900);
   }
 
   async upsertSetting(key: string, value: string, description?: string) {
+    this.brandingCache = null;
     let setting = await this.settingsRepo.findOne({ where: { key } });
     if (!setting) {
       setting = this.settingsRepo.create({
@@ -95,6 +106,7 @@ export class CoreService {
     logo_url?: string;
     primary_color?: string;
   }) {
+    this.brandingCache = null;
     if (dto.title !== undefined) {
       await this.upsertSetting('branding_title', dto.title, 'Platform Brand Title');
     }

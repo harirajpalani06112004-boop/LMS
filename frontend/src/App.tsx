@@ -11,14 +11,14 @@ import React from 'react';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      refetchOnWindowFocus: true,
+      refetchOnWindowFocus: false,
       refetchOnMount: true,
       retry: (failureCount: number, error: unknown) => {
         const err = error as { response?: { status?: number } };
         if (err?.response?.status === 401 || err?.response?.status === 403) return false;
         return failureCount < 1;
       },
-      staleTime: 4000, // 4 Seconds - Instant UI cache delivery with immediate background sync
+      staleTime: 30000, // 30 Seconds - reduces redundant API bursts & bandwidth on Render
       gcTime: 1000 * 60 * 60, // 1 Hour cache retention
       placeholderData: <T,>(previousData: T) => previousData, // Eliminates full page reloads and UI flicker
     },

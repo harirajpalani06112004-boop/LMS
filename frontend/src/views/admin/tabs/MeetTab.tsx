@@ -157,7 +157,7 @@ export const MeetTab: React.FC<MeetTabProps> = ({ mode: propMode }) => {
       });
       return res.data;
     },
-    refetchInterval: 5000,
+    refetchInterval: 15000,
   });
 
   const sessions: MeetingSessionItem[] =
@@ -177,7 +177,7 @@ export const MeetTab: React.FC<MeetTabProps> = ({ mode: propMode }) => {
       const res = await api.get(`meet/admin/attendance/${selectedSessionForAttendance}/`);
       return res.data;
     },
-    refetchInterval: 3000,
+    refetchInterval: 15000,
   });
 
   // 2. Fetch Courses (Course Mode only)

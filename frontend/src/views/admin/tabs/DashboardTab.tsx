@@ -79,8 +79,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ onNavigate, liveMode
       return res.data;
     },
     placeholderData: p => p,
-    refetchInterval: accessToken ? 5000 : false,
-    refetchIntervalInBackground: true,
+    refetchInterval: accessToken ? 30000 : false,
   });
 
   /* ── Stat cards configuration ── */

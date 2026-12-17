@@ -35,11 +35,11 @@ export const LiveClassReminderBanner: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Poll active meetings every 5 seconds
+  // Poll active meetings every 30 seconds
   const { data: meetings = [] } = useQuery<MeetSessionItem[]>({
     queryKey: ['student-live-reminder-meetings'],
     enabled: Boolean(accessToken && user && user.role === 'STUDENT'),
-    refetchInterval: 5000,
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await api.get('meet/student/meetings/');
       return res.data;

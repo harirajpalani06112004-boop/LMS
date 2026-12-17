@@ -135,7 +135,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
 
     window.addEventListener('storage', handleModeSync);
     window.addEventListener('popstate', handleModeSync);
-    const interval = setInterval(handleModeSync, 1000);
+    const interval = setInterval(handleModeSync, 5000);
     return () => {
       window.removeEventListener('storage', handleModeSync);
       window.removeEventListener('popstate', handleModeSync);
@@ -217,10 +217,10 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
     // Initial fetch on mount / login
     fetchNotifications(false);
 
-    // Live continuous polling every 8 seconds when active tab
+    // Poll notifications every 30 seconds when active tab to minimize server bandwidth
     intervalRef.current = setInterval(() => {
       fetchNotifications(true);
-    }, 8000);
+    }, 30000);
 
     // Cross-tab real-time event channel
     let bc: BroadcastChannel | null = null;

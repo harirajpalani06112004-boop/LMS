@@ -39,16 +39,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ mode }) => {
     ? mode === 'LIVE'
     : location.pathname.includes('/live');
 
-  // Fetch Academic Reports Data with Real-Time Dynamic Background Polling
+  // Fetch Academic Reports Data with balanced polling
   const { data, isLoading, isFetching, refetch } = useQuery<ReportsData>({
     queryKey: ['admin-academic-reports', isLiveMode],
     queryFn: async () => {
       const res = await api.get(`analytics/reports/?live_mode=${isLiveMode}`);
       return res.data;
     },
-    refetchInterval: 5000, // Dynamic real-time auto-refresh every 5 seconds
-    staleTime: 0,
-    refetchOnWindowFocus: true,
+    refetchInterval: 30000,
   });
 
   const students = data?.students || [];

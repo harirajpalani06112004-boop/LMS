@@ -76,7 +76,7 @@ export const DiscussionTab: React.FC<DiscussionTabProps> = ({ type: propType }) 
   // 1. Fetch Student Discussion Threads
   const { data: posts = [], isLoading, refetch } = useQuery<DiscussionPost[]>({
     queryKey: ['admin-discussion-threads', isLive ? 'LIVE' : 'COURSE'],
-    refetchInterval: 1500,
+    refetchInterval: 10000,
     queryFn: async () => {
       const res = await api.get(`courses/discussions/posts/?live_mode=${isLive}&type=${isLive ? 'LIVE' : 'COURSE'}`);
       return res.data;

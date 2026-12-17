@@ -55,7 +55,8 @@ export class CoreController {
   // ── Public Branding ──────────────────────────────────────────
   @Public()
   @Get(['branding', 'branding/'])
-  async getBranding() {
+  async getBranding(@Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'public, max-age=300');
     return this.coreService.getBranding();
   }
 
@@ -256,6 +257,19 @@ export class CoreController {
         }
       }
 
+      // Extract real file extension from target URL if present
+      let safeName = (fileName || '').replace(/["\r\n\\/]/g, '_').trim();
+      if (!safeName) {
+        const urlParts = resolvedTarget.split('?')[0].split('/');
+        safeName = urlParts[urlParts.length - 1] || 'download_file';
+      }
+
+      // Offload Cloudflare R2 downloads directly via 302 presigned attachment URL (0 bytes through Render)
+      const directR2Url = await this.coreService.resolveDirectDownloadRedirect(resolvedTarget, safeName);
+      if (directR2Url) {
+        return res.redirect(302, directR2Url);
+      }
+
       const response = await axios.get(resolvedTarget, {
         responseType: 'stream',
         timeout: 60000,
@@ -264,13 +278,6 @@ export class CoreController {
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 HadescoreLMS/1.0',
         },
       });
-
-      // Extract real file extension from target URL if present
-      let safeName = (fileName || '').replace(/["\r\n\\/]/g, '_').trim();
-      if (!safeName) {
-        const urlParts = resolvedTarget.split('?')[0].split('/');
-        safeName = urlParts[urlParts.length - 1] || 'download_file';
-      }
 
       const contentType = String(response.headers['content-type'] || 'application/octet-stream');
       res.setHeader('Content-Type', contentType);

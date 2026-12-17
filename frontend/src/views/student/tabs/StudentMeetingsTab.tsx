@@ -55,7 +55,7 @@ export const StudentMeetingsTab: React.FC = () => {
       });
       return res.data || [];
     },
-    refetchInterval: 8000,
+    refetchInterval: 15000,
   });
 
   const [now, setNow] = useState(() => Date.now());

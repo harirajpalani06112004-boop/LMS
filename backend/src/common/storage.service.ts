@@ -423,6 +423,42 @@ export class StorageService {
   }
 
   /**
+   * Check whether a URL points to our configured Cloudflare R2 bucket/domain.
+   */
+  isR2Url(urlOrKey?: string): boolean {
+    if (!urlOrKey || typeof urlOrKey !== 'string') return false;
+    const trimmed = urlOrKey.trim();
+    const publicBase = process.env.CF_R2_PUBLIC_URL ? process.env.CF_R2_PUBLIC_URL.replace(/\/+$/, '') : '';
+    return Boolean(
+      (publicBase && trimmed.startsWith(publicBase)) ||
+      trimmed.includes('.r2.dev/') ||
+      trimmed.includes('.r2.cloudflarestorage.com/')
+    );
+  }
+
+  /**
+   * Generate a short-lived presigned GET URL with Content-Disposition attachment
+   * so browsers download directly from Cloudflare R2 (0 bytes via Render proxy).
+   */
+  async getSignedDownloadUrl(
+    keyOrUrl: string,
+    fileName?: string,
+    expiresInSeconds: number = 900,
+  ): Promise<string | null> {
+    if (!this.s3Client || !this.isR2Url(keyOrUrl)) return null;
+    const key = this.extractR2Key(keyOrUrl);
+    if (!key) return null;
+
+    const safeName = (fileName || key.split('/').pop() || 'download_file').replace(/["\r\n\\/]/g, '_').trim();
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      ResponseContentDisposition: `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
+    });
+    return getSignedUrl(this.s3Client, command, { expiresIn: expiresInSeconds });
+  }
+
+  /**
    * Delete an object directly from Cloudflare R2 bucket
    */
   async deleteObject(keyOrUrl: string): Promise<boolean> {

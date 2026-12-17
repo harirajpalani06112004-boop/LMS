@@ -34,7 +34,7 @@ export const AuditLogsTab: React.FC = () => {
   // 1. Fetch Audit Logs from API
   const { data: logs = [], isLoading, isFetching, refetch } = useQuery<AuditLogItem[]>({
     queryKey: ['admin-audit-logs'],
-    refetchInterval: 5000, // Poll every 5s for live actions
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await api.get('users/audit-logs/');
       return res.data;

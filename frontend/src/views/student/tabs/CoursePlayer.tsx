@@ -155,7 +155,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
   // 1. Fetch Course Modules
   const { data: modules = [] } = useQuery<Module[]>({
     queryKey: ['modules', course.id],
-    refetchInterval: 3000,
+    refetchInterval: 60000,
     queryFn: async () => {
       const res = await api.get(`modules/?course=${course.id}`);
       return res.data;
@@ -165,7 +165,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
   // 2. Fetch Lessons
   const { data: lessons = [], refetch: refetchLessons } = useQuery<Lesson[]>({
     queryKey: ['lessons', course.id],
-    refetchInterval: 3000,
+    refetchInterval: 60000,
     queryFn: async () => {
       const res = await api.get(`lessons/?course=${course.id}`);
       return res.data;
@@ -175,7 +175,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
   // 3. Fetch Quizzes
   const { data: courseQuizzes = [] } = useQuery<Quiz[]>({
     queryKey: ['quizzes', course.id],
-    refetchInterval: 3000,
+    refetchInterval: 60000,
     queryFn: async () => {
       const res = await api.get(`quizzes/list/?course=${course.id}`);
       return res.data;
@@ -194,7 +194,7 @@ export const CoursePlayer: React.FC<CoursePlayerProps> = ({ course, onBack, onOp
   // 5. Fetch Assignments
   const { data: assignments = [] } = useQuery<Assignment[]>({
     queryKey: ['assignments', course.id],
-    refetchInterval: 3000,
+    refetchInterval: 60000,
     queryFn: async () => {
       const res = await api.get(`assignments/list/?course=${course.id}`);
       return res.data;

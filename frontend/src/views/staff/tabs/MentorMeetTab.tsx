@@ -135,7 +135,7 @@ export const MentorMeetTab: React.FC = () => {
       const res = await api.get('meet/mentor/meetings/');
       return res.data;
     },
-    refetchInterval: 8000,
+    refetchInterval: 15000,
   });
 
   // 3. Fetch Attendance

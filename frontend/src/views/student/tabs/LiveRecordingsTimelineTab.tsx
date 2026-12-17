@@ -49,7 +49,7 @@ export const LiveRecordingsTimelineTab: React.FC = () => {
         .filter((s) => Boolean(s.recording_url))
         .sort((a, b) => new Date(b.scheduled_time).getTime() - new Date(a.scheduled_time).getTime());
     },
-    refetchInterval: 15000,
+    refetchInterval: 45000,
   });
 
   // Mark recording viewed
