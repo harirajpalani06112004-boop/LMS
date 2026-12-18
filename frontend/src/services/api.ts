@@ -30,10 +30,10 @@ export const getBaseURL = () => {
       return `${protocol}//${hostname}:8000/api/`;
     }
 
-    return 'https://lms-c508.onrender.com/api/';
+    return 'https://lms-uzhy.onrender.com/api/';
   }
 
-  return 'https://lms-c508.onrender.com/api/';
+  return 'https://lms-uzhy.onrender.com/api/';
 };
 
 const api = axios.create({
